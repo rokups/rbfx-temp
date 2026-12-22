@@ -176,6 +176,7 @@ set (PUBLIC_THIRD_PARTY_DEPENDENCIES
     StanHull
     STB
     IconFontCppHeaders
+    highway
     Civetweb
     Detour
     DetourCrowd
@@ -370,18 +371,45 @@ foreach (dep ${PRIVATE_THIRD_PARTY_DEPENDENCIES})
     endif ()
 endforeach ()
 
-if (URHO3D_SSE)
-    if (MSVC)
-        if (URHO3D_64BIT AND "${URHO3D_SSE}" MATCHES "SSE2?")
-            # 64bit instruction set has sse2 included and thus it is always enabled.
-            # Specifying this parameter to msvc creates a warning.
-        else ()
-            target_compile_options (Urho3D PUBLIC /arch:${URHO3D_SSE})
-        endif ()
-    else ()
-        target_compile_options (Urho3D PUBLIC -m${URHO3D_SSE})
-    endif ()
-    target_compile_definitions (Urho3D PUBLIC -DURHO3D_SSE)
+target_compile_options (Urho3D PUBLIC ${URHO3D_SSE_FLAGS})
+
+# Debug builds: optimize the code that is marked with URHO3D_BEGIN_OPTIMIZED.
+if (MSVC)
+    # The pragmas do not enable inlining. This option inlines only __forceinline functions.
+    # The expression also checks the compiler of SDK users.
+    set (HAS_FORCEINLINE_OPTION $<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,19.38>)
+    target_compile_options (Urho3D PUBLIC
+        $<$<AND:$<CONFIG:Debug>,$<COMPILE_LANG_AND_ID:CXX,MSVC>,${HAS_FORCEINLINE_OPTION}>:/d2Obforceinline>)
+else ()
+    # Clang can enable optimizations only for a full file. GCC needs this for -Og.
+    set (OPTIMIZED_SOURCE_FILES
+        Graphics/OcclusionBuffer.cpp
+        Graphics/SoftwareModelAnimator.cpp
+        Math/BoundingBox.cpp
+        Math/Frustum.cpp
+        Math/Matrix3.cpp
+        Math/Matrix3x4.cpp
+        Math/Matrix4.cpp
+        Math/Plane.cpp
+        Math/Quaternion.cpp
+        Resource/Image.cpp
+    )
+    # A precompiled header must have the same options.
+    set_source_files_properties (${OPTIMIZED_SOURCE_FILES} PROPERTIES
+        COMPILE_OPTIONS "$<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:-O2>"
+        SKIP_PRECOMPILE_HEADERS ON
+    )
+    # These files contain the copies of URHO3D_OPTIMIZED_INLINE functions. Each configuration needs them,
+    # because a debug application can use a release build of the engine.
+    set (EMIT_INLINE_SOURCE_FILES
+        Math/BoundingBox.cpp
+        Math/Matrix3x4.cpp
+        Math/Matrix4.cpp
+        Math/Quaternion.cpp
+    )
+    set_source_files_properties (${EMIT_INLINE_SOURCE_FILES} PROPERTIES
+        COMPILE_DEFINITIONS URHO3D_EMIT_OPTIMIZED_INLINE
+    )
 endif ()
 
 if (URHO3D_THREADING OR URHO3D_PROFILING)

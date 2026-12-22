@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "Urho3D/Core/Macros.h"
 #include "Urho3D/Math/Vector2.h"
 #include "Urho3D/Math/VectorCommon.h"
 
@@ -12,6 +13,8 @@
 #include <EASTL/tuple.h>
 
 #include <type_traits>
+
+URHO3D_BEGIN_OPTIMIZED
 
 namespace Urho3D
 {
@@ -608,3 +611,5 @@ template <class T> inline constexpr BaseIntegerVector3<T> BaseIntegerVector3<T>:
 template <class T> inline constexpr BaseIntegerVector3<T> BaseIntegerVector3<T>::ONE{T{1}, T{1}, T{1}};
 
 } // namespace Urho3D
+
+URHO3D_END_OPTIMIZED

@@ -10,6 +10,8 @@
 
 #include "Urho3D/DebugNew.h"
 
+URHO3D_BEGIN_OPTIMIZED
+
 namespace Urho3D
 {
 
@@ -113,30 +115,26 @@ BoundingBox BoundingBox::Transformed(const Matrix3& transform) const
 
 BoundingBox BoundingBox::Transformed(const Matrix3x4& transform) const
 {
-#ifdef URHO3D_SSE
-    const __m128 one = _mm_set_ss(1.f);
-    __m128 minPt = _mm_movelh_ps(_mm_loadl_pi(_mm_setzero_ps(), (const __m64*)&min_.x_), _mm_unpacklo_ps(_mm_set_ss(min_.z_), one));
-    __m128 maxPt = _mm_movelh_ps(_mm_loadl_pi(_mm_setzero_ps(), (const __m64*)&max_.x_), _mm_unpacklo_ps(_mm_set_ss(max_.z_), one));
-    __m128 centerPoint = _mm_mul_ps(_mm_add_ps(minPt, maxPt), _mm_set1_ps(0.5f));
-    __m128 halfSize = _mm_sub_ps(centerPoint, minPt);
-    __m128 m0 = _mm_loadu_ps(&transform.m00_);
-    __m128 m1 = _mm_loadu_ps(&transform.m10_);
-    __m128 m2 = _mm_loadu_ps(&transform.m20_);
-    __m128 r0 = _mm_mul_ps(m0, centerPoint);
-    __m128 r1 = _mm_mul_ps(m1, centerPoint);
-    __m128 t0 = _mm_add_ps(_mm_unpacklo_ps(r0, r1), _mm_unpackhi_ps(r0, r1));
-    __m128 r2 = _mm_mul_ps(m2, centerPoint);
-    const __m128 zero = _mm_setzero_ps();
-    __m128 t2 = _mm_add_ps(_mm_unpacklo_ps(r2, zero), _mm_unpackhi_ps(r2, zero));
-    __m128 newCenter = _mm_add_ps(_mm_movelh_ps(t0, t2), _mm_movehl_ps(t2, t0));
-    const __m128 absMask = _mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF));
-    __m128 x = _mm_and_ps(absMask, _mm_mul_ps(m0, halfSize));
-    __m128 y = _mm_and_ps(absMask, _mm_mul_ps(m1, halfSize));
-    __m128 z = _mm_and_ps(absMask, _mm_mul_ps(m2, halfSize));
-    t0 = _mm_add_ps(_mm_unpacklo_ps(x, y), _mm_unpackhi_ps(x, y));
-    t2 = _mm_add_ps(_mm_unpacklo_ps(z, zero), _mm_unpackhi_ps(z, zero));
-    __m128 newDir = _mm_add_ps(_mm_movelh_ps(t0, t2), _mm_movehl_ps(t2, t0));
-    return BoundingBox(_mm_sub_ps(newCenter, newDir), _mm_add_ps(newCenter, newDir));
+#if URHO3D_SIMD
+    using namespace Simd;
+    const auto d = Float4Tag;
+    const Float4 minPt = hn::LoadU(d, &min_.x_);
+    const Float4 maxPt = hn::LoadU(d, &max_.x_);
+    const Float4 center = hn::Mul(hn::Add(minPt, maxPt), hn::Set(d, 0.5f));
+    const Float4 halfSize = hn::Sub(center, minPt);
+
+    Float4 c0, c1, c2, c3;
+    Transpose(hn::LoadU(d, &transform.m00_), hn::LoadU(d, &transform.m10_), hn::LoadU(d, &transform.m20_), hn::Zero(d),
+        c0, c1, c2, c3);
+    const Float4 newCenter =
+        MulColumns(c0, c1, c2, c3, hn::Broadcast<0>(center), hn::Broadcast<1>(center), hn::Broadcast<2>(center));
+    const Float4 newDir = MulColumns(hn::Abs(c0), hn::Abs(c1), hn::Abs(c2), hn::Zero(d),
+        hn::Broadcast<0>(halfSize), hn::Broadcast<1>(halfSize), hn::Broadcast<2>(halfSize));
+
+    BoundingBox ret;
+    hn::StoreU(hn::Sub(newCenter, newDir), d, &ret.min_.x_);
+    hn::StoreU(hn::Add(newCenter, newDir), d, &ret.max_.x_);
+    return ret;
 #else
     Vector3 newCenter = transform * Center();
     Vector3 oldEdge = Size() * 0.5f;
@@ -314,3 +312,5 @@ ea::string BoundingBox::ToString() const
 }
 
 }
+
+URHO3D_END_OPTIMIZED

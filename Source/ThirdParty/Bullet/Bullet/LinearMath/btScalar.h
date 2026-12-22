@@ -233,7 +233,9 @@ inline int btIsDoublePrecision()
 
 			// Urho3D: allow to disable SSE/NEON and let Linux, MinGW, & Android platforms in besides Apple
 			#if (!defined (BT_USE_DOUBLE_PRECISION))
-				#if defined(__SSE__)
+				#if defined(__BT_DISABLE_SSE__)
+					// Urho3D: URHO3D_SSE=OFF
+				#elif defined(__SSE__)
 
 					#define BT_USE_SIMD_VECTOR3
 					#define BT_USE_SSE

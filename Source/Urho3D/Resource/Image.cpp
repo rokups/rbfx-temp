@@ -11,6 +11,7 @@
 #include "Urho3D/IO/FileSystem.h"
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/IO/VirtualFileSystem.h"
+#include "Urho3D/Math/Simd.h"
 #include "Urho3D/RenderAPI/RenderAPIUtils.h"
 #include "Urho3D/Resource/Decompress.h"
 #include "Urho3D/Resource/ImageDDS.h"
@@ -1485,6 +1486,8 @@ TextureFormat Image::GetGPUFormat() const
         return TextureFormat::TEX_FORMAT_UNKNOWN;
 }
 
+URHO3D_BEGIN_OPTIMIZED
+
 SharedPtr<Image> Image::GetNextLevel() const
 {
     if (IsCompressed())
@@ -1545,8 +1548,40 @@ SharedPtr<Image> Image::GetNextLevel() const
             const unsigned char* inUpper = &pixelDataIn[(y * 2) * width_ * components_];
             const unsigned char* inLower = &pixelDataIn[(y * 2 + 1) * width_ * components_];
             unsigned char* out = &pixelDataOut[y * widthOut * components_];
+            int x = 0;
 
-            for (int x = 0; x < widthOut; ++x)
+#if URHO3D_SIMD
+            // Box filter of four RGBA output pixels at once
+            if (components_ == 4 && mipParams_.algorithm_ != ImageMipMapAlgorithm::AlphaWeightedLinear)
+            {
+                using namespace Simd;
+                const hn::FixedTag<uint8_t, 16> d8;
+                const hn::FixedTag<uint32_t, 4> d32;
+                const auto ones = hn::Set(d8, 0xff);
+                for (; x + 4 <= widthOut; x += 4)
+                {
+                    // AverageRound rounds up. Average of inverted values rounds down, like integer division.
+                    const auto load = [&](const unsigned char* src)
+                    { return hn::BitCast(d32, hn::Xor(hn::LoadU(d8, src), ones)); };
+                    const auto upper0 = load(&inUpper[x * 8]);
+                    const auto upper1 = load(&inUpper[x * 8 + 16]);
+                    const auto lower0 = load(&inLower[x * 8]);
+                    const auto lower1 = load(&inLower[x * 8 + 16]);
+                    const auto a = hn::BitCast(d8, hn::ConcatEven(d32, upper1, upper0));
+                    const auto b = hn::BitCast(d8, hn::ConcatOdd(d32, upper1, upper0));
+                    const auto c = hn::BitCast(d8, hn::ConcatEven(d32, lower1, lower0));
+                    const auto d = hn::BitCast(d8, hn::ConcatOdd(d32, lower1, lower0));
+                    const auto ab = hn::AverageRound(a, b);
+                    const auto cd = hn::AverageRound(c, d);
+                    // Three rounded averages give one too much if both pairs and their averages have odd sums
+                    const auto excess = hn::And(hn::And(hn::Xor(a, b), hn::Xor(c, d)), hn::And(hn::Xor(ab, cd), hn::Set(d8, 1)));
+                    const auto average = hn::Sub(hn::AverageRound(ab, cd), excess);
+                    hn::StoreU(hn::Xor(average, ones), d8, &out[x * 4]);
+                }
+            }
+#endif
+
+            for (; x < widthOut; ++x)
             {
                 const ea::array<const unsigned char*, 4> inputs{{
                     &inUpper[(x * 2) * components_],
@@ -1594,6 +1629,8 @@ SharedPtr<Image> Image::GetNextLevel() const
 
     return mipImage;
 }
+
+URHO3D_END_OPTIMIZED
 
 SharedPtr<Image> Image::ConvertToRGBA() const
 {

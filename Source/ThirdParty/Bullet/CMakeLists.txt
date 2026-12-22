@@ -36,7 +36,9 @@ target_include_directories(Bullet SYSTEM
            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/Bullet>
 )
 
-if (URHO3D_SSE)
+if (NOT URHO3D_SSE)
+    target_compile_definitions(Bullet PUBLIC -D__BT_DISABLE_SSE__)
+elseif (URHO3D_X86)
     target_compile_definitions(Bullet PUBLIC -DBT_USE_SSE=1)
 endif ()
 

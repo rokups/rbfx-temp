@@ -5,7 +5,10 @@
 
 #pragma once
 
+#include "Urho3D/Core/Macros.h"
 #include "Urho3D/Math/Vector3.h"
+
+URHO3D_BEGIN_OPTIMIZED
 
 namespace Urho3D
 {
@@ -342,3 +345,5 @@ public:
 inline Matrix3 operator *(float lhs, const Matrix3& rhs) { return rhs * lhs; }
 
 }
+
+URHO3D_END_OPTIMIZED

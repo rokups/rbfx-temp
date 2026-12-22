@@ -5,12 +5,13 @@
 
 #pragma once
 
+#include "Urho3D/Core/Macros.h"
 #include "Urho3D/Math/Rect.h"
 #include "Urho3D/Math/Vector3.h"
 
-#ifdef URHO3D_SSE
-#include <xmmintrin.h>
-#endif
+#include "Urho3D/Math/Simd.h"
+
+URHO3D_BEGIN_OPTIMIZED
 
 namespace Urho3D
 {
@@ -61,15 +62,6 @@ public:
         max_(Vector3(max, max, max))
     {
     }
-
-#ifdef URHO3D_SSE
-    /// @nobind
-    BoundingBox(__m128 min, __m128 max) noexcept
-    {
-        _mm_storeu_ps(&min_.x_, min);
-        _mm_storeu_ps(&max_.x_, max);
-    }
-#endif
 
     /// Construct from an array of vertices.
     BoundingBox(const Vector3* vertices, unsigned count) :
@@ -158,12 +150,14 @@ public:
     }
 
     /// Merge a point.
-    void Merge(const Vector3& point)
+    URHO3D_OPTIMIZED_INLINE void Merge(const Vector3& point)
     {
-#ifdef URHO3D_SSE
-        __m128 vec = _mm_set_ps(1.f, point.z_, point.y_, point.x_);
-        _mm_storeu_ps(&min_.x_, _mm_min_ps(_mm_loadu_ps(&min_.x_), vec));
-        _mm_storeu_ps(&max_.x_, _mm_max_ps(_mm_loadu_ps(&max_.x_), vec));
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        const Float4 vec = hn::Dup128VecFromValues(d, point.x_, point.y_, point.z_, 1.0f);
+        hn::StoreU(hn::Min(hn::LoadU(d, &min_.x_), vec), d, &min_.x_);
+        hn::StoreU(hn::Max(hn::LoadU(d, &max_.x_), vec), d, &max_.x_);
 #else
         if (point.x_ < min_.x_)
             min_.x_ = point.x_;
@@ -181,11 +175,13 @@ public:
     }
 
     /// Merge another bounding box.
-    void Merge(const BoundingBox& box)
+    URHO3D_OPTIMIZED_INLINE void Merge(const BoundingBox& box)
     {
-#ifdef URHO3D_SSE
-        _mm_storeu_ps(&min_.x_, _mm_min_ps(_mm_loadu_ps(&min_.x_), _mm_loadu_ps(&box.min_.x_)));
-        _mm_storeu_ps(&max_.x_, _mm_max_ps(_mm_loadu_ps(&max_.x_), _mm_loadu_ps(&box.max_.x_)));
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        hn::StoreU(hn::Min(hn::LoadU(d, &min_.x_), hn::LoadU(d, &box.min_.x_)), d, &min_.x_);
+        hn::StoreU(hn::Max(hn::LoadU(d, &max_.x_), hn::LoadU(d, &box.max_.x_)), d, &max_.x_);
 #else
         if (box.min_.x_ < min_.x_)
             min_.x_ = box.min_.x_;
@@ -228,13 +224,8 @@ public:
     /// Clear to undefined state.
     void Clear()
     {
-#ifdef URHO3D_SSE
-        _mm_storeu_ps(&min_.x_, _mm_set1_ps(M_INFINITY));
-        _mm_storeu_ps(&max_.x_, _mm_set1_ps(-M_INFINITY));
-#else
         min_ = Vector3(M_INFINITY, M_INFINITY, M_INFINITY);
         max_ = Vector3(-M_INFINITY, -M_INFINITY, -M_INFINITY);
-#endif
     }
 
     /// Return this bounding box merged with another shape.
@@ -363,3 +354,5 @@ public:
 };
 
 }
+
+URHO3D_END_OPTIMIZED

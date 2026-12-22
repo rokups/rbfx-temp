@@ -10,14 +10,18 @@
 #include "Urho3D/Graphics/IndexBuffer.h"
 #include "Urho3D/Graphics/SoftwareModelAnimator.h"
 #include "Urho3D/Graphics/VertexBuffer.h"
+#include "Urho3D/Math/Simd.h"
 
 #include <EASTL/sort.h>
 
 #include "Urho3D/DebugNew.h"
 
+URHO3D_BEGIN_OPTIMIZED
+
 namespace Urho3D
 {
 
+#if !URHO3D_SIMD
 namespace
 {
 
@@ -31,6 +35,7 @@ Vector3 TransformNormal(const Matrix3x4& m, const Vector3& v)
 }
 
 }
+#endif
 
 SoftwareModelAnimator::SoftwareModelAnimator(Context* context) : Object(context) {}
 
@@ -128,9 +133,47 @@ void SoftwareModelAnimator::ApplyVertexBufferSkinning(VertexBuffer* clonedBuffer
     const float* weightsData = animationData.blendWeights_.data();
 
     const unsigned numVertices = clonedBuffer->GetVertexCount();
+#if URHO3D_SIMD
+    using namespace Simd;
+    const auto d = Float4Tag;
+#else
     Matrix3x4 matrix;
+#endif
     for (unsigned vertexIndex = 0; vertexIndex < numVertices; ++vertexIndex)
     {
+#if URHO3D_SIMD
+        // Blend the rows of the bone matrices
+        Float4 row0 = hn::Zero(d);
+        Float4 row1 = hn::Zero(d);
+        Float4 row2 = hn::Zero(d);
+        for (unsigned boneIndex = 0; boneIndex < numBones_; ++boneIndex)
+        {
+            const Matrix3x4& bone = worldTransforms[indicesData[boneIndex]];
+            const Float4 weight = hn::Set(d, weightsData[boneIndex]);
+            row0 = hn::Add(row0, hn::Mul(hn::LoadU(d, &bone.m00_), weight));
+            row1 = hn::Add(row1, hn::Mul(hn::LoadU(d, &bone.m10_), weight));
+            row2 = hn::Add(row2, hn::Mul(hn::LoadU(d, &bone.m20_), weight));
+        }
+
+        // Transpose once, then each element needs only vertical operations
+        Float4 column0, column1, column2, translation;
+        Transpose(row0, row1, row2, hn::Zero(d), column0, column1, column2, translation);
+
+        // StoreN writes only 3 floats and keeps the next element
+        const auto transform = [&](unsigned char* element, Float4 offset)
+        {
+            Vector3& value = *reinterpret_cast<Vector3*>(element);
+            const Float4 result = MulColumns(column0, column1, column2, offset,
+                hn::Set(d, value.x_), hn::Set(d, value.y_), hn::Set(d, value.z_));
+            hn::StoreN(result, d, &value.x_, 3);
+        };
+
+        transform(positionsData, translation);
+        if constexpr (SkinNormals)
+            transform(normalsData, hn::Zero(d));
+        if constexpr (SkinTangents)
+            transform(tangentsData, hn::Zero(d));
+#else
         matrix = worldTransforms[indicesData[0]] * weightsData[0];
         for (unsigned boneIndex = 1; boneIndex < numBones_; ++boneIndex)
             matrix = matrix + worldTransforms[indicesData[boneIndex]] * weightsData[boneIndex];
@@ -149,6 +192,7 @@ void SoftwareModelAnimator::ApplyVertexBufferSkinning(VertexBuffer* clonedBuffer
             Vector3& tangent = *reinterpret_cast<Vector3*>(tangentsData);
             tangent = TransformNormal(matrix, tangent);
         }
+#endif
 
         // Advance
         indicesData += numBones_;
@@ -469,3 +513,5 @@ void SoftwareModelAnimator::ApplyMorph(VertexBuffer* buffer, const VertexBufferM
 }
 
 }
+
+URHO3D_END_OPTIMIZED

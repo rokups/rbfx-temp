@@ -5,10 +5,13 @@
 
 #pragma once
 
+#include "Urho3D/Core/Macros.h"
 #include "Urho3D/Math/Vector3.h"
 #include "Urho3D/Math/VectorCommon.h"
 
 #include <EASTL/string.h>
+
+URHO3D_BEGIN_OPTIMIZED
 
 namespace Urho3D
 {
@@ -280,3 +283,5 @@ template <class T> Vector4 BaseIntegerVector3<T>::ToVector4(float w) const { ret
 template <class T> Vector4 BaseVector3<T>::ToVector4(float w) const { return Cast<Vector4>(w); }
 
 } // namespace Urho3D
+
+URHO3D_END_OPTIMIZED

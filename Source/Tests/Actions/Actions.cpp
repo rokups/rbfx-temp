@@ -384,7 +384,8 @@ TEST_CASE("RotateAround action")
         actionManager->Update(0.5f);
 
     CHECK(movedNode->GetRotation().Equals(expectedNode->GetRotation()));
-    CHECK(movedNode->GetPosition().Equals(expectedNode->GetPosition()));
+    // FMA changes the rounding of the accumulated position
+    CHECK(movedNode->GetPosition().Equals(expectedNode->GetPosition(), M_LARGE_EPSILON));
 }
 
 TEST_CASE("RemoveSelf action deletes node")

@@ -13,6 +13,8 @@
 
 #include "Urho3D/DebugNew.h"
 
+URHO3D_BEGIN_OPTIMIZED
+
 namespace Urho3D
 {
 
@@ -83,3 +85,5 @@ ea::string Matrix3x4::ToString() const
 }
 
 }
+
+URHO3D_END_OPTIMIZED

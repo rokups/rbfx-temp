@@ -5,11 +5,12 @@
 
 #pragma once
 
+#include "Urho3D/Core/Macros.h"
 #include "Urho3D/Math/Matrix4.h"
 
-#ifdef URHO3D_SSE
-#include <emmintrin.h>
-#endif
+#include "Urho3D/Math/Simd.h"
+
+URHO3D_BEGIN_OPTIMIZED
 
 namespace Urho3D
 {
@@ -20,7 +21,6 @@ class URHO3D_API Matrix3x4
 public:
     /// Construct an identity matrix.
     Matrix3x4() noexcept
-#ifndef URHO3D_SSE
        :m00_(1.0f),
         m01_(0.0f),
         m02_(0.0f),
@@ -33,13 +33,7 @@ public:
         m21_(0.0f),
         m22_(1.0f),
         m23_(0.0f)
-#endif
     {
-#ifdef URHO3D_SSE
-        _mm_storeu_ps(&m00_, _mm_set_ps(0.f, 0.f, 0.f, 1.f));
-        _mm_storeu_ps(&m10_, _mm_set_ps(0.f, 0.f, 1.f, 0.f));
-        _mm_storeu_ps(&m20_, _mm_set_ps(0.f, 1.f, 0.f, 0.f));
-#endif
     }
 
     /// Copy-construct from another matrix.
@@ -64,7 +58,6 @@ public:
 
     /// Copy-construct from a 4x4 matrix which is assumed to contain no projection.
     explicit Matrix3x4(const Matrix4& matrix) noexcept
-#ifndef URHO3D_SSE
        :m00_(matrix.m00_),
         m01_(matrix.m01_),
         m02_(matrix.m02_),
@@ -77,12 +70,13 @@ public:
         m21_(matrix.m21_),
         m22_(matrix.m22_),
         m23_(matrix.m23_)
-#endif
     {
-#ifdef URHO3D_SSE
-        _mm_storeu_ps(&m00_, _mm_loadu_ps(&matrix.m00_));
-        _mm_storeu_ps(&m10_, _mm_loadu_ps(&matrix.m10_));
-        _mm_storeu_ps(&m20_, _mm_loadu_ps(&matrix.m20_));
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        hn::StoreU(hn::LoadU(d, &matrix.m00_), d, &m00_);
+        hn::StoreU(hn::LoadU(d, &matrix.m10_), d, &m10_);
+        hn::StoreU(hn::LoadU(d, &matrix.m20_), d, &m20_);
 #endif
     }
 
@@ -107,7 +101,6 @@ public:
 
     /// Construct from a float array.
     explicit Matrix3x4(const float data[]) noexcept
-#ifndef URHO3D_SSE
        :m00_(data[0]),
         m01_(data[1]),
         m02_(data[2]),
@@ -120,41 +113,26 @@ public:
         m21_(data[9]),
         m22_(data[10]),
         m23_(data[11])
-#endif
     {
-#ifdef URHO3D_SSE
-        _mm_storeu_ps(&m00_, _mm_loadu_ps(data));
-        _mm_storeu_ps(&m10_, _mm_loadu_ps(data + 4));
-        _mm_storeu_ps(&m20_, _mm_loadu_ps(data + 8));
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        hn::StoreU(hn::LoadU(d, data), d, &m00_);
+        hn::StoreU(hn::LoadU(d, data + 4), d, &m10_);
+        hn::StoreU(hn::LoadU(d, data + 8), d, &m20_);
 #endif
     }
 
     /// Construct from translation, rotation and uniform scale.
     Matrix3x4(const Vector3& translation, const Quaternion& rotation, float scale) noexcept
+        : Matrix3x4(translation, rotation, Vector3(scale, scale, scale))
     {
-#ifdef URHO3D_SSE
-        __m128 t = _mm_set_ps(1.f, translation.z_, translation.y_, translation.x_);
-        __m128 q = _mm_loadu_ps(&rotation.w_);
-        __m128 s = _mm_set_ps(1.f, scale, scale, scale);
-        SetFromTRS(t, q, s);
-#else
-        SetRotation(rotation.RotationMatrix() * scale);
-        SetTranslation(translation);
-#endif
     }
 
     /// Construct from translation, rotation and nonuniform scale.
     Matrix3x4(const Vector3& translation, const Quaternion& rotation, const Vector3& scale) noexcept
     {
-#ifdef URHO3D_SSE
-        __m128 t = _mm_set_ps(1.f, translation.z_, translation.y_, translation.x_);
-        __m128 q = _mm_loadu_ps(&rotation.w_);
-        __m128 s = _mm_set_ps(1.f, scale.z_, scale.y_, scale.x_);
-        SetFromTRS(t, q, s);
-#else
-        SetRotation(rotation.RotationMatrix().Scaled(scale));
-        SetTranslation(translation);
-#endif
+        SetTransform(translation, rotation, scale);
     }
 
     /// Construct from translation vector.
@@ -213,41 +191,19 @@ public:
     /// Assign from a 4x4 matrix which is assumed to contain no projection.
     Matrix3x4& operator =(const Matrix4& rhs) noexcept
     {
-#ifdef URHO3D_SSE
-        _mm_storeu_ps(&m00_, _mm_loadu_ps(&rhs.m00_));
-        _mm_storeu_ps(&m10_, _mm_loadu_ps(&rhs.m10_));
-        _mm_storeu_ps(&m20_, _mm_loadu_ps(&rhs.m20_));
-#else
-        m00_ = rhs.m00_;
-        m01_ = rhs.m01_;
-        m02_ = rhs.m02_;
-        m03_ = rhs.m03_;
-        m10_ = rhs.m10_;
-        m11_ = rhs.m11_;
-        m12_ = rhs.m12_;
-        m13_ = rhs.m13_;
-        m20_ = rhs.m20_;
-        m21_ = rhs.m21_;
-        m22_ = rhs.m22_;
-        m23_ = rhs.m23_;
-#endif
-        return *this;
+        return *this = Matrix3x4(rhs);
     }
 
     /// Test for equality with another matrix without epsilon.
-    bool operator ==(const Matrix3x4& rhs) const
+    URHO3D_OPTIMIZED_INLINE bool operator ==(const Matrix3x4& rhs) const
     {
-#ifdef URHO3D_SSE
-        __m128 c0 = _mm_cmpeq_ps(_mm_loadu_ps(&m00_), _mm_loadu_ps(&rhs.m00_));
-        __m128 c1 = _mm_cmpeq_ps(_mm_loadu_ps(&m10_), _mm_loadu_ps(&rhs.m10_));
-        c0 = _mm_and_ps(c0, c1);
-        __m128 c2 = _mm_cmpeq_ps(_mm_loadu_ps(&m20_), _mm_loadu_ps(&rhs.m20_));
-        c0 = _mm_and_ps(c0, c2);
-        __m128 hi = _mm_movehl_ps(c0, c0);
-        c0 = _mm_and_ps(c0, hi);
-        hi = _mm_shuffle_ps(c0, c0, _MM_SHUFFLE(1, 1, 1, 1));
-        c0 = _mm_and_ps(c0, hi);
-        return _mm_cvtsi128_si32(_mm_castps_si128(c0)) == -1;
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        const auto c0 = hn::Eq(hn::LoadU(d, &m00_), hn::LoadU(d, &rhs.m00_));
+        const auto c1 = hn::Eq(hn::LoadU(d, &m10_), hn::LoadU(d, &rhs.m10_));
+        const auto c2 = hn::Eq(hn::LoadU(d, &m20_), hn::LoadU(d, &rhs.m20_));
+        return hn::AllTrue(d, hn::And(hn::And(c0, c1), c2));
 #else
         const float* leftData = Data();
         const float* rightData = rhs.Data();
@@ -266,26 +222,15 @@ public:
     bool operator !=(const Matrix3x4& rhs) const { return !(*this == rhs); }
 
     /// Multiply a Vector3 which is assumed to represent position.
-    Vector3 operator *(const Vector3& rhs) const
+    URHO3D_OPTIMIZED_INLINE Vector3 operator *(const Vector3& rhs) const
     {
-#ifdef URHO3D_SSE
-        __m128 vec = _mm_set_ps(1.f, rhs.z_, rhs.y_, rhs.x_);
-        __m128 r0 = _mm_mul_ps(_mm_loadu_ps(&m00_), vec);
-        __m128 r1 = _mm_mul_ps(_mm_loadu_ps(&m10_), vec);
-        __m128 t0 = _mm_unpacklo_ps(r0, r1);
-        __m128 t1 = _mm_unpackhi_ps(r0, r1);
-        t0 = _mm_add_ps(t0, t1);
-        __m128 r2 = _mm_mul_ps(_mm_loadu_ps(&m20_), vec);
-        __m128 r3 = _mm_setzero_ps();
-        __m128 t2 = _mm_unpacklo_ps(r2, r3);
-        __m128 t3 = _mm_unpackhi_ps(r2, r3);
-        t2 = _mm_add_ps(t2, t3);
-        vec = _mm_add_ps(_mm_movelh_ps(t0, t2), _mm_movehl_ps(t2, t0));
-
-        return Vector3(
-            _mm_cvtss_f32(vec),
-            _mm_cvtss_f32(_mm_shuffle_ps(vec, vec, _MM_SHUFFLE(1, 1, 1, 1))),
-            _mm_cvtss_f32(_mm_movehl_ps(vec, vec)));
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        Float4 c0, c1, c2, c3;
+        Transpose(hn::LoadU(d, &m00_), hn::LoadU(d, &m10_), hn::LoadU(d, &m20_), hn::Zero(d), c0, c1, c2, c3);
+        const Float4 r = MulColumns(c0, c1, c2, c3, hn::Set(d, rhs.x_), hn::Set(d, rhs.y_), hn::Set(d, rhs.z_));
+        return ToVector3(r);
 #else
         return Vector3(
             (m00_ * rhs.x_ + m01_ * rhs.y_ + m02_ * rhs.z_ + m03_),
@@ -296,26 +241,15 @@ public:
     }
 
     /// Multiply a Vector4.
-    Vector3 operator *(const Vector4& rhs) const
+    URHO3D_OPTIMIZED_INLINE Vector3 operator *(const Vector4& rhs) const
     {
-#ifdef URHO3D_SSE
-        __m128 vec = _mm_loadu_ps(&rhs.x_);
-        __m128 r0 = _mm_mul_ps(_mm_loadu_ps(&m00_), vec);
-        __m128 r1 = _mm_mul_ps(_mm_loadu_ps(&m10_), vec);
-        __m128 t0 = _mm_unpacklo_ps(r0, r1);
-        __m128 t1 = _mm_unpackhi_ps(r0, r1);
-        t0 = _mm_add_ps(t0, t1);
-        __m128 r2 = _mm_mul_ps(_mm_loadu_ps(&m20_), vec);
-        __m128 r3 = _mm_setzero_ps();
-        __m128 t2 = _mm_unpacklo_ps(r2, r3);
-        __m128 t3 = _mm_unpackhi_ps(r2, r3);
-        t2 = _mm_add_ps(t2, t3);
-        vec = _mm_add_ps(_mm_movelh_ps(t0, t2), _mm_movehl_ps(t2, t0));
-
-        return Vector3(
-            _mm_cvtss_f32(vec),
-            _mm_cvtss_f32(_mm_shuffle_ps(vec, vec, _MM_SHUFFLE(1, 1, 1, 1))),
-            _mm_cvtss_f32(_mm_movehl_ps(vec, vec)));
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        Float4 c0, c1, c2, c3;
+        Transpose(hn::LoadU(d, &m00_), hn::LoadU(d, &m10_), hn::LoadU(d, &m20_), hn::Zero(d), c0, c1, c2, c3);
+        const Float4 r = MulColumns(c0, c1, c2, hn::Mul(c3, hn::Set(d, rhs.w_)), hn::Set(d, rhs.x_), hn::Set(d, rhs.y_), hn::Set(d, rhs.z_));
+        return ToVector3(r);
 #else
         return Vector3(
             (m00_ * rhs.x_ + m01_ * rhs.y_ + m02_ * rhs.z_ + m03_ * rhs.w_),
@@ -326,13 +260,15 @@ public:
     }
 
     /// Add a matrix.
-    Matrix3x4 operator +(const Matrix3x4& rhs) const
+    URHO3D_OPTIMIZED_INLINE Matrix3x4 operator +(const Matrix3x4& rhs) const
     {
-#ifdef URHO3D_SSE
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
         Matrix3x4 ret;
-        _mm_storeu_ps(&ret.m00_, _mm_add_ps(_mm_loadu_ps(&m00_), _mm_loadu_ps(&rhs.m00_)));
-        _mm_storeu_ps(&ret.m10_, _mm_add_ps(_mm_loadu_ps(&m10_), _mm_loadu_ps(&rhs.m10_)));
-        _mm_storeu_ps(&ret.m20_, _mm_add_ps(_mm_loadu_ps(&m20_), _mm_loadu_ps(&rhs.m20_)));
+        hn::StoreU(hn::Add(hn::LoadU(d, &m00_), hn::LoadU(d, &rhs.m00_)), d, &ret.m00_);
+        hn::StoreU(hn::Add(hn::LoadU(d, &m10_), hn::LoadU(d, &rhs.m10_)), d, &ret.m10_);
+        hn::StoreU(hn::Add(hn::LoadU(d, &m20_), hn::LoadU(d, &rhs.m20_)), d, &ret.m20_);
         return ret;
 #else
         return Matrix3x4(
@@ -353,13 +289,15 @@ public:
     }
 
     /// Subtract a matrix.
-    Matrix3x4 operator -(const Matrix3x4& rhs) const
+    URHO3D_OPTIMIZED_INLINE Matrix3x4 operator -(const Matrix3x4& rhs) const
     {
-#ifdef URHO3D_SSE
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
         Matrix3x4 ret;
-        _mm_storeu_ps(&ret.m00_, _mm_sub_ps(_mm_loadu_ps(&m00_), _mm_loadu_ps(&rhs.m00_)));
-        _mm_storeu_ps(&ret.m10_, _mm_sub_ps(_mm_loadu_ps(&m10_), _mm_loadu_ps(&rhs.m10_)));
-        _mm_storeu_ps(&ret.m20_, _mm_sub_ps(_mm_loadu_ps(&m20_), _mm_loadu_ps(&rhs.m20_)));
+        hn::StoreU(hn::Sub(hn::LoadU(d, &m00_), hn::LoadU(d, &rhs.m00_)), d, &ret.m00_);
+        hn::StoreU(hn::Sub(hn::LoadU(d, &m10_), hn::LoadU(d, &rhs.m10_)), d, &ret.m10_);
+        hn::StoreU(hn::Sub(hn::LoadU(d, &m20_), hn::LoadU(d, &rhs.m20_)), d, &ret.m20_);
         return ret;
 #else
         return Matrix3x4(
@@ -380,14 +318,16 @@ public:
     }
 
     /// Multiply with a scalar.
-    Matrix3x4 operator *(float rhs) const
+    URHO3D_OPTIMIZED_INLINE Matrix3x4 operator *(float rhs) const
     {
-#ifdef URHO3D_SSE
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        const Float4 mul = hn::Set(d, rhs);
         Matrix3x4 ret;
-        const __m128 mul = _mm_set1_ps(rhs);
-        _mm_storeu_ps(&ret.m00_, _mm_mul_ps(_mm_loadu_ps(&m00_), mul));
-        _mm_storeu_ps(&ret.m10_, _mm_mul_ps(_mm_loadu_ps(&m10_), mul));
-        _mm_storeu_ps(&ret.m20_, _mm_mul_ps(_mm_loadu_ps(&m20_), mul));
+        hn::StoreU(hn::Mul(hn::LoadU(d, &m00_), mul), d, &ret.m00_);
+        hn::StoreU(hn::Mul(hn::LoadU(d, &m10_), mul), d, &ret.m10_);
+        hn::StoreU(hn::Mul(hn::LoadU(d, &m20_), mul), d, &ret.m20_);
         return ret;
 #else
         return Matrix3x4(
@@ -408,37 +348,22 @@ public:
     }
 
     /// Multiply a matrix.
-    Matrix3x4 operator *(const Matrix3x4& rhs) const
+    URHO3D_OPTIMIZED_INLINE Matrix3x4 operator *(const Matrix3x4& rhs) const
     {
-#ifdef URHO3D_SSE
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        const Float4 r0 = hn::LoadU(d, &rhs.m00_);
+        const Float4 r1 = hn::LoadU(d, &rhs.m10_);
+        const Float4 r2 = hn::LoadU(d, &rhs.m20_);
+        const Float4 r3 = hn::Dup128VecFromValues(d, 0.0f, 0.0f, 0.0f, 1.0f);
         Matrix3x4 out;
-
-        __m128 r0 = _mm_loadu_ps(&rhs.m00_);
-        __m128 r1 = _mm_loadu_ps(&rhs.m10_);
-        __m128 r2 = _mm_loadu_ps(&rhs.m20_);
-        __m128 r3 = _mm_set_ps(1.f, 0.f, 0.f, 0.f);
-
-        __m128 l = _mm_loadu_ps(&m00_);
-        __m128 t0 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(0, 0, 0, 0)), r0);
-        __m128 t1 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(1, 1, 1, 1)), r1);
-        __m128 t2 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(2, 2, 2, 2)), r2);
-        __m128 t3 = _mm_mul_ps(l, r3);
-        _mm_storeu_ps(&out.m00_, _mm_add_ps(_mm_add_ps(t0, t1), _mm_add_ps(t2, t3)));
-
-        l = _mm_loadu_ps(&m10_);
-        t0 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(0, 0, 0, 0)), r0);
-        t1 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(1, 1, 1, 1)), r1);
-        t2 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(2, 2, 2, 2)), r2);
-        t3 = _mm_mul_ps(l, r3);
-        _mm_storeu_ps(&out.m10_, _mm_add_ps(_mm_add_ps(t0, t1), _mm_add_ps(t2, t3)));
-
-        l = _mm_loadu_ps(&m20_);
-        t0 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(0, 0, 0, 0)), r0);
-        t1 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(1, 1, 1, 1)), r1);
-        t2 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(2, 2, 2, 2)), r2);
-        t3 = _mm_mul_ps(l, r3);
-        _mm_storeu_ps(&out.m20_, _mm_add_ps(_mm_add_ps(t0, t1), _mm_add_ps(t2, t3)));
-
+        Float4 l = hn::LoadU(d, &m00_);
+        hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(l, r3)), d, &out.m00_);
+        l = hn::LoadU(d, &m10_);
+        hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(l, r3)), d, &out.m10_);
+        l = hn::LoadU(d, &m20_);
+        hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(l, r3)), d, &out.m20_);
         return out;
 #else
         return Matrix3x4(
@@ -459,39 +384,23 @@ public:
     }
 
     /// Multiply a 4x4 matrix.
-    Matrix4 operator *(const Matrix4& rhs) const
+    URHO3D_OPTIMIZED_INLINE Matrix4 operator *(const Matrix4& rhs) const
     {
-#ifdef URHO3D_SSE
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
+        const Float4 r0 = hn::LoadU(d, &rhs.m00_);
+        const Float4 r1 = hn::LoadU(d, &rhs.m10_);
+        const Float4 r2 = hn::LoadU(d, &rhs.m20_);
+        const Float4 r3 = hn::LoadU(d, &rhs.m30_);
         Matrix4 out;
-
-        __m128 r0 = _mm_loadu_ps(&rhs.m00_);
-        __m128 r1 = _mm_loadu_ps(&rhs.m10_);
-        __m128 r2 = _mm_loadu_ps(&rhs.m20_);
-        __m128 r3 = _mm_loadu_ps(&rhs.m30_);
-
-        __m128 l = _mm_loadu_ps(&m00_);
-        __m128 t0 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(0, 0, 0, 0)), r0);
-        __m128 t1 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(1, 1, 1, 1)), r1);
-        __m128 t2 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(2, 2, 2, 2)), r2);
-        __m128 t3 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(3, 3, 3, 3)), r3);
-        _mm_storeu_ps(&out.m00_, _mm_add_ps(_mm_add_ps(t0, t1), _mm_add_ps(t2, t3)));
-
-        l = _mm_loadu_ps(&m10_);
-        t0 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(0, 0, 0, 0)), r0);
-        t1 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(1, 1, 1, 1)), r1);
-        t2 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(2, 2, 2, 2)), r2);
-        t3 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(3, 3, 3, 3)), r3);
-        _mm_storeu_ps(&out.m10_, _mm_add_ps(_mm_add_ps(t0, t1), _mm_add_ps(t2, t3)));
-
-        l = _mm_loadu_ps(&m20_);
-        t0 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(0, 0, 0, 0)), r0);
-        t1 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(1, 1, 1, 1)), r1);
-        t2 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(2, 2, 2, 2)), r2);
-        t3 = _mm_mul_ps(_mm_shuffle_ps(l, l, _MM_SHUFFLE(3, 3, 3, 3)), r3);
-        _mm_storeu_ps(&out.m20_, _mm_add_ps(_mm_add_ps(t0, t1), _mm_add_ps(t2, t3)));
-
-        _mm_storeu_ps(&out.m30_, r3);
-
+        Float4 l = hn::LoadU(d, &m00_);
+        hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(hn::Broadcast<3>(l), r3)), d, &out.m00_);
+        l = hn::LoadU(d, &m10_);
+        hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(hn::Broadcast<3>(l), r3)), d, &out.m10_);
+        l = hn::LoadU(d, &m20_);
+        hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(hn::Broadcast<3>(l), r3)), d, &out.m20_);
+        hn::StoreU(r3, d, &out.m30_);
         return out;
 #else
         return Matrix4(
@@ -570,17 +479,18 @@ public:
     }
 
     /// Convert to a 4x4 matrix by filling in an identity last row.
-    Matrix4 ToMatrix4() const
+    URHO3D_OPTIMIZED_INLINE Matrix4 ToMatrix4() const
     {
-#ifdef URHO3D_SSE
+#if URHO3D_SIMD
+        using namespace Simd;
+        const auto d = Float4Tag;
         Matrix4 ret;
-        _mm_storeu_ps(&ret.m00_, _mm_loadu_ps(&m00_));
-        _mm_storeu_ps(&ret.m10_, _mm_loadu_ps(&m10_));
-        _mm_storeu_ps(&ret.m20_, _mm_loadu_ps(&m20_));
-        _mm_storeu_ps(&ret.m30_, _mm_set_ps(1.f, 0.f, 0.f, 0.f));
+        hn::StoreU(hn::LoadU(d, &m00_), d, &ret.m00_);
+        hn::StoreU(hn::LoadU(d, &m10_), d, &ret.m10_);
+        hn::StoreU(hn::LoadU(d, &m20_), d, &ret.m20_);
+        hn::StoreU(hn::Dup128VecFromValues(d, 0.0f, 0.0f, 0.0f, 1.0f), d, &ret.m30_);
         return ret;
 #else
-
         return Matrix4(
             m00_,
             m01_,
@@ -741,36 +651,41 @@ public:
     /// Identity matrix.
     static const Matrix3x4 IDENTITY;
 
-#ifdef URHO3D_SSE
 private:
-    /// \brief Sets this matrix from the given translation, rotation (as quaternion (w,x,y,z)), and nonuniform scale (x,y,z) parameters. Note: the w component of the scale parameter passed to this function must be 1.
-    void inline SetFromTRS(__m128 t, __m128 q, __m128 s)
+    /// Body of the constructor, because URHO3D_OPTIMIZED_INLINE does not support constructors.
+    URHO3D_OPTIMIZED_INLINE void SetTransform(const Vector3& translation, const Quaternion& rotation, const Vector3& scale)
     {
-        q = _mm_shuffle_ps(q, q, _MM_SHUFFLE(0, 3, 2, 1));
-        __m128 one = _mm_set_ps(0, 0, 0, 1);
-        const __m128 sseX1 = _mm_castsi128_ps(_mm_set_epi32((int)0x80000000UL, (int)0x80000000UL, 0, (int)0x80000000UL));
-        __m128 q2 = _mm_add_ps(q, q);
-        __m128 t2 = _mm_add_ss(_mm_xor_ps(_mm_mul_ps(_mm_shuffle_ps(q, q, _MM_SHUFFLE(3, 3, 3, 2)), _mm_shuffle_ps(q2, q2, _MM_SHUFFLE(0, 1, 2, 2))), sseX1), one);
-        const __m128 sseX0 = _mm_shuffle_ps(sseX1, sseX1, _MM_SHUFFLE(0, 3, 2, 1));
-        __m128 t0 = _mm_mul_ps(_mm_shuffle_ps(q, q, _MM_SHUFFLE(1, 0, 0, 1)), _mm_shuffle_ps(q2, q2, _MM_SHUFFLE(2, 2, 1, 1)));
-        __m128 t1 = _mm_xor_ps(t0, sseX0);
-        __m128 r0 = _mm_sub_ps(t2, t1);
-        __m128 xx2 = _mm_mul_ss(q, q2);
-        __m128 r1 = _mm_sub_ps(_mm_xor_ps(t2, sseX0), _mm_move_ss(t1, xx2));
-        r1 = _mm_shuffle_ps(r1, r1, _MM_SHUFFLE(2, 3, 0, 1));
-        __m128 r2 = _mm_shuffle_ps(_mm_movehl_ps(r0, r1), _mm_sub_ss(_mm_sub_ss(one, xx2), t0), _MM_SHUFFLE(2, 0, 3, 1));
-        __m128 tmp0 = _mm_unpacklo_ps(r0, r1);
-        __m128 tmp2 = _mm_unpacklo_ps(r2, t);
-        __m128 tmp1 = _mm_unpackhi_ps(r0, r1);
-        __m128 tmp3 = _mm_unpackhi_ps(r2, t);
-        _mm_storeu_ps(&m00_, _mm_mul_ps(_mm_movelh_ps(tmp0, tmp2), s));
-        _mm_storeu_ps(&m10_, _mm_mul_ps(_mm_movehl_ps(tmp2, tmp0), s));
-        _mm_storeu_ps(&m20_, _mm_mul_ps(_mm_movelh_ps(tmp1, tmp3), s));
-    }
+#if URHO3D_SIMD
+        const float x2 = rotation.x_ + rotation.x_;
+        const float y2 = rotation.y_ + rotation.y_;
+        const float z2 = rotation.z_ + rotation.z_;
+        const float xx = rotation.x_ * x2;
+        const float xy = rotation.x_ * y2;
+        const float xz = rotation.x_ * z2;
+        const float yy = rotation.y_ * y2;
+        const float yz = rotation.y_ * z2;
+        const float zz = rotation.z_ * z2;
+        const float wx = rotation.w_ * x2;
+        const float wy = rotation.w_ * y2;
+        const float wz = rotation.w_ * z2;
+
+        // Store full rows, so the next SIMD load does not wait for separate elements
+        using namespace Simd;
+        const auto d = Float4Tag;
+        const Float4 s = hn::Dup128VecFromValues(d, scale.x_, scale.y_, scale.z_, 1.0f);
+        hn::StoreU(hn::Mul(hn::Dup128VecFromValues(d, 1.0f - (yy + zz), xy - wz, xz + wy, translation.x_), s), d, &m00_);
+        hn::StoreU(hn::Mul(hn::Dup128VecFromValues(d, xy + wz, 1.0f - (xx + zz), yz - wx, translation.y_), s), d, &m10_);
+        hn::StoreU(hn::Mul(hn::Dup128VecFromValues(d, xz - wy, yz + wx, 1.0f - (xx + yy), translation.z_), s), d, &m20_);
+#else
+        SetRotation(rotation.RotationMatrix().Scaled(scale));
+        SetTranslation(translation);
 #endif
+    }
 };
 
 /// Multiply a 3x4 matrix with a scalar.
 inline Matrix3x4 operator *(float lhs, const Matrix3x4& rhs) { return rhs * lhs; }
 
 }
+
+URHO3D_END_OPTIMIZED

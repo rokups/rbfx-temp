@@ -11,8 +11,11 @@
 #include "Urho3D/Graphics/Camera.h"
 #include "Urho3D/Graphics/OcclusionBuffer.h"
 #include "Urho3D/IO/Log.h"
+#include "Urho3D/Math/Simd.h"
 
 #include "Urho3D/DebugNew.h"
+
+URHO3D_BEGIN_OPTIMIZED
 
 namespace Urho3D
 {
@@ -27,6 +30,38 @@ enum ClipMask : unsigned
     CLIPMASK_Z_NEG = 0x20,
 };
 URHO3D_FLAGSET(ClipMask, ClipMaskFlags);
+
+/// Write the depth ramp to [dest, end) where it is closer than the buffer. Do nothing if end < dest.
+static inline void DrawSpan(int* dest, int* end, int invZ, int step)
+{
+#if URHO3D_SIMD
+    if (end - dest >= 4)
+    {
+        using namespace Simd;
+        const hn::FixedTag<int32_t, 4> di;
+        // The ramp is calculated in unsigned to prevent signed overflow
+        const unsigned z0 = invZ;
+        const unsigned s = step;
+        auto ramp = hn::Dup128VecFromValues(di, invZ, int(z0 + s), int(z0 + 2 * s), int(z0 + 3 * s));
+        const auto increment = hn::Set(di, int(4 * s));
+        do
+        {
+            hn::StoreU(hn::Min(hn::LoadU(di, dest), ramp), di, dest);
+            ramp = hn::Add(ramp, increment);
+            dest += 4;
+        } while (end - dest >= 4);
+        invZ = hn::GetLane(ramp);
+    }
+#endif
+
+    while (dest < end)
+    {
+        if (invZ < *dest)
+            *dest = invZ;
+        invZ += step;
+        ++dest;
+    }
+}
 
 OcclusionBuffer::OcclusionBuffer(Context* context) :
     Object(context)
@@ -415,6 +450,44 @@ bool OcclusionBuffer::IsVisible(const BoundingBox& worldSpaceBox) const
     // If no conclusive result, finally check the pixel-level data
     int* row = buffers_[0].data_ + rect.top_ * width_;
     int* endRow = buffers_[0].data_ + rect.bottom_ * width_;
+
+#if URHO3D_SIMD
+    // Only rects of 4 or more pixels in width gain from SIMD
+    if (rect.right_ - rect.left_ >= 3 && row <= endRow)
+    {
+        using namespace Simd;
+        // Test one pixel first to keep the immediate exit cheap
+        if (z <= row[rect.left_])
+            return true;
+
+        const hn::FixedTag<int32_t, 4> di;
+        const auto depth = hn::Set(di, z);
+        for (; row <= endRow; row += width_)
+        {
+            const int* src = row + rect.left_;
+            const int* end = row + rect.right_;
+            for (; end - src >= 15; src += 16)
+            {
+                const auto m0 = hn::And(hn::Lt(hn::LoadU(di, src), depth), hn::Lt(hn::LoadU(di, src + 4), depth));
+                const auto m1 = hn::And(hn::Lt(hn::LoadU(di, src + 8), depth), hn::Lt(hn::LoadU(di, src + 12), depth));
+                if (!hn::AllTrue(di, hn::And(m0, m1)))
+                    return true;
+            }
+            for (; end - src >= 3; src += 4)
+            {
+                if (!hn::AllTrue(di, hn::Lt(hn::LoadU(di, src), depth)))
+                    return true;
+            }
+            for (; src <= end; ++src)
+            {
+                if (z <= *src)
+                    return true;
+            }
+        }
+        return false;
+    }
+#endif
+
     while (row <= endRow)
     {
         int* src = row + rect.left_;
@@ -877,16 +950,10 @@ void OcclusionBuffer::DrawTriangle2D(const Vector3* vertices, bool clockwise, un
             int* endRow = bufferData + middleY * width_;
             while (row < endRow)
             {
-                int invZ = topToBottom.invZ_;
+                const int invZ = topToBottom.invZ_;
                 int* dest = row + (topToBottom.x_ >> 16u);
                 int* end = row + (topToMiddle.x_ >> 16u);
-                while (dest < end)
-                {
-                    if (invZ < *dest)
-                        *dest = invZ;
-                    invZ += gradients.dInvZdXInt_;
-                    ++dest;
-                }
+                DrawSpan(dest, end, invZ, gradients.dInvZdXInt_);
 
                 topToBottom.x_ += topToBottom.xStep_;
                 topToBottom.invZ_ += topToBottom.invZStep_;
@@ -903,16 +970,10 @@ void OcclusionBuffer::DrawTriangle2D(const Vector3* vertices, bool clockwise, un
             int* endRow = bufferData + bottomY * width_;
             while (row < endRow)
             {
-                int invZ = topToBottom.invZ_;
+                const int invZ = topToBottom.invZ_;
                 int* dest = row + (topToBottom.x_ >> 16u);
                 int* end = row + (middleToBottom.x_ >> 16u);
-                while (dest < end)
-                {
-                    if (invZ < *dest)
-                        *dest = invZ;
-                    invZ += gradients.dInvZdXInt_;
-                    ++dest;
-                }
+                DrawSpan(dest, end, invZ, gradients.dInvZdXInt_);
 
                 topToBottom.x_ += topToBottom.xStep_;
                 topToBottom.invZ_ += topToBottom.invZStep_;
@@ -931,16 +992,10 @@ void OcclusionBuffer::DrawTriangle2D(const Vector3* vertices, bool clockwise, un
             int* endRow = bufferData + middleY * width_;
             while (row < endRow)
             {
-                int invZ = topToMiddle.invZ_;
+                const int invZ = topToMiddle.invZ_;
                 int* dest = row + (topToMiddle.x_ >> 16u);
                 int* end = row + (topToBottom.x_ >> 16u);
-                while (dest < end)
-                {
-                    if (invZ < *dest)
-                        *dest = invZ;
-                    invZ += gradients.dInvZdXInt_;
-                    ++dest;
-                }
+                DrawSpan(dest, end, invZ, gradients.dInvZdXInt_);
 
                 topToMiddle.x_ += topToMiddle.xStep_;
                 topToMiddle.invZ_ += topToMiddle.invZStep_;
@@ -957,16 +1012,10 @@ void OcclusionBuffer::DrawTriangle2D(const Vector3* vertices, bool clockwise, un
             int* endRow = bufferData + bottomY * width_;
             while (row < endRow)
             {
-                int invZ = middleToBottom.invZ_;
+                const int invZ = middleToBottom.invZ_;
                 int* dest = row + (middleToBottom.x_ >> 16u);
                 int* end = row + (topToBottom.x_ >> 16u);
-                while (dest < end)
-                {
-                    if (invZ < *dest)
-                        *dest = invZ;
-                    invZ += gradients.dInvZdXInt_;
-                    ++dest;
-                }
+                DrawSpan(dest, end, invZ, gradients.dInvZdXInt_);
 
                 middleToBottom.x_ += middleToBottom.xStep_;
                 middleToBottom.invZ_ += middleToBottom.invZStep_;
@@ -989,6 +1038,16 @@ void OcclusionBuffer::MergeBuffers()
         int* src = buffers_[i].data_;
         int* dest = buffers_[0].data_;
         int count = width_ * height_;
+
+        using namespace Simd;
+        const hn::FixedTag<int32_t, 4> di;
+        for (; count >= 16; count -= 16, src += 16, dest += 16)
+        {
+            hn::StoreU(hn::Min(hn::LoadU(di, src), hn::LoadU(di, dest)), di, dest);
+            hn::StoreU(hn::Min(hn::LoadU(di, src + 4), hn::LoadU(di, dest + 4)), di, dest + 4);
+            hn::StoreU(hn::Min(hn::LoadU(di, src + 8), hn::LoadU(di, dest + 8)), di, dest + 8);
+            hn::StoreU(hn::Min(hn::LoadU(di, src + 12), hn::LoadU(di, dest + 12)), di, dest + 12);
+        }
 
         while (count--)
         {
@@ -1015,3 +1074,5 @@ void OcclusionBuffer::ClearBuffer(unsigned threadIndex)
 }
 
 }
+
+URHO3D_END_OPTIMIZED

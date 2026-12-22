@@ -5,11 +5,14 @@
 
 #pragma once
 
+#include "Urho3D/Core/Macros.h"
 #include "Urho3D/Math/BoundingBox.h"
 #include "Urho3D/Math/Matrix3x4.h"
 #include "Urho3D/Math/Plane.h"
 #include "Urho3D/Math/Rect.h"
 #include "Urho3D/Math/Sphere.h"
+
+URHO3D_BEGIN_OPTIMIZED
 
 namespace Urho3D
 {
@@ -166,3 +169,5 @@ public:
 };
 
 }
+
+URHO3D_END_OPTIMIZED

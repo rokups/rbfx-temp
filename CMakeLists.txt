@@ -206,7 +206,7 @@ endif ()
 set (CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
-if (URHO3D_SSE AND NOT MSVC)
+if (URHO3D_SSE AND URHO3D_X86 AND NOT MSVC)
     # Build engine and it's dependencies with SSE/SSE2 enabled.
     ucm_add_flags(-msse -msse2)
 endif ()

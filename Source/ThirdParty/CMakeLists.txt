@@ -46,6 +46,31 @@ add_subdirectory(PugiXml)
 add_subdirectory(rapidjson)
 add_subdirectory(STB)
 add_subdirectory(IconFontCppHeaders)
+
+# highway (git subtree, used as a header-only library, so its own CMakeLists.txt is not used)
+add_library(highway INTERFACE)
+target_include_directories(highway INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/highway>)
+# Highway selects a one-lane target for GCC < 16 without SIMD. The math types need four lanes.
+# Highway refuses 32-bit ARM without VFPv4 (FMA), but plain NEON is sufficient for the engine.
+# Highway refuses SSE4 and AVX2 without the AES instructions, but the engine does not use them.
+target_compile_definitions(highway INTERFACE HWY_HEADER_ONLY
+    HWY_BROKEN_EMU128=0 HWY_BROKEN_ARM7_WITHOUT_VFP4=0 HWY_DISABLE_PCLMUL_AES)
+if (NOT URHO3D_SSE)
+    # Select the scalar code
+    target_compile_definitions(highway INTERFACE HWY_COMPILE_ONLY_EMU128)
+elseif (MSVC AND URHO3D_SSE STREQUAL "sse4.2")
+    # Highway detects SSE4 with MSVC only if AVX is enabled
+    target_compile_definitions(highway INTERFACE HWY_WANT_SSSE3=1 HWY_WANT_SSE4=1)
+endif ()
+install_third_party_libs(highway)
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/highway/hwy
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    FILES_MATCHING PATTERN "*.h"
+    PATTERN "contrib" EXCLUDE
+    PATTERN "examples" EXCLUDE
+    PATTERN "tests" EXCLUDE
+)
+
 add_subdirectory(CLI11)
 add_subdirectory(fmt)
 add_subdirectory(spdlog)

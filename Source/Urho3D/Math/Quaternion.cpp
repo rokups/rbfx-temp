@@ -13,6 +13,8 @@
 
 #include "Urho3D/DebugNew.h"
 
+URHO3D_BEGIN_OPTIMIZED
+
 namespace Urho3D
 {
 
@@ -359,3 +361,5 @@ ea::string Quaternion::ToString() const
 }
 
 }
+
+URHO3D_END_OPTIMIZED

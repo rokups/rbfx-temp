@@ -9,6 +9,8 @@
 
 #include "Urho3D/DebugNew.h"
 
+URHO3D_BEGIN_OPTIMIZED
+
 namespace Urho3D
 {
 
@@ -227,3 +229,5 @@ void Frustum::UpdatePlanes()
 }
 
 }
+
+URHO3D_END_OPTIMIZED

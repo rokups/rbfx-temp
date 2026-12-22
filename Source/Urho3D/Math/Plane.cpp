@@ -11,6 +11,8 @@
 
 #include "Urho3D/DebugNew.h"
 
+URHO3D_BEGIN_OPTIMIZED
+
 namespace Urho3D
 {
 
@@ -111,3 +113,5 @@ Vector3 Plane::Intersect(const Plane& planeB, const Plane& planeC) const
 }
 
 }
+
+URHO3D_END_OPTIMIZED

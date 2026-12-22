@@ -14,6 +14,8 @@
 
 #include "Urho3D/DebugNew.h"
 
+URHO3D_BEGIN_OPTIMIZED
+
 namespace Urho3D
 {
 
@@ -27,6 +29,24 @@ const Matrix4 Matrix4::IDENTITY;
 
 Matrix4 Matrix4::operator *(const Matrix3x4& rhs) const
 {
+#if URHO3D_SIMD
+    using namespace Simd;
+    const auto d = Float4Tag;
+    const Float4 r0 = hn::LoadU(d, &rhs.m00_);
+    const Float4 r1 = hn::LoadU(d, &rhs.m10_);
+    const Float4 r2 = hn::LoadU(d, &rhs.m20_);
+    const Float4 identityRow = hn::Dup128VecFromValues(d, 0.0f, 0.0f, 0.0f, 1.0f);
+    Matrix4 out;
+    Float4 l = hn::LoadU(d, &m00_);
+    hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(l, identityRow)), d, &out.m00_);
+    l = hn::LoadU(d, &m10_);
+    hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(l, identityRow)), d, &out.m10_);
+    l = hn::LoadU(d, &m20_);
+    hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(l, identityRow)), d, &out.m20_);
+    l = hn::LoadU(d, &m30_);
+    hn::StoreU(MulRow(l, r0, r1, r2, hn::Mul(l, identityRow)), d, &out.m30_);
+    return out;
+#else
     return Matrix4(
         m00_ * rhs.m00_ + m01_ * rhs.m10_ + m02_ * rhs.m20_,
         m00_ * rhs.m01_ + m01_ * rhs.m11_ + m02_ * rhs.m21_,
@@ -45,6 +65,7 @@ Matrix4 Matrix4::operator *(const Matrix3x4& rhs) const
         m30_ * rhs.m02_ + m31_ * rhs.m12_ + m32_ * rhs.m22_,
         m30_ * rhs.m03_ + m31_ * rhs.m13_ + m32_ * rhs.m23_ + m33_
     );
+#endif
 }
 
 void Matrix4::Decompose(Vector3& translation, Quaternion& rotation, Vector3& scale) const
@@ -150,3 +171,5 @@ ea::string Matrix4::ToString() const
 }
 
 }
+
+URHO3D_END_OPTIMIZED
