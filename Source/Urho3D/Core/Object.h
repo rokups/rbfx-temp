@@ -11,6 +11,7 @@
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Core/StringHashRegister.h"
 #include "Urho3D/Core/SubsystemCache.h"
+#include "Urho3D/Core/Thread.h"
 #include "Urho3D/Core/TypeInfo.h"
 #include "Urho3D/Core/TypeTrait.h"
 #include "Urho3D/Core/Variant.h"
@@ -146,6 +147,13 @@ public:
     /// Send event with variadic parameter pairs to all subscribers. The parameters are (paramID, paramValue) pairs.
     template <typename... Args> void SendEvent(StringHash eventType, const Args&... args)
     {
+        // The event data maps are shared, so a worker thread must not touch them
+        if (!Thread::IsMainThread())
+        {
+            SendEvent(eventType); // Logs the error
+            return;
+        }
+
         VariantMap& eventData = GetEventDataMap();
         ((void)eventData.emplace(ea::get<0>(args), Variant(ea::get<1>(args))), ...);
         SendEvent(eventType, eventData);
