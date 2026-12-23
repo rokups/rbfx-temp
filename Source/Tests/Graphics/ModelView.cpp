@@ -799,6 +799,25 @@ TEST_CASE("Model save fails for a geometry with an absent or unknown buffer")
     CHECK_FALSE(emptyView->ExportModel()->Save(fileData));
 }
 
+TEST_CASE("Skeleton with an illegal bone count or parent is rejected")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    VectorBuffer hugeCount;
+    hugeCount.WriteUInt(M_MAX_UNSIGNED);
+    hugeCount.Seek(0);
+    Skeleton skeleton;
+    CHECK_FALSE(skeleton.Load(hugeCount));
+
+    VectorBuffer badParent;
+    badParent.WriteUInt(1);
+    badParent.WriteString("Root");
+    badParent.WriteUInt(1);
+    badParent.Resize(badParent.GetSize() + 100);
+    badParent.Seek(0);
+    CHECK_FALSE(skeleton.Load(badParent));
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

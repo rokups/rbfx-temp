@@ -30,6 +30,14 @@ bool Skeleton::Load(Deserializer& source)
         return false;
 
     unsigned bones = source.ReadUInt();
+
+    // Name terminator, parent index, initial transform, offset matrix and collision mask
+    const unsigned minBoneSize = 1 + sizeof(unsigned) + 2 * sizeof(Vector3) + sizeof(Quaternion) + sizeof(Matrix3x4) + 1;
+    if (bones > (source.GetSize() - source.GetPosition()) / minBoneSize)
+    {
+        URHO3D_LOGERROR("Illegal bone count in {}", source.GetName());
+        return false;
+    }
     bones_.reserve(bones);
 
     for (unsigned i = 0; i < bones; ++i)
@@ -38,6 +46,12 @@ bool Skeleton::Load(Deserializer& source)
         newBone.name_ = source.ReadString();
         newBone.nameHash_ = newBone.name_;
         newBone.parentIndex_ = source.ReadUInt();
+        if (newBone.parentIndex_ >= bones)
+        {
+            URHO3D_LOGERROR("Illegal parent bone index in {}", source.GetName());
+            ClearBones();
+            return false;
+        }
         newBone.initialPosition_ = source.ReadVector3();
         newBone.initialRotation_ = source.ReadQuaternion();
         newBone.initialScale_ = source.ReadVector3();

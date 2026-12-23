@@ -337,7 +337,8 @@ bool Model::BeginLoad(Deserializer& source)
     }
 
     // Read skeleton
-    skeleton_.Load(source);
+    if (!skeleton_.Load(source))
+        return fail();
     memoryUse += skeleton_.GetNumBones() * sizeof(Bone);
 
     for (const auto& boneMapping : geometryBoneMappings_)
