@@ -6,6 +6,7 @@
 #include "Urho3D/Precompiled.h"
 
 #include "Urho3D/Core/Context.h"
+#include "Urho3D/Core/Thread.h"
 #include "Urho3D/IO/Archive.h"
 #include "Urho3D/IO/ArchiveSerialization.h"
 #include "Urho3D/Resource/XMLFile.h"
@@ -247,6 +248,10 @@ ValueAnimationInfo* ObjectAnimation::GetAttributeAnimationInfo(const ea::string&
 
 void ObjectAnimation::SendAttributeAnimationAddedEvent(const ea::string& name)
 {
+    // BeginLoad can run on a worker thread, and there are no listeners yet
+    if (!Thread::IsMainThread())
+        return;
+
     using namespace AttributeAnimationAdded;
     VariantMap& eventData = GetEventDataMap();
     eventData[P_OBJECTANIMATION] = this;
@@ -256,6 +261,10 @@ void ObjectAnimation::SendAttributeAnimationAddedEvent(const ea::string& name)
 
 void ObjectAnimation::SendAttributeAnimationRemovedEvent(const ea::string& name)
 {
+    // BeginLoad can run on a worker thread, and there are no listeners yet
+    if (!Thread::IsMainThread())
+        return;
+
     using namespace AttributeAnimationRemoved;
     VariantMap& eventData = GetEventDataMap();
     eventData[P_OBJECTANIMATION] = this;
