@@ -33,7 +33,7 @@ struct GenerateWorldSpaceTracksTask
 };
 
 /// Asset transformer that generates world-space tracks for animation. Useful for IK animation.
-class GenerateWorldSpaceTracksTransformer : public BaseAssetPostTransformer
+class URHO3D_API GenerateWorldSpaceTracksTransformer : public BaseAssetPostTransformer
 {
     URHO3D_OBJECT(GenerateWorldSpaceTracksTransformer, BaseAssetPostTransformer);
 

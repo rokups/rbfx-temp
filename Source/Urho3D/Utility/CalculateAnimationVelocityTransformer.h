@@ -32,7 +32,7 @@ struct CalculateAnimationVelocityTask
 };
 
 /// Asset transformer that extracts velocity from movement animations.
-class CalculateAnimationVelocityTransformer : public BaseAssetPostTransformer
+class URHO3D_API CalculateAnimationVelocityTransformer : public BaseAssetPostTransformer
 {
     URHO3D_OBJECT(CalculateAnimationVelocityTransformer, BaseAssetPostTransformer);
 
