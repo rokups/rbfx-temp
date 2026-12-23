@@ -71,6 +71,34 @@ TEST_CASE("AnimationParameters keep the start bone when serialized")
     }
 }
 
+TEST_CASE("AnimationParameters survive a serialization round trip")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animation = MakeShared<Animation>(context);
+    animation->SetLength(1.0f);
+
+    AnimationParameters params{animation};
+    params.instanceIndex_ = 2;
+    params.looped_ = true;
+    params.removeOnCompletion_ = false;
+    params.layer_ = 3;
+    params.blendMode_ = ABM_ADDITIVE;
+    params.startBone_ = "Spine";
+    params.autoFadeOutTime_ = 0.25f;
+    params.TimeRange(0.25f, 0.75f).Time(0.5f);
+    params.speed_ = 2.0f;
+    params.removeOnZeroWeight_ = true;
+    params.weight_ = 0.5f;
+    params.targetWeight_ = 0.75f;
+    params.targetWeightDelay_ = 1.5f;
+
+    VectorBuffer buffer;
+    params.Serialize(buffer);
+    buffer.Seek(0);
+
+    CHECK(AnimationParameters::Deserialize(animation, buffer) == params);
+}
+
 TEST_CASE("AnimationController skips tracks of removed objects")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
