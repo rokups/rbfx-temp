@@ -21,6 +21,7 @@ namespace Urho3D
 void BatchStateCache::Invalidate()
 {
     cache_.clear();
+    placeholderCache_.clear();
 }
 
 void BatchStateCache::SetOutputDesc(const PipelineStateOutputDesc& outputDesc)
