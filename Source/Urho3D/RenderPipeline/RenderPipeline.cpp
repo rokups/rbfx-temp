@@ -48,12 +48,6 @@ static const ea::vector<ea::string> ambientModeNames = {
     "Directional",
 };
 
-static const ea::vector<ea::string> ssaoModeNames = {
-    "Combine",
-    "PreviewRaw",
-    "PreviewBlurred",
-};
-
 static const ea::vector<ea::string> directLightingModeNames = {
     "Forward",
     "Deferred Blinn-Phong",
