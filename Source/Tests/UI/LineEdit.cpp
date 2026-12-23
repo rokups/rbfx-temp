@@ -84,3 +84,18 @@ TEST_CASE("LineEdit extends a select-all selection with Shift and arrows")
     CHECK(edit->GetTextElement()->GetSelectionStart() == 0);
     CHECK(edit->GetTextElement()->GetSelectionLength() == 3);
 }
+
+TEST_CASE("LineEdit paste does not cut the old text")
+{
+    auto edit = CreateLineEdit("abc");
+    edit->SetMaxLength(5);
+    edit->SetCursorPosition(0);
+
+    Paste(edit, "\xc3\xa4yz");
+    CHECK(edit->GetText() == "\xc3\xa4yabc");
+    CHECK(edit->GetCursorPosition() == 2);
+
+    Paste(edit, "q");
+    CHECK(edit->GetText() == "\xc3\xa4yabc");
+    CHECK(edit->GetCursorPosition() == 2);
+}

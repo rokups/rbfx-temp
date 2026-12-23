@@ -225,7 +225,12 @@ void LineEdit::OnKey(Key key, MouseButtonFlags buttons, QualifierFlags qualifier
     case KEY_V:
         if (editable_ && textCopyable_ && qualifiers & QUAL_CTRL)
         {
-            const ea::string& clipBoard = GetSubsystem<UI>()->GetClipboardText();
+            ea::string clipBoard = GetSubsystem<UI>()->GetClipboardText();
+            if (maxLength_)
+            {
+                const unsigned length = LengthUTF8(line_) - text_->GetSelectionLength();
+                clipBoard = SubstringUTF8(clipBoard, 0, length < maxLength_ ? maxLength_ - length : 0);
+            }
             if (!clipBoard.empty())
             {
                 // Remove selected text first
