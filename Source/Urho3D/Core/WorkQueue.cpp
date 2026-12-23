@@ -248,21 +248,6 @@ public:
     }
 };
 
-class WorkQueue::TaskCompletionObserver
-    : public enki::ITaskSet
-    , public MovableNonCopyable
-{
-public:
-    TaskCompletionObserver() = default;
-
-    void AddDependency(InternalTaskInStack* internalTask)
-    {
-        SetDependency(internalTask->observerDependency_, internalTask);
-    }
-
-    void ExecuteRange(enki::TaskSetPartition range, uint32_t threadNum) override {}
-};
-
 #endif
 
 WorkQueue::WorkQueue(Context* context)
@@ -711,7 +696,8 @@ bool WorkQueue::IsProcessingThread()
 
 void WorkQueue::CallFromMainThread(WorkFunction workFunction)
 {
-    PostTaskForMainThread([=] { workFunction(0u); }, TaskPriority::Immediate);
+    // Not Immediate: only the main thread and immediate tasks can post immediate tasks
+    PostTaskForMainThread([=] { workFunction(0u); });
 }
 
 void WorkQueue::Complete(unsigned priority)

@@ -246,7 +246,6 @@ private:
     class InternalPinnedTaskInPool;
     class InternalTaskInStack;
     class InternalPinnedTaskInStack;
-    class TaskCompletionObserver;
 
     /// Task scheduler.
     ea::unique_ptr<enki::TaskScheduler> taskScheduler_;

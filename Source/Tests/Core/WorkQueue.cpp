@@ -148,3 +148,24 @@ TEST_CASE("WorkQueue CompleteAll waits for tasks posted by main thread tasks")
     workQueue->CompleteAll();
     REQUIRE(completed);
 }
+
+TEST_CASE("Deprecated WorkQueue functions run each task one time")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto workQueue = context->GetSubsystem<WorkQueue>();
+
+    std::atomic<unsigned> numWorkerCalls{};
+    std::atomic<unsigned> numMainThreadCalls{};
+    for (unsigned i = 0; i < 1000; ++i)
+    {
+        workQueue->AddWorkItem([&](unsigned)
+        {
+            ++numWorkerCalls;
+            workQueue->CallFromMainThread([&](unsigned) { ++numMainThreadCalls; });
+        });
+    }
+    workQueue->Complete(0);
+
+    CHECK(numWorkerCalls == 1000);
+    CHECK(numMainThreadCalls == 1000);
+}
