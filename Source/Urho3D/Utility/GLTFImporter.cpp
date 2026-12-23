@@ -2115,7 +2115,10 @@ public:
         if (base_.GetSettings().gpuResources_)
         {
             for (const ImportedTexture& texture : texturesAsIs_)
-                LoadGPUTexture(texture.fakeTexture_, texture.image_);
+            {
+                if (texture.image_)
+                    LoadGPUTexture(texture.fakeTexture_, texture.image_);
+            }
 
             for (const auto& [_, texture] : texturesMRO_)
                 LoadGPUTexture(texture.fakeTexture_, texture.repackedImage_);
@@ -2334,6 +2337,10 @@ private:
 
     ImportedTexture ImportTexture(unsigned textureIndex, const tg::Texture& sourceTexture) const
     {
+        // No material uses a texture without a source
+        if (sourceTexture.source < 0)
+            return {};
+
         base_.CheckImage(sourceTexture.source);
 
         const tg::Image& sourceImage = model_.images[sourceTexture.source];
@@ -3899,8 +3906,33 @@ void EnumerateChildrenRecursive(ea::vector<int>& nodes, const tg::Model& model, 
         EnumerateChildrenRecursive(nodes, model, childIndex);
 }
 
+/// A texture can have only the image source of an unsupported extension. Materials cannot use it.
+void RemoveTexturesWithoutSource(tg::Model& model)
+{
+    const auto remove = [&](int& textureIndex)
+    {
+        if (textureIndex >= 0 && textureIndex < static_cast<int>(model.textures.size())
+            && model.textures[textureIndex].source < 0)
+        {
+            URHO3D_LOGWARNING("Texture #{} has no image source and is skipped", textureIndex);
+            textureIndex = -1;
+        }
+    };
+
+    for (tg::Material& material : model.materials)
+    {
+        remove(material.pbrMetallicRoughness.baseColorTexture.index);
+        remove(material.pbrMetallicRoughness.metallicRoughnessTexture.index);
+        remove(material.normalTexture.index);
+        remove(material.occlusionTexture.index);
+        remove(material.emissiveTexture.index);
+    }
+}
+
 void PreprocessModel(tg::Model& model, const GLTFImporterSettings& settings, GLTFImporterCallback* callback)
 {
+    RemoveTexturesWithoutSource(model);
+
     const auto artificialSkinNodeNames = callback->GetArtificialSkinNodes();
     if (!artificialSkinNodeNames.empty() && model.skins.empty())
     {

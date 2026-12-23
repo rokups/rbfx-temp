@@ -614,3 +614,20 @@ TEST_CASE("glTF importer accepts upper-case file extensions")
     fs->Delete(gltfFile);
     fs->Delete(imageFile);
 }
+
+TEST_CASE("glTF importer skips a texture without an image source")
+{
+    ea::string gltf = MakeTriangleGLTF(R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"})",
+        R"({"attributes":{"POSITION":0},"material":0})");
+    gltf.pop_back();
+    gltf += R"(,"textures":[{}],"materials":[{"name":"Plain","normalTexture":{"index":0},)"
+        R"("pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}]})";
+
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    const auto importer = ImportGLTF(context, gltf, GetTestSettings());
+
+    auto material = cache->GetExistingResource<Material>("Test/Materials/Plain_Lit.xml");
+    REQUIRE(material);
+    CHECK_FALSE(material->GetTexture(ShaderResources::Albedo));
+}
