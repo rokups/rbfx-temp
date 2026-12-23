@@ -17,6 +17,7 @@ TEST_CASE("URL::Encode and URL::Decode")
 TEST_CASE("URL assembly and disassembly")
 {
     REQUIRE(!URL());
+    REQUIRE(URL().port_ == 0);
     URL url("foo://beak:sharp@example.com:8042/over/there?name=ferret#nose");
     REQUIRE(!!url);
     REQUIRE(url.scheme_ == "foo");

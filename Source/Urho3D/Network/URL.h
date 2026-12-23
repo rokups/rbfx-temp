@@ -33,7 +33,7 @@ public:
     ea::string user_;
     ea::string password_;
     ea::string host_;
-    unsigned short port_;
+    unsigned short port_{};
     ea::string path_;
     ea::string query_;
     ea::string hash_;
