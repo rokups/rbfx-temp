@@ -554,7 +554,10 @@ void PipelineState::CreateGPU(const GraphicsPipelineStateDesc& desc)
         {desc.vertexShader_, desc.pixelShader_, desc.domainShader_, desc.hullShader_, desc.geometryShader_})
     {
         if (shader)
+        {
+            shader->OnReloaded.Unsubscribe(this);
             shader->OnReloaded.Subscribe(this, &PipelineState::Invalidate);
+        }
     }
 
     VertexShaderAttributeVector vertexAttributes;
@@ -718,6 +721,7 @@ void PipelineState::CreateGPU(const ComputePipelineStateDesc& desc)
 
     Diligent::IShader* computeShader = desc.computeShader_->GetHandle();
     Diligent::IShader* const shaderHandles[] = {computeShader};
+    desc.computeShader_->OnReloaded.Unsubscribe(this);
     desc.computeShader_->OnReloaded.Subscribe(this, &PipelineState::Invalidate);
 
     if (hasSeparableShaderPrograms)
