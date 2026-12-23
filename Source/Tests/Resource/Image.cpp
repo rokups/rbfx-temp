@@ -334,4 +334,18 @@ TEST_CASE("Image is resampled to one pixel")
     CHECK(image.GetPixel(0, 0) == Color::RED);
 }
 
+TEST_CASE("Color LUT of a small image is rejected")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Image small(context);
+    REQUIRE(small.SetSize(16, 16, 3));
+    small.Clear(Color::WHITE);
+    VectorBuffer png;
+    REQUIRE(small.Save(png));
+
+    MemoryBuffer source(png.GetBuffer());
+    Image image(context);
+    CHECK_FALSE(image.LoadColorLUT(source));
+}
+
 } // namespace Tests

@@ -921,9 +921,11 @@ bool Image::LoadColorLUT(Deserializer& source)
         URHO3D_LOGERROR("Could not load image " + source.GetName() + ": " + ea::string(stbi_failure_reason()));
         return false;
     }
-    if (components != 3)
+    // The source image holds the layers of the table side by side
+    if (components != 3 || width < COLOR_LUT_SIZE * COLOR_LUT_SIZE || height < COLOR_LUT_SIZE)
     {
         URHO3D_LOGERROR("Invalid image format, can not load image");
+        FreeImageData(pixelDataIn);
         return false;
     }
 
