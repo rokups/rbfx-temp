@@ -43,9 +43,9 @@ ea::span<const unsigned> GetRayCounts(unsigned numLevels)
     static const unsigned rayCounts[]{1, 8, 16};
     static const unsigned rayCounts128[]{1, 8, 16, 16, 16, 16, 32, 32};
     static const unsigned rayCounts256[]{1, 8, 16, 16, 16, 16, 16, 32, 32};
-    if (numLevels == 7)
+    if (numLevels == 8)
         return rayCounts128;
-    else if (numLevels == 8)
+    else if (numLevels == 9)
         return rayCounts256;
     else
         return rayCounts;
