@@ -93,7 +93,7 @@ public:
 
     /// Return elapsed time from program start as seconds.
     /// @property
-    float GetElapsedTime();
+    double GetElapsedTime();
 
     /// Return current frames per second.
     /// @property
@@ -112,7 +112,7 @@ public:
 
 private:
     /// Elapsed time since program start.
-    Timer elapsedTime_;
+    HiresTimer elapsedTime_;
     /// Frame number.
     unsigned frameNumber_{};
     /// Whether the main thread is currently between BeginFrame and EndFrame.

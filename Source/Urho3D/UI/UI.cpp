@@ -960,7 +960,7 @@ void UI::Render(VertexBuffer* buffer, const ea::vector<UIBatch>& batches, unsign
 
     drawQueue->Reset();
 
-    const float elapsedTime = GetSubsystem<Time>()->GetElapsedTime();
+    const float elapsedTime = static_cast<float>(GetSubsystem<Time>()->GetElapsedTime());
     UIBatchStateCreateContext batchStateCreateContext{ vertexBuffer_, nullptr };
     Material* lastCustomMaterial = nullptr;
     for (unsigned i = batchStart; i < batchEnd; ++i)

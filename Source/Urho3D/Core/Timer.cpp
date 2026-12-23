@@ -47,6 +47,8 @@ Time::Time(Context* context) :
     HiresTimer::frequency = 1000000;
     HiresTimer::supported = true;
 #endif
+    // The member timer can start before the frequency is known
+    elapsedTime_.Reset();
 }
 
 Time::~Time()
@@ -138,9 +140,9 @@ void Time::SetTimerPeriod(unsigned mSec)
 #endif
 }
 
-float Time::GetElapsedTime()
+double Time::GetElapsedTime()
 {
-    return elapsedTime_.GetMSec(false) / 1000.0f;
+    return elapsedTime_.GetUSec(false) / 1000000.0;
 }
 
 unsigned Time::GetSystemTime()
@@ -223,7 +225,8 @@ long long HiresTimer::GetUSec(bool reset)
     if (reset)
         startTime_ = currentTime;
 
-    return (elapsedTime * 1000000LL) / frequency;
+    // Split the division, so the multiplication does not overflow after some days
+    return elapsedTime / frequency * 1000000LL + elapsedTime % frequency * 1000000LL / frequency;
 }
 
 void HiresTimer::Reset()
