@@ -974,7 +974,7 @@ bool Scene::GetNodesWithTag(ea::vector<Node*>& dest, const ea::string& tag) cons
     if (it != taggedNodes_.end())
     {
         dest = it->second;
-        return true;
+        return !dest.empty();
     }
     else
         return false;

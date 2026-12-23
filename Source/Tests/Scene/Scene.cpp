@@ -524,3 +524,15 @@ TEST_CASE("LogicComponent does not update against its mask after a fixed update"
     scene->SendEvent(E_SCENEUPDATE, eventData);
     CHECK(component->numUpdates_ == 0);
 }
+
+TEST_CASE("Scene reports no nodes for a removed tag")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    node->AddTag("Tag");
+    node->RemoveTag("Tag");
+
+    ea::vector<Node*> nodes;
+    CHECK_FALSE(scene->GetNodesWithTag(nodes, "Tag"));
+}
