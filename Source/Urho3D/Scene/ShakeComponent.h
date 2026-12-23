@@ -49,7 +49,7 @@ public:
     /// Set trauma falloff (how many units to loose per second).
     void SetTraumaFalloff(float value);
     /// Get trauma falloff (how many units to loose per second).
-    float GetTraumaFalloff() const { return traumaPower_; }
+    float GetTraumaFalloff() const { return traumaFalloff_; }
 
     /// Set shift range.
     void SetShiftRange(const Vector3& value);
