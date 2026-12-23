@@ -308,6 +308,9 @@ void ParticleEmitter::Reset()
     RemoveAllParticles();
     ResetEmissionTimer();
     SetEmitting(true);
+    // SetEmitting does nothing if the emitter already emits
+    periodTimer_ = 0.0f;
+    sendFinishedEvent_ = true;
 }
 
 void ParticleEmitter::ApplyEffect()

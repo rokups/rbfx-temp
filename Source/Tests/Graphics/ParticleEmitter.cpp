@@ -96,3 +96,22 @@ TEST_CASE("ParticleEmitter uses the particle count of the effect for saved parti
     CHECK(emitter->GetNumParticles() == 5);
     CHECK(emitter->GetNumBillboards() == 5);
 }
+
+TEST_CASE("ParticleEmitter reset restarts the active period")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto effect = MakeShared<ParticleEffect>(context);
+    effect->SetUpdateInvisible(true);
+    effect->SetActiveTime(1.0f);
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    auto emitter = scene->CreateChild()->CreateComponent<ParticleEmitter>();
+    emitter->SetEffect(effect);
+
+    Tests::RunFrame(context, 0.8f, 0.05f);
+    emitter->Reset();
+    Tests::RunFrame(context, 0.5f, 0.05f);
+
+    CHECK(emitter->IsEmitting());
+}
