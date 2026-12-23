@@ -1,0 +1,44 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/Graphics/Terrain.h>
+#include <Urho3D/Graphics/TerrainPatch.h>
+#include <Urho3D/Graphics/VertexBuffer.h>
+#include <Urho3D/Resource/Image.h>
+#include <Urho3D/Scene/Scene.h>
+
+namespace
+{
+
+Terrain* CreateTestTerrain(Scene* scene)
+{
+    // 2x2 patches, because an update without height changes rebuilds the first patch
+    auto image = MakeShared<Image>(scene->GetContext());
+    image->SetSize(65, 65, 1);
+    image->Clear(Color::BLACK);
+
+    auto terrain = scene->CreateChild()->CreateComponent<Terrain>();
+    terrain->SetPatchSize(32);
+    terrain->SetHeightMap(image);
+    return terrain;
+}
+
+}
+
+TEST_CASE("Terrain patches get lightmap coordinates from the attribute")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Terrain* terrain = CreateTestTerrain(scene);
+    TerrainPatch* patch = terrain->GetPatch(1, 1);
+    REQUIRE(patch);
+    REQUIRE_FALSE(patch->GetVertexBuffer()->GetElementMask().Test(MASK_TEXCOORD2));
+
+    terrain->SetAttribute("Bake Lightmap", true);
+    terrain->ApplyAttributes();
+
+    CHECK(terrain->GetPatch(1, 1)->GetVertexBuffer()->GetElementMask().Test(MASK_TEXCOORD2));
+}
