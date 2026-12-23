@@ -130,6 +130,15 @@ TEST_CASE("Client input quality is evaluated")
     REQUIRE(stats.GetRecommendedBufferSize() == 2);
 }
 
+TEST_CASE("Late client input does not count as lost input")
+{
+    ClientInputStatistics stats(10, 8);
+
+    for (const long long frame : {1, 3, 2, 4})
+        stats.OnInputReceived(NetworkFrame{frame});
+    CHECK(stats.GetRecommendedBufferSize() == 0);
+}
+
 TEST_CASE("Client-side prediction is consistent with server")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

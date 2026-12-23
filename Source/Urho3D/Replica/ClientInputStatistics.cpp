@@ -25,9 +25,9 @@ void ClientInputStatistics::OnInputReceived(NetworkFrame frame)
 
     // Skip outdated inputs
     const auto delta = static_cast<int>(frame - *latestInputFrame_);
-    latestInputFrame_ = frame;
     if (delta <= 0)
         return;
+    latestInputFrame_ = frame;
 
     const int numLostFrames = ea::min(delta, maxInputLoss_) - 1;
     for (int i = 0; i <= numLostFrames; ++i)
