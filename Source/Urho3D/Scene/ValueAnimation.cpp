@@ -318,7 +318,7 @@ void ValueAnimation::SetEventFrame(float time, const StringHash& eventType, cons
 
 bool ValueAnimation::IsValid() const
 {
-    return (interpolationMethod_ == IM_NONE) ||
+    return (interpolationMethod_ == IM_NONE && !keyFrames_.empty()) ||
            (interpolationMethod_ == IM_LINEAR && keyFrames_.size() > 1) ||
            (interpolationMethod_ == IM_SPLINE && keyFrames_.size() > 2);
 }

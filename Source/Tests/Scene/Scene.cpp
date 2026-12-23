@@ -306,3 +306,25 @@ TEST_CASE("Double animation is interpolated")
     CHECK(value > 0.0);
     CHECK(value < 2.0);
 }
+
+TEST_CASE("Event-only animation has no value")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto element = MakeShared<AnimatedElement>(context);
+    element->SetPosition(IntVector2{3, 4});
+
+    auto animation = MakeShared<ValueAnimation>(context);
+    animation->SetValueType(VAR_INTVECTOR2);
+    animation->SetInterpolationMethod(IM_NONE);
+    animation->SetEventFrame(0.0f, "TestAnimationEvent");
+    animation->SetEventFrame(1.0f, "TestAnimationEvent");
+    CHECK_FALSE(animation->IsValid());
+    element->SetAttributeAnimation("Position", animation);
+
+    unsigned numEvents = 0;
+    element->SubscribeToEvent(element, "TestAnimationEvent", [&] { ++numEvents; });
+    element->UpdateAttributeAnimations(0.5f);
+
+    CHECK(numEvents == 1);
+    CHECK(element->GetPosition() == IntVector2{3, 4});
+}

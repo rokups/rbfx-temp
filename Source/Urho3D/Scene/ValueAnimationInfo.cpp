@@ -62,7 +62,9 @@ bool ValueAnimationInfo::SetTime(float time)
 
     currentTime_ = time;
 
-    if (!animation_->IsValid())
+    // Animation without a value may still have events to send
+    const bool hasValue = animation_->IsValid();
+    if (!hasValue && !animation_->HasEventFrames())
         return true;
 
     bool finished = false;
@@ -71,7 +73,8 @@ bool ValueAnimationInfo::SetTime(float time)
     float scaledTime = CalculateScaledTime(currentTime_, finished);
 
     // Apply to the target object
-    ApplyValue(animation_->GetAnimationValue(scaledTime));
+    if (hasValue)
+        ApplyValue(animation_->GetAnimationValue(scaledTime));
 
     // Send keyframe event if necessary
     if (animation_->HasEventFrames())
