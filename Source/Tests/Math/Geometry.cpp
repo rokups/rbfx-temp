@@ -53,3 +53,13 @@ TEST_CASE("Empty IntRect has no points")
     for (const IntRect& rect : {IntRect{0, 0, 0, 5}, IntRect{0, 0, 5, 0}, IntRect{2, 2, 0, 0}})
         CHECK(begin(rect) == end(rect));
 }
+
+TEST_CASE("Sphere of no vertices is undefined")
+{
+    const Vector3 vertex;
+    CHECK_FALSE(Sphere{&vertex, 0}.Defined());
+
+    Sphere sphere{Vector3::ONE, 2.0f};
+    sphere.Define(&vertex, 0);
+    CHECK_FALSE(sphere.Defined());
+}

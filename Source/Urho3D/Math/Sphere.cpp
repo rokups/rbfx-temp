@@ -24,9 +24,6 @@ Vector3 Circle::GetPoint(const Vector3& directionHint) const
 
 void Sphere::Define(const Vector3* vertices, unsigned count)
 {
-    if (!count)
-        return;
-
     Clear();
     Merge(vertices, count);
 }
