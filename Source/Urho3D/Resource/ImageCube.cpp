@@ -367,9 +367,9 @@ ea::pair<CubeMapFace, Vector2> ImageCube::ProjectDirectionOnFace(const Vector3& 
     else if (testAxis(-y, x, z))
         result = { FACE_NEGATIVE_Y, {  x / -y, -z / -y } }; // x =  u, y = -1, z = -v
     else if (testAxis(z, x, y))
-        result = { FACE_POSITIVE_Z, {  x /  y, -y /  z } }; // x =  u, y = -v, z =  1
+        result = { FACE_POSITIVE_Z, {  x /  z, -y /  z } }; // x =  u, y = -v, z =  1
     else // if (testAxis(-z, x, y))
-        result = { FACE_NEGATIVE_Z, { -x / -y, -y / -z } }; // x = -u, y = -v, z = -1
+        result = { FACE_NEGATIVE_Z, { -x / -z, -y / -z } }; // x = -u, y = -v, z = -1
 
     // Convert from [-1, 1] to [0, 1]
     result.second.x_ = result.second.x_ * 0.5f + 0.5f;

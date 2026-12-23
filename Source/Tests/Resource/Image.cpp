@@ -11,6 +11,7 @@
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/Image.h>
+#include <Urho3D/Resource/ImageCube.h>
 
 namespace Tests
 {
@@ -151,6 +152,16 @@ TEST_CASE("Failed image save keeps the target file")
     CHECK_FALSE(emptyImage.SaveWEBP(fileName));
 
     CHECK(File(context, fileName, FILE_READ).ReadString() == "content");
+}
+
+TEST_CASE("Direction is projected on the Z faces of the cube")
+{
+    for (const float z : {1.0f, -1.0f})
+    {
+        const auto [face, uv] = ImageCube::ProjectDirectionOnFace({0.2f, 0.1f, z});
+        CHECK(face == (z > 0 ? FACE_POSITIVE_Z : FACE_NEGATIVE_Z));
+        CHECK(uv.Equals({z > 0 ? 0.6f : 0.4f, 0.45f}));
+    }
 }
 
 TEST_CASE("DXT, ETC and PVRTC images are decompressed")
