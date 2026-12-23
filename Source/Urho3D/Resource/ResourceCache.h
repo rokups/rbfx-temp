@@ -203,7 +203,7 @@ public:
 
 private:
     /// Find a resource.
-    const SharedPtr<Resource>& FindSpecificResource(StringHash type, StringHash nameHash);
+    Resource* FindSpecificResource(StringHash type, StringHash nameHash);
     /// Find a resource by name only. Searches all type groups.
     void FindMatchingResources(StringHash nameHash, ea::vector<SharedPtr<Resource>>& resources);
     /// Release resources loaded from a package file.
@@ -217,7 +217,8 @@ private:
     /// Handle object reflection removed.
     void HandleReflectionRemoved(ObjectReflection* reflection);
 
-    /// Mutex for thread-safe access to the resource directories, resource packages and resource dependencies.
+    /// Mutex for thread-safe access to the resources and resource dependencies.
+    /// Only the main thread changes the resources, so the main thread reads them without a lock.
     mutable Mutex resourceMutex_;
     /// Resources by type.
     ea::unordered_map<StringHash, ResourceGroup> resourceGroups_;

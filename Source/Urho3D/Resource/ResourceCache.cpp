@@ -53,8 +53,6 @@ static const char* checkDirs[] =
     nullptr
 };
 
-static const SharedPtr<Resource> noResource;
-
 ResourceCache::ResourceCache(Context* context) :
     Object(context),
     returnFailedResources_(false),
@@ -103,6 +101,8 @@ bool ResourceCache::AddManualResource(Resource* resource)
     }
 
     resource->ResetUseTimer();
+
+    MutexLock lock(resourceMutex_);
     resourceGroups_[resource->GetType()].resources_[resource->GetNameHash()] = resource;
     UpdateResourceGroup(resource->GetType());
     return true;
@@ -111,13 +111,14 @@ bool ResourceCache::AddManualResource(Resource* resource)
 void ResourceCache::ReleaseResource(StringHash type, const ea::string& name, bool force)
 {
     StringHash nameHash(name);
-    const SharedPtr<Resource>& existingRes = FindSpecificResource(type, nameHash);
+    Resource* existingRes = FindSpecificResource(type, nameHash);
     if (!existingRes)
         return;
 
     // If other references exist, do not release, unless forced
-    if ((existingRes.Refs() == 1 && existingRes.WeakRefs() == 0) || force)
+    if ((existingRes->Refs() == 1 && existingRes->WeakRefs() == 0) || force)
     {
+        MutexLock lock(resourceMutex_);
         resourceGroups_[type].resources_.erase(nameHash);
         UpdateResourceGroup(type);
     }
@@ -125,6 +126,7 @@ void ResourceCache::ReleaseResource(StringHash type, const ea::string& name, boo
 
 void ResourceCache::ReleaseResource(const ea::string& resourceName, bool force)
 {
+    MutexLock lock(resourceMutex_);
     // Some resources refer to others, like materials to textures. Repeat the release logic as many times as necessary to ensure
     // these get released. This is not necessary if forcing release
     bool released;
@@ -158,6 +160,7 @@ void ResourceCache::ReleaseResource(const ea::string& resourceName, bool force)
 
 void ResourceCache::ReleaseResources(StringHash type, bool force)
 {
+    MutexLock lock(resourceMutex_);
     bool released = false;
 
     auto i = resourceGroups_.find(type);
@@ -182,6 +185,7 @@ void ResourceCache::ReleaseResources(StringHash type, bool force)
 
 void ResourceCache::ReleaseResources(StringHash type, const ea::string& partialName, bool force)
 {
+    MutexLock lock(resourceMutex_);
     bool released = false;
 
     auto i = resourceGroups_.find(type);
@@ -209,6 +213,7 @@ void ResourceCache::ReleaseResources(StringHash type, const ea::string& partialN
 
 void ResourceCache::ReleaseResources(const ea::string& partialName, bool force)
 {
+    MutexLock lock(resourceMutex_);
     // Some resources refer to others, like materials to textures. Repeat the release logic as many times as necessary to ensure
     // these get released. This is not necessary if forcing release
     bool released;
@@ -242,6 +247,7 @@ void ResourceCache::ReleaseResources(const ea::string& partialName, bool force)
 
 void ResourceCache::ReleaseAllResources(bool force)
 {
+    MutexLock lock(resourceMutex_);
     bool released;
     do
     {
@@ -308,11 +314,19 @@ void ResourceCache::ReloadResourceWithDependencies(const ea::string& fileName)
     }
 
     // Check and reload all dependent resources
-    if (const auto iter = dependentResources_.find(fileNameHash); iter != dependentResources_.end())
+    // Copy under the lock: the background loader thread can change the dependencies
+    ea::hash_set<StringHash> dependents;
+    {
+        MutexLock lock(resourceMutex_);
+        if (const auto iter = dependentResources_.find(fileNameHash); iter != dependentResources_.end())
+            dependents = iter->second;
+    }
+
+    if (!dependents.empty())
     {
         resources.clear();
 
-        for (const StringHash dependentResourceNameHash : iter->second)
+        for (const StringHash dependentResourceNameHash : dependents)
             FindMatchingResources(dependentResourceNameHash, resources);
 
         for (Resource* resource : resources)
@@ -326,6 +340,7 @@ void ResourceCache::ReloadResourceWithDependencies(const ea::string& fileName)
 
 void ResourceCache::SetMemoryBudget(StringHash type, unsigned long long budget)
 {
+    MutexLock lock(resourceMutex_);
     resourceGroups_[type].memoryBudget_ = budget;
 }
 
@@ -427,7 +442,7 @@ Resource* ResourceCache::GetResource(StringHash type, const ea::string& name, bo
     backgroundLoader_->WaitForResource(type, nameHash);
 #endif
 
-    const SharedPtr<Resource>& existing = FindSpecificResource(type, nameHash);
+    Resource* existing = FindSpecificResource(type, nameHash);
     if (existing)
         return existing;
 
@@ -477,7 +492,10 @@ Resource* ResourceCache::GetResource(StringHash type, const ea::string& name, bo
 
     // Store to cache
     resource->ResetUseTimer();
-    resourceGroups_[type].resources_[nameHash] = resource;
+    {
+        MutexLock lock(resourceMutex_);
+        resourceGroups_[type].resources_[nameHash] = resource;
+    }
     UpdateResourceGroup(type);
 
     return resource;
@@ -493,7 +511,7 @@ bool ResourceCache::BackgroundLoadResource(StringHash type, const ea::string& na
 
     // First check if already exists as a loaded resource
     StringHash nameHash(sanitatedName);
-    if (FindSpecificResource(type, nameHash) != noResource)
+    if (FindSpecificResource(type, nameHash))
         return false;
 
     return backgroundLoader_->QueueResource(type, sanitatedName, sendEventOnFailure, caller);
@@ -718,16 +736,16 @@ ea::string ResourceCache::PrintMemoryUsage() const
     return output;
 }
 
-const SharedPtr<Resource>& ResourceCache::FindSpecificResource(StringHash type, StringHash nameHash)
+Resource* ResourceCache::FindSpecificResource(StringHash type, StringHash nameHash)
 {
     MutexLock lock(resourceMutex_);
 
     auto i = resourceGroups_.find(type);
     if (i == resourceGroups_.end())
-        return noResource;
+        return nullptr;
     auto j = i->second.resources_.find(nameHash);
     if (j == i->second.resources_.end())
-        return noResource;
+        return nullptr;
 
     return j->second;
 }
@@ -745,6 +763,7 @@ void ResourceCache::FindMatchingResources(StringHash nameHash, ea::vector<Shared
 
 void ResourceCache::ReleasePackageResources(PackageFile* package, bool force)
 {
+    MutexLock lock(resourceMutex_);
     ea::hash_set<StringHash> affectedGroups;
 
     const ea::unordered_map<ea::string, PackageEntry>& entries = package->GetEntries();
@@ -776,6 +795,7 @@ void ResourceCache::ReleasePackageResources(PackageFile* package, bool force)
 
 void ResourceCache::UpdateResourceGroup(StringHash type)
 {
+    MutexLock lock(resourceMutex_);
     auto i = resourceGroups_.find(type);
     if (i == resourceGroups_.end())
         return;
@@ -946,6 +966,7 @@ void ResourceCache::RouteResourceName(FileIdentifier& name) const
 
 void ResourceCache::Clear()
 {
+    MutexLock lock(resourceMutex_);
     resourceGroups_.clear();
     dependentResources_.clear();
 }
