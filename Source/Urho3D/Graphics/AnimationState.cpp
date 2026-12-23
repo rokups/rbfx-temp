@@ -215,7 +215,8 @@ float AnimationState::GetLength() const
 
 void AnimationState::CalculateModelTracks(ea::vector<ModelAnimationOutput>& output) const
 {
-    if (!animation_ || !IsEnabled())
+    // Dirty tracks may point into a reloaded model or animation, wait for the controller to resolve them
+    if (!animation_ || !IsEnabled() || AreTracksDirty())
         return;
 
     for (const ModelAnimationStateTrack& stateTrack : modelTracks_)

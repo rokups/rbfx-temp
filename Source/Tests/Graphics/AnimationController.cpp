@@ -96,3 +96,35 @@ TEST_CASE("AnimationController skips tracks of removed objects")
     child = nullptr;
     Tests::RunFrame(context, 0.1f);
 }
+
+TEST_CASE("AnimationState does not apply outdated model tracks")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto animation = MakeShared<Animation>(context);
+    animation->SetLength(1.0f);
+    AnimationTrack* track = animation->CreateTrack("Bone");
+    track->channelMask_ = CHANNEL_POSITION;
+    track->AddKeyFrame({0.0f, Vector3::ONE});
+
+    Bone bone;
+    ModelAnimationStateTrack stateTrack;
+    stateTrack.track_ = track;
+    stateTrack.bone_ = &bone;
+
+    auto state = MakeShared<AnimationState>(nullptr);
+    state->Initialize(animation, "", ABM_LERP);
+    state->AddModelTrack(stateTrack);
+    state->OnTracksReady();
+    state->Update(false, 0.0f, 1.0f);
+
+    ea::vector<ModelAnimationOutput> output(1);
+    state->CalculateModelTracks(output);
+    CHECK(output[0].localToParent_.position_ == Vector3::ONE);
+
+    // Animation change invalidates the tracks
+    animation->CreateTrack("Other");
+    output[0] = {};
+    state->CalculateModelTracks(output);
+    CHECK(output[0].localToParent_.position_ == Vector3::ZERO);
+}
