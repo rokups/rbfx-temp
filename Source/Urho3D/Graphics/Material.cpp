@@ -998,6 +998,8 @@ void Material::ResetToDefaults()
     depthBias_ = BiasParameters(0.0f, 0.0f);
     renderOrder_ = DEFAULT_RENDER_ORDER;
     occlusion_ = true;
+    alphaToCoverage_ = false;
+    lineAntiAlias_ = false;
 
     UpdateEventSubscription();
     RefreshShaderParameterHash();
