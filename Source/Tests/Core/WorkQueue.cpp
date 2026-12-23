@@ -71,3 +71,25 @@ TEST_CASE("WorkQueue tasks are waitable and completion token is reusable")
     isRunning->store(false, std::memory_order_relaxed);
     workQueue->CompleteAll();
 }
+
+TEST_CASE("WorkQueue without threads runs tasks posted by other tasks")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    // Queue which is not initialized has no worker threads
+    auto workQueue = MakeShared<WorkQueue>(context);
+
+    unsigned numExecutedTasks = 0;
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        workQueue->PostTask([&]
+        {
+            for (unsigned j = 0; j < 100; ++j)
+                workQueue->PostTask([&] { ++numExecutedTasks; }, TaskPriority::Low);
+            ++numExecutedTasks;
+        }, TaskPriority::Low);
+    }
+
+    workQueue->CompleteAll();
+    REQUIRE(numExecutedTasks == 404);
+}

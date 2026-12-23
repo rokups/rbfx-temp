@@ -383,8 +383,12 @@ bool WorkQueue::ProcessPostedTasks(HiresTimer* budgetTimer)
 
     if (!fallbackTaskQueue_.empty())
     {
-        const unsigned numExecutedTasks = ExecuteWithinBudget(fallbackTaskQueue_, budgetTimer, maxNonThreadedWorkMs_);
-        fallbackTaskQueue_.erase(fallbackTaskQueue_.begin(), fallbackTaskQueue_.begin() + numExecutedTasks);
+        // Tasks can post new tasks, so do not iterate the queue itself.
+        ea::vector<TaskFunction> tasks;
+        tasks.swap(fallbackTaskQueue_);
+        const unsigned numExecutedTasks = ExecuteWithinBudget(tasks, budgetTimer, maxNonThreadedWorkMs_);
+        fallbackTaskQueue_.insert(fallbackTaskQueue_.begin(),
+            ea::make_move_iterator(tasks.begin() + numExecutedTasks), ea::make_move_iterator(tasks.end()));
         return true;
     }
 
