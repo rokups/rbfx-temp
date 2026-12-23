@@ -112,7 +112,12 @@ void GlobalIllumination::CompileLightProbes()
 
     file->Clear();
 
-    if (!file->SaveObjectCallback([&](Archive& archive) { SerializeData(archive); }))
+    // The file holds positions without the origin offset, and ReloadData adds it
+    lightProbesMesh_.Translate(-offset_);
+    const bool serialized = file->SaveObjectCallback([&](Archive& archive) { SerializeData(archive); });
+    lightProbesMesh_.Translate(offset_);
+
+    if (!serialized)
     {
         URHO3D_LOGERROR("Cannot save Global Illumination data: serialization failed");
         return;
