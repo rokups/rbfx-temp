@@ -28,3 +28,30 @@ TEST_CASE("Deserializer rejects damaged lengths")
     data.Seek(1);
     CHECK(data.Read(dest, M_MAX_UNSIGNED) == data.GetSize() - 1);
 }
+
+TEST_CASE("Deserializer rejects deeply nested variants")
+{
+    const auto nest = [](unsigned depth)
+    {
+        VectorBuffer data;
+        for (unsigned i = 0; i < depth; ++i)
+        {
+            data.WriteVLE(1);
+            data.WriteUByte(VAR_VARIANTVECTOR);
+        }
+        data.WriteVLE(0);
+        data.Seek(0);
+        return data;
+    };
+
+    auto valid = nest(10);
+    CHECK(valid.ReadVariantVector().size() == 1);
+    CHECK(valid.IsEof());
+
+    auto damaged = nest(100000);
+    damaged.ReadVariantVector();
+    CHECK(damaged.IsEof());
+    // The depth counter is restored
+    damaged.Seek(damaged.GetSize() - 3);
+    CHECK(damaged.ReadVariantVector().size() == 1);
+}

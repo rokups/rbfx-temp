@@ -140,6 +140,11 @@ public:
 private:
     /// Read VLE count of elements. Reject counts that do not fit into the rest of the stream.
     unsigned ReadCount();
+    /// Count one more level of nested Variant containers. Return false if there are too many of them.
+    bool EnterNestedVariant();
+
+    /// Current number of nested Variant containers. The limit protects the stack.
+    unsigned variantDepth_{};
 
 protected:
     /// Stream position.

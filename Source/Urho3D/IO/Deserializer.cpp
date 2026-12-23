@@ -472,9 +472,13 @@ Variant Deserializer::ReadVariant(VariantType type, Context* context)
 
 VariantVector Deserializer::ReadVariantVector()
 {
+    if (!EnterNestedVariant())
+        return {};
+
     VariantVector ret(ReadCount());
     for (unsigned i = 0; i < ret.size(); ++i)
         ret[i] = ReadVariant();
+    --variantDepth_;
     return ret;
 }
 
@@ -488,6 +492,9 @@ StringVector Deserializer::ReadStringVector()
 
 VariantMap Deserializer::ReadVariantMap()
 {
+    if (!EnterNestedVariant())
+        return {};
+
     VariantMap ret;
     unsigned num = ReadCount();
 
@@ -497,11 +504,15 @@ VariantMap Deserializer::ReadVariantMap()
         ret[key] = ReadVariant();
     }
 
+    --variantDepth_;
     return ret;
 }
 
 StringVariantMap Deserializer::ReadStringVariantMap()
 {
+    if (!EnterNestedVariant())
+        return {};
+
     StringVariantMap ret;
     const unsigned num = ReadCount();
 
@@ -511,6 +522,7 @@ StringVariantMap Deserializer::ReadStringVariantMap()
         ret[key] = ReadVariant();
     }
 
+    --variantDepth_;
     return ret;
 }
 
@@ -526,6 +538,20 @@ unsigned Deserializer::ReadVLE()
     }
 
     return ret;
+}
+
+bool Deserializer::EnterNestedVariant()
+{
+    static constexpr unsigned maxVariantDepth = 64;
+    if (variantDepth_ < maxVariantDepth)
+    {
+        ++variantDepth_;
+        return true;
+    }
+
+    URHO3D_LOGERROR("Variants are nested too deeply in '{}'", GetName());
+    Seek(size_);
+    return false;
 }
 
 unsigned Deserializer::ReadCount()
