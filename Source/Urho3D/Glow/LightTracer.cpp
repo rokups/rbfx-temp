@@ -231,7 +231,10 @@ void TracingFilterForChartsDirect(const RTCFilterFunctionNArguments* args)
     // Ignore if unwanted LOD
     const RaytracerGeometry& hitGeometry = (*ctx.geometryIndex_)[hit.geomID];
     if (IsUnwantedLod(*ctx.currentGeometry_, hitGeometry))
+    {
         args->valid[0] = 0;
+        return;
+    }
 
     // Accumulate and ignore if transparent
     if (IsTransparedForDirect(hitGeometry, hit, *ctx.incomingLight_))
@@ -259,7 +262,10 @@ void TracingFilterForLightProbesDirect(const RTCFilterFunctionNArguments* args)
     // Ignore if LOD
     const RaytracerGeometry& hitGeometry = (*ctx.geometryIndex_)[hit.geomID];
     if (hitGeometry.lodIndex_ != 0)
+    {
         args->valid[0] = 0;
+        return;
+    }
 
     // Accumulate and ignore if transparent
     if (IsTransparedForDirect(hitGeometry, hit, *ctx.incomingLight_))

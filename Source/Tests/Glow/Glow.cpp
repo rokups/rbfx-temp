@@ -287,4 +287,18 @@ TEST_CASE("Ray bias of the baker grows with the distance from the origin")
     }
 }
 
+TEST_CASE("Ignored LOD levels do not reduce the light")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto quad = AddQuad(scene, {0.0f, 0.0f, 1.0f}, Vector3::BACK, {4.0f, 4.0f}, 2, 0.1f);
+    auto material = MakeShared<Material>(context);
+    material->SetShaderParameter("MatDiffColor", Vector4(1.0f, 1.0f, 1.0f, 0.5f));
+    quad->SetMaterial(material);
+
+    const BakedLight light = CreateDirectionalLight(Vector3::BACK);
+    const Vector3 position{0.3f, 0.1f, 0.0f};
+    CHECK(BakeTexel(*CreateScene(scene, {quad}), position, light).x_ == Catch::Approx(0.5f));
+}
+
 #endif
