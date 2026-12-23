@@ -10,6 +10,7 @@
 #include "Urho3D/IO/File.h"
 #include "Urho3D/IO/FileSystem.h"
 #include "Urho3D/IO/Log.h"
+#include "Urho3D/IO/VectorBuffer.h"
 #include "Urho3D/IO/VirtualFileSystem.h"
 #include "Urho3D/RenderAPI/RenderAPIUtils.h"
 #include "Urho3D/Resource/Decompress.h"
@@ -1153,11 +1154,13 @@ bool Image::SavePNG(const ea::string& fileName) const
             return false;
     }
 
-    File outFile(context_, fileName, FILE_WRITE);
-    if (outFile.IsOpen())
-        return Image::Save(outFile); // Save uses PNG format
-    else
+    // Encode before the open, so that a failure does not truncate the file
+    VectorBuffer buffer;
+    if (!Image::Save(buffer)) // Save uses PNG format
         return false;
+
+    File outFile(context_, fileName, FILE_WRITE);
+    return outFile.IsOpen() && outFile.Write(buffer.GetData(), buffer.GetSize()) == buffer.GetSize();
 }
 
 bool Image::SaveTGA(const ea::string& fileName) const
@@ -1210,13 +1213,6 @@ bool Image::SaveDDS(const ea::string& fileName) const
 {
     URHO3D_PROFILE("SaveImageDDS");
 
-    File outFile(context_, fileName, FILE_WRITE);
-    if (!outFile.IsOpen())
-    {
-        URHO3D_LOGERROR("Access denied to " + fileName);
-        return false;
-    }
-
     if (IsCompressed())
     {
         URHO3D_LOGERROR("Can not save compressed image to DDS");
@@ -1233,7 +1229,6 @@ bool Image::SaveDDS(const ea::string& fileName) const
     ea::vector<const Image*> levels;
     GetLevels(levels);
 
-    outFile.WriteFileID("DDS ");
 
     DDSurfaceDesc2 ddsd;        // NOLINT(hicpp-member-init)
     memset(&ddsd, 0, sizeof(ddsd));
@@ -1251,11 +1246,22 @@ bool Image::SaveDDS(const ea::string& fileName) const
     ddsd.ddpfPixelFormat_.dwBBitMask_ = 0x00ff0000;
     ddsd.ddpfPixelFormat_.dwRGBAlphaBitMask_ = 0xff000000;
 
-    outFile.Write(&ddsd, sizeof(ddsd));
-    for (unsigned i = 0; i < levels.size(); ++i)
-        outFile.Write(levels[i]->GetData(), levels[i]->GetWidth() * levels[i]->GetHeight() * 4);
+    File outFile(context_, fileName, FILE_WRITE);
+    if (!outFile.IsOpen())
+    {
+        URHO3D_LOGERROR("Access denied to " + fileName);
+        return false;
+    }
 
-    return true;
+    bool success = outFile.WriteFileID("DDS ");
+    success &= outFile.Write(&ddsd, sizeof(ddsd)) == sizeof(ddsd);
+    for (const Image* level : levels)
+    {
+        const unsigned size = level->GetWidth() * level->GetHeight() * 4;
+        success &= outFile.Write(level->GetData(), size) == size;
+    }
+
+    return success;
 }
 
 bool Image::SaveWEBP(const ea::string& fileName, float compression /* = 0.0f */) const
@@ -1264,7 +1270,6 @@ bool Image::SaveWEBP(const ea::string& fileName, float compression /* = 0.0f */)
     URHO3D_PROFILE("SaveImageWEBP");
 
     auto* fileSystem(GetSubsystem<FileSystem>());
-    File outFile(context_, fileName, FILE_WRITE);
 
     if (fileSystem && !fileSystem->CheckAccess(GetPath(fileName)))
     {
@@ -1341,10 +1346,12 @@ bool Image::SaveWEBP(const ea::string& fileName, float compression /* = 0.0f */)
     }
 
     WebPPictureFree(&pic);
-    outFile.Write(wrt.mem, static_cast<unsigned>(wrt.size));
+    File outFile(context_, fileName, FILE_WRITE);
+    const auto size = static_cast<unsigned>(wrt.size);
+    const bool success = outFile.IsOpen() && outFile.Write(wrt.mem, size) == size;
     WebPMemoryWriterClear(&wrt);
 
-    return true;
+    return success;
 #else
     URHO3D_LOGERROR("Cannot save in WEBP format, support not compiled in");
     return false;

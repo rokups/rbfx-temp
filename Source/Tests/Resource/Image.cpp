@@ -7,6 +7,8 @@
 #include "Urho3D/Resource/Decompress.h"
 #include "Urho3D/Resource/ImageDDS.h"
 #include <Urho3D/Core/StringUtils.h>
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/Image.h>
 
@@ -130,6 +132,25 @@ TEST_CASE("3D image mip level is filled")
         for (int i = 0; i < mip->GetWidth() * mip->GetHeight() * mip->GetDepth() * 4; ++i)
             CHECK(mip->GetData()[i] == 0x64);
     }
+}
+
+TEST_CASE("Failed image save keeps the target file")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fileSystem = context->GetSubsystem<FileSystem>();
+    const TemporaryDir dir(context, fileSystem->GetTemporaryDir() + "rbfx-image-save");
+    const ea::string fileName = dir.GetPath() + "image";
+
+    File(context, fileName, FILE_WRITE).WriteString("content");
+
+    Image image(context);
+    image.SetSize(2, 2, 3);
+    CHECK_FALSE(image.SaveDDS(fileName));
+    Image emptyImage(context);
+    CHECK_FALSE(emptyImage.SavePNG(fileName));
+    CHECK_FALSE(emptyImage.SaveWEBP(fileName));
+
+    CHECK(File(context, fileName, FILE_READ).ReadString() == "content");
 }
 
 TEST_CASE("DXT, ETC and PVRTC images are decompressed")
