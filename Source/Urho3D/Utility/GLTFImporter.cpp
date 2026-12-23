@@ -1133,8 +1133,8 @@ private:
                     : model_.meshes[sourceNode.mesh].weights;
 
                 node.morphWeights_.resize(numMorphs);
-                if (!morphWeights.empty())
-                    ea::copy(morphWeights.begin(), morphWeights.end(), node.morphWeights_.begin());
+                const size_t numWeights = ea::min<size_t>(numMorphs, morphWeights.size());
+                ea::copy_n(morphWeights.begin(), numWeights, node.morphWeights_.begin());
             }
         }
 
