@@ -79,3 +79,10 @@ TEST_CASE("Hue of a color above one uses clipped channels")
     CHECK(Color{0.0f, 0.5f, 2.0f}.Hue() == Catch::Approx(Color{0.0f, 0.5f, 1.0f}.Hue()));
     CHECK(Color{0.5f, 2.0f, 0.0f}.Hue() == Catch::Approx(Color{0.5f, 1.0f, 0.0f}.Hue()));
 }
+
+TEST_CASE("Rotation of a mirrored Matrix4 matches Matrix3x4")
+{
+    const Matrix3x4 transform{Vector3::ZERO, Quaternion{30.0f, Vector3::UP}, Vector3{-1.0f, 1.0f, 1.0f}};
+    CHECK(transform.ToMatrix4().Rotation().Equivalent(transform.Rotation()));
+    CHECK(transform.ToMatrix4().RotationMatrix().Equals(transform.RotationMatrix()));
+}

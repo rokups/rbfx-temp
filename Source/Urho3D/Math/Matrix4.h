@@ -524,6 +524,9 @@ public:
             1.0f / sqrtf(m02_ * m02_ + m12_ * m12_ + m22_ * m22_)
         );
 
+        if (ToMatrix3().Determinant() < 0.0f)
+            invScale.x_ = -invScale.x_;
+
         return ToMatrix3().Scaled(invScale);
     }
 
