@@ -453,6 +453,7 @@ struct ShadowMapAllocatorSettings
     {
         unsigned hash = 0;
         CombineHash(hash, enableVarianceShadowMaps_);
+        CombineHash(hash, varianceShadowMapMultiSample_);
         CombineHash(hash, use16bitShadowMaps_);
         CombineHash(hash, MakeHash(depthBiasScale_));
         CombineHash(hash, MakeHash(depthBiasOffset_));

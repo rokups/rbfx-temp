@@ -45,6 +45,7 @@ void ShadowMapAllocator::SetSettings(const ShadowMapAllocatorSettings& settings)
         CacheSettings();
 
         pages_.clear();
+        vsmDepthTexture_ = nullptr;
     }
 }
 
