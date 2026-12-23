@@ -226,6 +226,7 @@ void LineEdit::OnKey(Key key, MouseButtonFlags buttons, QualifierFlags qualifier
         if (editable_ && textCopyable_ && qualifiers & QUAL_CTRL)
         {
             ea::string clipBoard = GetSubsystem<UI>()->GetClipboardText();
+            ea::erase_if(clipBoard, [](char c) { return c == '\r' || c == '\n'; });
             if (maxLength_)
             {
                 const unsigned length = LengthUTF8(line_) - text_->GetSelectionLength();

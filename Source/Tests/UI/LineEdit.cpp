@@ -99,3 +99,13 @@ TEST_CASE("LineEdit paste does not cut the old text")
     CHECK(edit->GetText() == "\xc3\xa4yabc");
     CHECK(edit->GetCursorPosition() == 2);
 }
+
+TEST_CASE("LineEdit paste removes line breaks")
+{
+    auto edit = CreateLineEdit("");
+
+    Paste(edit, "a\r\nb\n");
+
+    CHECK(edit->GetText() == "ab");
+    CHECK(edit->GetCursorPosition() == 2);
+}
