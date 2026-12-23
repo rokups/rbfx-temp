@@ -899,6 +899,32 @@ TEST_CASE("Disabled prefab reference has no instance")
     CHECK(node->GetNumChildren() == 4);
 }
 
+TEST_CASE("Prefab reference rejects a prefab that contains itself")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+
+    auto prefabResource = MakeShared<PrefabResource>(context);
+    prefabResource->SetName("@/Tests/SelfReference.prefab");
+    cache->AddManualResource(prefabResource);
+
+    NodePrefab& root = prefabResource->GetMutableScenePrefab().GetMutableChildren().emplace_back();
+    NodePrefab& child = root.GetMutableChildren().emplace_back();
+    auto& component = child.GetMutableComponents().emplace_back();
+    component.SetType(PrefabReference::GetTypeNameStatic());
+    component.GetMutableAttributes().emplace_back("Prefab").SetValue(
+        ResourceRef{PrefabResource::GetTypeStatic(), prefabResource->GetName()});
+
+    auto scene = MakeShared<Scene>(context);
+    auto node = scene->CreateChild();
+    node->CreateComponent<PrefabReference>()->SetPrefab(prefabResource);
+
+    REQUIRE(node->GetNumChildren() == 1);
+    CHECK(node->GetChild(0u)->GetNumChildren() == 0);
+
+    cache->ReleaseResource(prefabResource->GetName(), true);
+}
+
 TEST_CASE("Prefab reference is reloaded")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

@@ -253,7 +253,19 @@ void PrefabReference::CreateInstance(bool tryInplace, PrefabInstanceFlags instan
     if (!node_ || !IsEnabledEffective())
         return;
 
+    // Pending attributes are applied now, a nested ApplyAttributes must not create the instance again
+    prefabDirty_ = false;
+
     const NodePrefab& nodePrefab = GetNodePrefab();
+
+    // Prefabs that are being instantiated on this thread, to reject cycles
+    static thread_local ea::vector<const NodePrefab*> activePrefabs;
+    if (ea::find(activePrefabs.begin(), activePrefabs.end(), &nodePrefab) != activePrefabs.end())
+    {
+        URHO3D_LOGERROR("Prefab '{}' contains itself", prefabRef_.name_);
+        return;
+    }
+
     instanceNode_ = node_;
     numInstanceComponents_ = nodePrefab.GetComponents().size();
     numInstanceChildren_ = nodePrefab.GetChildren().size();
@@ -264,7 +276,11 @@ void PrefabReference::CreateInstance(bool tryInplace, PrefabInstanceFlags instan
 
     RemoveTemporaryComponents(node_);
     RemoveTemporaryChildren(node_);
+    if (!nodePrefab.IsEmpty())
+        activePrefabs.push_back(&nodePrefab);
     InstantiatePrefab(nodePrefab, instanceFlags);
+    if (!nodePrefab.IsEmpty())
+        activePrefabs.pop_back();
 }
 
 void PrefabReference::SetPrefab(PrefabResource* prefab, ea::string_view path, bool createInstance, PrefabInstanceFlags instanceFlags)
