@@ -256,7 +256,7 @@ enum SystemRunFlag : unsigned
 {
     SR_DEFAULT,
     SR_WAIT_FOR_EXIT,
-    SR_READ_OUTPUT = 1u << 1u | SR_WAIT_FOR_EXIT,
+    SR_READ_OUTPUT = 1u << 1u,
 };
 URHO3D_FLAGSET(SystemRunFlag, SystemRunFlags);
 
@@ -605,7 +605,7 @@ int FileSystem::SystemCommand(const ea::string& commandLine, bool redirectStdOut
 int FileSystem::SystemRun(const ea::string& fileName, const ea::vector<ea::string>& arguments, ea::string& output)
 {
     if (allowedPaths_.empty())
-        return DoSystemRun(fileName, arguments, SR_READ_OUTPUT, output);
+        return DoSystemRun(fileName, arguments, SR_WAIT_FOR_EXIT | SR_READ_OUTPUT, output);
     else
     {
         URHO3D_LOGERROR("Executing an external command is not allowed");
