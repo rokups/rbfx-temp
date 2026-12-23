@@ -577,3 +577,21 @@ TEST_CASE("SplinePath updates the length after a point moves")
     second->SetPosition({20.0f, 0.0f, 0.0f});
     CHECK(path->GetLength() == Catch::Approx(20.0f));
 }
+
+TEST_CASE("SplinePath continues from the set position")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto path = scene->CreateChild()->CreateComponent<SplinePath>();
+    path->SetInterpolationMode(LINEAR_CURVE);
+    path->AddControlPoint(scene->CreateChild(), 0);
+    Node* second = scene->CreateChild();
+    second->SetPosition({10.0f, 0.0f, 0.0f});
+    path->AddControlPoint(second, 1);
+    Node* controlled = scene->CreateChild();
+    path->SetControlledNode(controlled);
+
+    path->SetPosition(0.5f);
+    path->Move(1.0f);
+    CHECK(controlled->GetWorldPosition().Equals({6.0f, 0.0f, 0.0f}, 0.01f));
+}

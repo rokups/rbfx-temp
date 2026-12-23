@@ -188,6 +188,9 @@ void SplinePath::SetPosition(float factor)
         t = 1.0f;
 
     traveled_ = t;
+    // Move() derives the position from the elapsed time
+    if (speed_ != 0.f)
+        elapsedTime_ = t * GetLength() / speed_;
 }
 
 Vector3 SplinePath::GetPoint(float factor) const
