@@ -84,13 +84,20 @@ public:
 
     const FileSystemEntry& GetRoot() const { return root_; };
     const FileSystemEntry* FindEntry(const ea::string& name) const;
+    MultiFileWatcher& GetFileWatcher() const { return *fileWatcher_; }
 
 private:
     void UpdateEntryTree();
-    void ScanRootDirectory(const ea::string& resourceDir, ea::vector<FileSystemEntry>& entries, unsigned index);
+    void CommitEntryTree();
+    /// Replace the subtree of the first entry on the path that is not an existing parent directory.
+    void RefreshEntry(const ea::string& path);
+    void ScanRootDirectory(const ea::string& resourceDir, ea::vector<FileSystemEntry>& entries, unsigned index,
+        const ea::string& prefix = EMPTY_STRING);
+    bool AddScannedEntry(const ea::string& resourceDir, const ea::string& resourceName,
+        ea::vector<FileSystemEntry>& entries, unsigned index);
     void CollectAddedFiles(const FileSystemEntry& oldRoot, const ea::vector<FileSystemEntry>& entries);
     ea::vector<FileSystemEntry> MergeEntries(ea::vector<FileSystemEntry>& entries) const;
-    void AppendEntry(FileSystemEntry& root, const FileSystemEntry& entry);
+    void AppendEntry(FileSystemEntry& root, const FileSystemEntry& entry, unsigned firstPart = 0);
 
     template <class T>
     static void ForEach(const FileSystemEntry& entry, const T& callback)

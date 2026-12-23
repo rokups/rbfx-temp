@@ -29,6 +29,8 @@ public:
 
     /// Return the delay in seconds for notifying file changes.
     float GetDelay() const { return delay_; }
+    /// Return the individual watchers.
+    const ea::vector<SharedPtr<FileWatcher>>& GetWatchers() const { return watchers_; }
 
 private:
     /// Individual watchers.

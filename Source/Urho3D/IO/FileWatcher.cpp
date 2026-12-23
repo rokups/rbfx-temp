@@ -252,6 +252,10 @@ void FileWatcher::ThreadFunction()
             nullptr,
             nullptr))
         {
+            // The changes did not fit into the buffer
+            if (bytesFilled == 0)
+                AddChange({FILECHANGE_MODIFIED, EMPTY_STRING, EMPTY_STRING});
+
             unsigned offset = 0;
             FileChange rename{FILECHANGE_RENAMED, EMPTY_STRING, EMPTY_STRING};
 
@@ -290,6 +294,8 @@ void FileWatcher::ThreadFunction()
                     offset += record->NextEntryOffset;
             }
         }
+        else if (GetLastError() == ERROR_NOTIFY_ENUM_DIR)
+            AddChange({FILECHANGE_MODIFIED, EMPTY_STRING, EMPTY_STRING});
     }
 #elif defined(__linux__)
     unsigned char buffer[BUFFERSIZE];
@@ -315,6 +321,13 @@ void FileWatcher::ThreadFunction()
         while (i < length)
         {
             auto* event = (inotify_event*)&buffer[i];
+
+            // Changes are lost, the new directories can miss their watches
+            if (event->mask & IN_Q_OVERFLOW)
+            {
+                AddWatches(EMPTY_STRING);
+                AddChange({FILECHANGE_MODIFIED, EMPTY_STRING, EMPTY_STRING});
+            }
 
             if (event->len > 0)
             {
@@ -428,11 +441,25 @@ void FileWatcher::AddChange(const FileChange& change)
         FileChange& pending = it->second.change_;
         if (change.kind_ != FILECHANGE_MODIFIED)
             pending.kind_ = change.kind_;
+
+        ea::string lostFileName;
         if (!change.oldFileName_.empty())
+        {
+            if (pending.oldFileName_ != change.oldFileName_)
+                lostFileName = pending.oldFileName_;
             pending.oldFileName_ = change.oldFileName_;
+        }
 
         // Reset the timer associated with the filename. Will be notified once timer exceeds the delay
         it->second.timer_.Reset();
+
+        // Report the removal of a previous source of the rename. The insert invalidates the iterator.
+        if (!lostFileName.empty())
+        {
+            const auto lost = changes_.find(lostFileName);
+            if (lost == changes_.end() || lost->second.change_.kind_ == FILECHANGE_MODIFIED)
+                changes_[lostFileName].change_ = {FILECHANGE_REMOVED, lostFileName, EMPTY_STRING};
+        }
     }
 }
 

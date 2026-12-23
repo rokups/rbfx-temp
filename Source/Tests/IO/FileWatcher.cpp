@@ -92,6 +92,41 @@ TEST_CASE("FileWatcher reports files in new folders and moved in files")
     fs->RemoveDir(root, true);
 }
 
+TEST_CASE("FileWatcher reports the sources of two renames to one target")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string root = fs->GetTemporaryDir() + "rbfx-test-watcher-rename/";
+    fs->RemoveDir(root, true);
+    fs->CreateDirsRecursive(root);
+    File(context, root + "modified.txt", FILE_WRITE).WriteString("data");
+    File(context, root + "other.txt", FILE_WRITE).WriteString("data");
+
+    auto watcher = MakeShared<FileWatcher>(context);
+    watcher->SetDelay(0.5f);
+    REQUIRE(watcher->StartWatching(root, true));
+
+    File(context, root + "modified.txt", FILE_WRITE).WriteString("new");
+    REQUIRE(fs->Rename(root + "modified.txt", root + "target.txt"));
+    REQUIRE(fs->Rename(root + "other.txt", root + "target.txt"));
+
+    ea::unordered_map<ea::string, FileChange> changes;
+    FileChange change;
+    for (unsigned i = 0; i < 200 && changes.size() < 2; ++i)
+    {
+        Time::Sleep(10);
+        while (watcher->GetNextChange(change))
+            changes[change.fileName_] = change;
+    }
+    REQUIRE(changes.size() == 2);
+    CHECK(changes["target.txt"].kind_ == FILECHANGE_RENAMED);
+    CHECK(changes["target.txt"].oldFileName_ == "other.txt");
+    CHECK(changes["modified.txt"].kind_ == FILECHANGE_REMOVED);
+
+    watcher->StopWatching();
+    fs->RemoveDir(root, true);
+}
+
 TEST_CASE("FileWatcher reports the last change of a file")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

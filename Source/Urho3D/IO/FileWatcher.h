@@ -32,7 +32,7 @@ struct FileChange
 {
     /// File change kind.
     FileChangeKind kind_;
-    /// Name of modified file name. Always set.
+    /// Name of modified file name. Empty if changes are lost and anything in the watched directory can be different.
     ea::string fileName_;
     /// Previous file name in case of FILECHANGE_MODIFIED event. Empty otherwise.
     ea::string oldFileName_;

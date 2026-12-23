@@ -67,6 +67,10 @@ void MountedDirectory::ProcessUpdates()
     FileChange change;
     while (fileWatcher_->GetNextChange(change))
     {
+        // Lost changes have no file name
+        if (change.fileName_.empty())
+            continue;
+
         using namespace FileChanged;
 
         VariantMap& eventData = GetEventDataMap();
