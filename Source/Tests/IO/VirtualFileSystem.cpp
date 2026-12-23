@@ -4,6 +4,8 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/IO/MountedExternalMemory.h>
 #include <Urho3D/IO/VirtualFileSystem.h>
 
 TEST_CASE("FileIdentifier tests")
@@ -54,4 +56,21 @@ TEST_CASE("VirtualFileSystem removes only full dot segments from a name")
     CHECK(canonical("./x") == "x");
     CHECK(canonical("Data./x.png") == "Data./x.png");
     CHECK(canonical("a\\..\\..\\x") == "x");
+}
+
+TEST_CASE("MountedExternalMemory does not write to read-only memory")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto mountPoint = MakeShared<MountedExternalMemory>(context, "memory");
+
+    const ea::string data = "data";
+    MemoryBuffer buffer{data};
+    buffer.ReadUByte();
+    mountPoint->LinkMemory("file", buffer);
+
+    const auto file = mountPoint->OpenFile(FileIdentifier{"memory", "file"}, FILE_READ);
+    REQUIRE(file);
+    CHECK(file->Tell() == 0);
+    CHECK(file->Write("x", 1) == 0);
+    CHECK(data == "data");
 }

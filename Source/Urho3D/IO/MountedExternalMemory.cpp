@@ -18,8 +18,9 @@ class WrappedMemoryBuffer : public RefCounted, public MemoryBuffer
 {
 public:
     WrappedMemoryBuffer(const MemoryBuffer& buffer)
-        : MemoryBuffer(buffer.GetData(), buffer.GetSize())
+        : MemoryBuffer(buffer) // A copy keeps the read-only flag
     {
+        Seek(0);
     }
 };
 

@@ -119,6 +119,8 @@ unsigned MemoryBuffer::Seek(unsigned position)
 
 unsigned MemoryBuffer::Write(const void* data, unsigned size)
 {
+    if (readOnly_)
+        return 0;
     if (size > size_ - position_)
         size = size_ - position_;
     if (!size)
