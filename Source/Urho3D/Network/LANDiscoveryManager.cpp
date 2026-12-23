@@ -105,49 +105,54 @@ bool LANDiscoveryManager::Start(unsigned short port, LANDiscoveryModeFlags mode)
         buffer_.Resize(0xFFFF);
         SubscribeToEvent(E_UPDATE, [this]()
         {
-            if (timer_.GetMSec(false) < broadcastTimeMs_)
-                return;
-
-            timer_.Reset();
-            struct sockaddr_in addr = {};
-#ifdef _WIN32
-            int addrLen = sizeof(addr);
-#else
-            socklen_t addrLen = sizeof(addr);
-#endif
-            auto result = recvfrom(socket_, (char*)buffer_.GetData(), buffer_.GetSize(), 0, (sockaddr*)&addr, &addrLen);
-            if (result > 0)
+            // Read all queued packets. The limit stops a flood of packets from blocking the frame.
+            const WeakPtr<LANDiscoveryManager> self(this);
+            for (unsigned i = 0; i < 100 && socket_ != -1; ++i)
             {
-                using namespace NetworkHostDiscovered;
-                VariantMap& args = GetEventDataMap();
-                char ipv4[16];
+                struct sockaddr_in addr = {};
 #ifdef _WIN32
-                InetNtopA(AF_INET, &addr.sin_addr, ipv4, sizeof(ipv4));
+                int addrLen = sizeof(addr);
 #else
-                inet_ntop(AF_INET, &addr.sin_addr, ipv4, sizeof(ipv4));
+                socklen_t addrLen = sizeof(addr);
 #endif
-                args[P_ADDRESS] = ipv4;
-                args[P_PORT] = ntohs(addr.sin_port);
-
-                MemoryBuffer msg(buffer_.GetData(), result);
-                if (msg.ReadStringHash() != MAGIC)
-                    return;
-                args[P_BEACON] = msg.ReadVariantMap();
-                SendEvent(E_NETWORKHOSTDISCOVERED, args);
-            }
-            else if (result < 0)
-            {
-#ifdef _WIN32
-                if (GetLastNetworkError() == WSAEWOULDBLOCK)
-#else
-                if (GetLastNetworkError() == EAGAIN)
-#endif
+                auto result = recvfrom(socket_, (char*)buffer_.GetData(), buffer_.GetSize(), 0, (sockaddr*)&addr, &addrLen);
+                if (result > 0)
                 {
-                    // Noop
+                    using namespace NetworkHostDiscovered;
+                    VariantMap& args = GetEventDataMap();
+                    char ipv4[16];
+#ifdef _WIN32
+                    InetNtopA(AF_INET, &addr.sin_addr, ipv4, sizeof(ipv4));
+#else
+                    inet_ntop(AF_INET, &addr.sin_addr, ipv4, sizeof(ipv4));
+#endif
+                    args[P_ADDRESS] = ipv4;
+                    args[P_PORT] = ntohs(addr.sin_port);
+
+                    MemoryBuffer msg(buffer_.GetData(), result);
+                    if (msg.ReadStringHash() != MAGIC)
+                        continue;
+                    args[P_BEACON] = msg.ReadVariantMap();
+                    SendEvent(E_NETWORKHOSTDISCOVERED, args);
+                    // A handler can stop or destroy the manager. Stop() also destroys this lambda and its captures.
+                    if (!self || self->socket_ == -1)
+                        return;
                 }
-                else
+                else if (result < 0)
                 {
-                    Log::GetLogger("LANDiscovery").Error("Failed receive data: result = {}, error = {}", result, GetLastNetworkError());
+#ifdef _WIN32
+                    if (GetLastNetworkError() == WSAEWOULDBLOCK)
+#else
+                    if (GetLastNetworkError() == EAGAIN)
+#endif
+                    {
+                        // Noop
+                    }
+                    else
+                    {
+                        Log::GetLogger("LANDiscovery").Error("Failed receive data: result = {}, error = {}", result, GetLastNetworkError());
+                    }
+                    break;
                 }
             }
         });
@@ -183,6 +188,7 @@ bool LANDiscoveryManager::Start(unsigned short port, LANDiscoveryModeFlags mode)
                 {
                     Log::GetLogger("LANDiscovery").Error("Failed to broadcast: result = {}, error = {}", result, GetLastNetworkError());
                     Stop();
+                    return; // Stop() destroyed this lambda and its captures
                 }
             }
         });

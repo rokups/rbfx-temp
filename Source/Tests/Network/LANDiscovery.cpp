@@ -42,14 +42,32 @@ TEST_CASE("LANDiscoveryManager reports each host")
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     address.sin_port = htons(port);
-    REQUIRE(sendto(sender, beacon.GetData(), beacon.GetSize(), 0, reinterpret_cast<sockaddr*>(&address),
-        sizeof(address)) == static_cast<ssize_t>(beacon.GetSize()));
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        REQUIRE(sendto(sender, beacon.GetData(), beacon.GetSize(), 0, reinterpret_cast<sockaddr*>(&address),
+            sizeof(address)) == static_cast<ssize_t>(beacon.GetSize()));
+    }
 
     discovery->SendEvent(E_UPDATE);
-    CHECK(hosts == ea::vector<ea::string>{"host"});
+    CHECK(hosts == ea::vector<ea::string>{"host", "host", "host"});
+
+    // A handler can stop and release the manager while it reads the queued packets.
+    unsigned numCalls = 0;
+    listener->SubscribeToEvent(E_NETWORKHOSTDISCOVERED, [&]
+    {
+        ++numCalls;
+        discovery->Stop();
+        discovery = nullptr;
+    });
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        sendto(sender, beacon.GetData(), beacon.GetSize(), 0, reinterpret_cast<sockaddr*>(&address),
+            sizeof(address));
+    }
+    discovery->SendEvent(E_UPDATE);
+    CHECK(numCalls == 1);
 
     close(sender);
-    discovery->Stop();
 }
 
 #endif
