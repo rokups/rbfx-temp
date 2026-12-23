@@ -237,7 +237,13 @@ bool Shader::ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& 
     {
         ea::string line = source.ReadLine();
 
-        if (line.starts_with("#include"))
+        if (line.starts_with("#include") && line.length() < 9)
+        {
+            URHO3D_LOGERROR("Missing file name after #include in '{}'", fileName);
+            code += "#error Missing file name after #include\n";
+            code += FormatLineDirective(isGLSL, fileName, fileIndex, currentLine);
+        }
+        else if (line.starts_with("#include"))
         {
             ea::string includeFileName = GetPath(source.GetName()) + line.substr(9).replaced("\"", "").trimmed();
 
