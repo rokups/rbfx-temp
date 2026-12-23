@@ -8,6 +8,30 @@
 #include <Urho3D/Graphics/Zone.h>
 #include <Urho3D/Scene/Scene.h>
 
+namespace
+{
+
+class UpdateCountingDrawable : public Drawable
+{
+    URHO3D_OBJECT(UpdateCountingDrawable, Drawable);
+
+public:
+    explicit UpdateCountingDrawable(Context* context)
+        : Drawable(context, DRAWABLE_GEOMETRY)
+    {
+        boundingBox_ = {-1.0f, 1.0f};
+    }
+
+    void Update(const FrameInfo& frame) override { ++numUpdates_; }
+
+    unsigned numUpdates_{};
+
+protected:
+    void OnWorldBoundingBoxUpdate() override { worldBoundingBox_ = boundingBox_.Transformed(node_->GetWorldTransform()); }
+};
+
+} // namespace
+
 TEST_CASE("Octree zone query follows added and removed zones")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
@@ -33,4 +57,26 @@ TEST_CASE("Octree zone query follows added and removed zones")
 
     first->Remove();
     CHECK(octree->QueryZone({100.0f, 0.0f, 0.0f}, DEFAULT_ZONEMASK).zone_ == second);
+}
+
+TEST_CASE("Octree resize does not queue a drawable twice")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    if (!context->IsReflected<UpdateCountingDrawable>())
+        context->AddFactoryReflection<UpdateCountingDrawable>();
+
+    auto scene = MakeShared<Scene>(context);
+    auto octree = scene->CreateComponent<Octree>();
+    auto node = scene->CreateChild();
+    auto drawable = node->CreateComponent<UpdateCountingDrawable>();
+
+    FrameInfo frame;
+    octree->Update(frame);
+    REQUIRE(drawable->GetOctant() != octree->GetRootOctant());
+
+    node->SetPosition(Vector3::ONE);
+    octree->SetSize({-100.0f, 100.0f}, 4);
+    drawable->numUpdates_ = 0;
+    octree->Update(frame);
+    CHECK(drawable->numUpdates_ == 1);
 }

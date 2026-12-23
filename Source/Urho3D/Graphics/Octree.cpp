@@ -58,7 +58,7 @@ Octant::~Octant()
         {
             (*i)->SetOctant(rootOctant);
             rootOctant->drawables_.push_back(*i);
-            octree_->QueueUpdate(*i);
+            (*i)->MarkForUpdate();
         }
         drawables_.clear();
         numDrawables_ = 0;
