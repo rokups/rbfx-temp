@@ -43,9 +43,6 @@ public:
     /// Load graph from xml. Return true if successful.
     bool LoadXML(const ea::string_view xml);
 
-    /// Load graph from json. Return true if successful.
-    bool LoadJSON(const ea::string_view json);
-
     /// Serialize content from/to archive. May throw ArchiveException.
     void SerializeInBlock(Archive& archive) override;
 
