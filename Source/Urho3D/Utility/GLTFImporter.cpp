@@ -1093,6 +1093,13 @@ private:
                 rootNodes_.push_back(ImportTree(nodeIndex, nullptr, nullptr));
         }
 
+        // A node in a cycle has a parent, so no root reaches it
+        for (unsigned nodeIndex = 0; nodeIndex < numNodes; ++nodeIndex)
+        {
+            if (!nodeByIndex_[nodeIndex])
+                throw RuntimeException("Node #{} is a part of a cycle", nodeIndex);
+        }
+
         for (const GLTFNodePtr& node : rootNodes_)
             ReadNodeProperties(*node);
     }

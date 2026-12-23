@@ -486,3 +486,12 @@ TEST_CASE("glTF importer reports a failed save")
     CHECK_FALSE(importer->SaveResources());
     fs->Delete(blocker);
 }
+
+TEST_CASE("glTF importer rejects a cycle in the node graph")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    static const ea::string gltf = R"({"asset":{"version":"2.0"},)"
+        R"("nodes":[{"name":"Root"},{"name":"A","children":[2]},{"name":"B","children":[1]}],)"
+        R"("scenes":[{"nodes":[0]}],"scene":0})";
+    CHECK_FALSE(TryImportGLTF(context, gltf, GetTestSettings()));
+}
