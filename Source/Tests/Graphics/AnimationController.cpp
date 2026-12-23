@@ -152,3 +152,17 @@ TEST_CASE("AnimationController stops animations when the empty list is assigned"
     Tests::RunFrame(context, 0.1f);
     CHECK(child->GetPosition() == Vector3::ZERO);
 }
+
+TEST_CASE("Animation loaded from XML has a name hash and no old metadata")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animation = MakeShared<Animation>(context);
+    animation->AddMetadata("Old", 1);
+
+    XMLFile xml(context);
+    REQUIRE(xml.FromString("<animation name=\"Walk\" length=\"1\" />"));
+    REQUIRE(animation->LoadXML(xml.GetRoot()));
+
+    REQUIRE(animation->GetAnimationNameHash() == StringHash("Walk"));
+    REQUIRE_FALSE(animation->HasMetadata());
+}

@@ -78,8 +78,9 @@ void Animation::RegisterObject(Context* context)
 
 void Animation::ResetToDefault()
 {
-    animationName_.clear();
+    SetAnimationName(EMPTY_STRING);
     length_ = 0.0f;
+    RemoveAllMetadata();
     RemoveAllTracks();
     RemoveAllTriggers();
 }
@@ -94,7 +95,7 @@ bool Animation::LoadXML(const XMLElement& source)
         return false;
     }
 
-    animationName_ = source.GetAttribute("name");
+    SetAnimationName(source.GetAttribute("name"));
     length_ = source.GetFloat("length");
 
     LoadTracksFromXML(source);
