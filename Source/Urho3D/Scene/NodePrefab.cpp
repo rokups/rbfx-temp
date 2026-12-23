@@ -497,8 +497,10 @@ void PrefabNormalizer::ScanAttribute(AttributePrefab& attributePrefab, const Att
     else if ((attr.mode_ & AM_NODEIDVECTOR) && value.GetType() == VAR_VARIANTVECTOR)
     {
         nodeIdAttributes_.push_back(&attributePrefab);
-        for (const Variant& element : value.GetVariantVector())
-            referencedNodeIds_.push_back(static_cast<SerializableId>(element.GetUInt()));
+        // The first element is the number of IDs
+        const VariantVector& elements = value.GetVariantVector();
+        for (unsigned i = 1; i < elements.size(); ++i)
+            referencedNodeIds_.push_back(static_cast<SerializableId>(elements[i].GetUInt()));
     }
     else if ((attr.mode_ & AM_COMPONENTID) && value.GetType() == VAR_INT)
     {
@@ -518,6 +520,10 @@ void PrefabNormalizer::RemapReferencedIds()
 {
     unsigned nextNodeId = 1;
     unsigned nextComponentId = 1;
+
+    // Null reference stays null
+    nodeIdRemap_[SerializableId::None] = SerializableId::None;
+    componentIdRemap_[SerializableId::None] = SerializableId::None;
 
     for (SerializableId nodeId : referencedNodeIds_)
     {
@@ -545,12 +551,12 @@ void PrefabNormalizer::PatchAttributes()
         }
         else if (oldValue.GetType() == VAR_VARIANTVECTOR)
         {
-            VariantVector newValue;
-            for (const Variant& element : oldValue.GetVariantVector())
+            VariantVector newValue = oldValue.GetVariantVector();
+            for (unsigned i = 1; i < newValue.size(); ++i)
             {
-                const SerializableId oldNodeId = static_cast<SerializableId>(element.GetUInt());
+                const SerializableId oldNodeId = static_cast<SerializableId>(newValue[i].GetUInt());
                 URHO3D_ASSERT(nodeIdRemap_.contains(oldNodeId));
-                newValue.push_back(Variant(static_cast<unsigned>(nodeIdRemap_[oldNodeId])));
+                newValue[i] = static_cast<unsigned>(nodeIdRemap_[oldNodeId]);
             }
             attributePrefab->SetValue(newValue);
         }

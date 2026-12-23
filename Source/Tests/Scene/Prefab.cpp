@@ -6,6 +6,8 @@
 #include "../SceneUtils.h"
 #include "Urho3D/Graphics/StaticModel.h"
 
+#include <Urho3D/Graphics/StaticModelGroup.h>
+#include <Urho3D/Scene/SplinePath.h>
 #include <Urho3D/IO/BinaryArchive.h>
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/Resource/BinaryFile.h>
@@ -914,4 +916,38 @@ TEST_CASE("Prefab reference is reloaded")
     REQUIRE(node->GetChild(1u)->GetNumChildren() == 0);
     REQUIRE(node->GetChild(2u)->GetNumComponents() == 0);
     REQUIRE(node->GetChild(2u)->GetNumChildren() == 1);
+}
+
+TEST_CASE("Prefab id normalization keeps vector sizes and null references")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto node = MakeShared<Node>(context);
+    auto group = node->CreateComponent<StaticModelGroup>();
+    group->AddInstanceNode(node->CreateChild("A"));
+    group->AddInstanceNode(node->CreateChild("B"));
+    node->CreateComponent<SplinePath>();
+
+    auto prefab = MakeShared<PrefabResource>(context);
+    node->GeneratePrefab(prefab->GetMutableNodePrefab());
+    // Defaults are not saved, store a null reference explicitly
+    prefab->GetMutableNodePrefab().GetMutableComponents()[1].GetMutableAttributes().emplace_back("Controlled").SetValue(0u);
+    prefab->NormalizeIds();
+
+    const NodePrefab& nodePrefab = prefab->GetNodePrefab();
+    const auto findValue = [&](unsigned componentIndex, const char* name)
+    {
+        for (const AttributePrefab& attribute : nodePrefab.GetComponents()[componentIndex].GetAttributes())
+        {
+            if (attribute.GetNameHash() == StringHash{name})
+                return attribute.GetValue();
+        }
+        return Variant{};
+    };
+
+    const VariantVector instanceNodes = findValue(0, "Instance Nodes").GetVariantVector();
+    REQUIRE(instanceNodes.size() == 3);
+    CHECK(instanceNodes[0].GetUInt() == 2);
+    CHECK(instanceNodes[1].GetUInt() == static_cast<unsigned>(nodePrefab.GetChildren()[0].GetNode().GetId()));
+    CHECK(instanceNodes[2].GetUInt() == static_cast<unsigned>(nodePrefab.GetChildren()[1].GetNode().GetId()));
+    CHECK(findValue(1, "Controlled").GetUInt() == 0);
 }
