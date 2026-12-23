@@ -180,6 +180,7 @@ void Octant::ResetOctree()
     {
         drawable->SetOctant(nullptr);
         drawable->SetDrawableIndex(M_MAX_UNSIGNED);
+        drawable->updateQueued_ = false;
     }
 
     for (auto& child : children_)

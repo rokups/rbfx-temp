@@ -80,3 +80,27 @@ TEST_CASE("Octree resize does not queue a drawable twice")
     octree->Update(frame);
     CHECK(drawable->numUpdates_ == 1);
 }
+
+TEST_CASE("Drawable of a removed octree queues updates in a new octree")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    if (!context->IsReflected<UpdateCountingDrawable>())
+        context->AddFactoryReflection<UpdateCountingDrawable>();
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    auto node = scene->CreateChild();
+    auto drawable = node->CreateComponent<UpdateCountingDrawable>();
+
+    scene->RemoveComponent<Octree>();
+    auto octree = scene->CreateComponent<Octree>();
+    drawable->SetEnabled(false);
+    drawable->SetEnabled(true);
+
+    FrameInfo frame;
+    octree->Update(frame);
+    CHECK(drawable->numUpdates_ == 0);
+    node->SetPosition(Vector3::ONE);
+    octree->Update(frame);
+    CHECK(drawable->numUpdates_ == 1);
+}
