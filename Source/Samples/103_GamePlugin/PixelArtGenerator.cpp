@@ -131,9 +131,9 @@ bool PixelArtGenerator::IsApplicable(const AssetTransformerInput& input)
 
 bool PixelArtGenerator::Execute(const AssetTransformerInput& input, AssetTransformerOutput& output, const AssetTransformerVector& transformers)
 {
-    auto cache = GetSubsystem<ResourceCache>();
-    auto image = cache->GetResource<Image>(input.resourceName_);
-    if (!image)
+    // Load the source file, so that the cache does not redirect to a compressed texture.
+    auto image = MakeShared<Image>(context_);
+    if (!image->LoadFile(input.inputFileName_))
         return false;
 
     const ea::string sceneFileName = input.outputFileName_ + "/PixelArt.xml";

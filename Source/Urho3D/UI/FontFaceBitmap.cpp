@@ -89,6 +89,14 @@ bool FontFaceBitmap::Load(const unsigned char* fontData, unsigned fontDataSize, 
             URHO3D_LOGERROR("Failed to load font image file");
             return false;
         }
+        // Face textures are read back as pixels later, so they must not be compressed.
+        if (fontImage->IsCompressed())
+        {
+            fontImage = fontImage->GetDecompressedImage();
+            if (!fontImage)
+                return false;
+            fontImage->SetName(textureFile);
+        }
         SharedPtr<Texture2D> texture = LoadFaceTexture(fontImage);
         if (!texture)
             return false;

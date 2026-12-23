@@ -9,6 +9,10 @@
 #include "Urho3D/RenderAPI/RenderAPIUtils.h"
 #include "Urho3D/Resource/ImageBasis.h"
 #include <Urho3D/Core/StringUtils.h>
+#include <Urho3D/Graphics/Octree.h>
+#include <Urho3D/Graphics/Terrain.h>
+#include <Urho3D/Resource/ResourceEvents.h>
+#include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Resource/Image.h>
 #include <Urho3D/Resource/ResourceCache.h>
 
@@ -287,6 +291,51 @@ TEST_CASE("A failed reload keeps the old image")
     CHECK_FALSE(cube->Load(cubeBuffer));
     CHECK(cube->IsCubemap());
     CHECK(cube->GetNextSibling());
+}
+
+TEST_CASE("KTX1, PVR and unsupported DDS images fail to load")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    for (const char* header : {"\253KTX 11\273\r\n\032\n", "PVR\3"})
+    {
+        ByteVector data(128);
+        memcpy(data.data(), header, strlen(header));
+        CHECK_FALSE(LoadImageData(context, data));
+    }
+
+    for (const char* fourCC : {"ETC1", "PTC4"})
+    {
+        INFO(fourCC);
+        ByteVector data = ReadFormatsFile(context, "DXT1.dds");
+        memcpy(&data[84], fourCC, 4);
+        CHECK_FALSE(LoadImageData(context, data));
+    }
+}
+
+TEST_CASE("A compressed image works as a terrain heightmap")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto heightMap = MakeShared<Image>(context);
+    heightMap->SetSize(65, 65, 1);
+    heightMap->ClearInt(0);
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    auto terrain = scene->CreateChild()->CreateComponent<Terrain>();
+    REQUIRE(terrain->SetHeightMap(heightMap));
+
+    // Reload to block compressed data of a different size.
+    const ByteVector data = ReadFormatsFile(context, "DXT1.dds");
+    MemoryBuffer buffer(data);
+    REQUIRE(heightMap->Load(buffer));
+    REQUIRE(heightMap->IsCompressed());
+    heightMap->SendEvent(E_RELOADFINISHED);
+    CHECK(terrain->GetNumVertices() != IntVector2::ZERO);
+
+    REQUIRE(terrain->SetHeightMap(nullptr));
+    CHECK(terrain->SetHeightMap(heightMap));
 }
 
 TEST_CASE("All DDS textures of the engine are loaded")

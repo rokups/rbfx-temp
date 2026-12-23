@@ -74,10 +74,12 @@ bool Texture3D::BeginLoad(Deserializer& source)
             name = texPath + name;
 
         loadImage_ = cache->GetTempResource<Image>(name);
+        if (!loadImage_)
+            return false;
         loadImage_->SetMipMapParams(mipMapParams);
 
         // Precalculate mip levels if async loading
-        if (loadImage_ && GetAsyncLoadState() == ASYNC_LOADING)
+        if (GetAsyncLoadState() == ASYNC_LOADING)
             loadImage_->PrecalculateLevels();
         cache->StoreResourceDependency(this, name);
         return true;

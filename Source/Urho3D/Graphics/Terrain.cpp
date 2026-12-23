@@ -855,9 +855,14 @@ void Terrain::CreateGeometry()
     patchWorldSize_ = Vector2(spacing_.x_ * (float)patchSize_, spacing_.z_ * (float)patchSize_);
     bool updateAll = false;
 
-    if (heightMap_)
+    // The heightmap can be compressed, also after a hot reload.
+    SharedPtr<Image> heightMap = heightMap_;
+    if (heightMap && heightMap->IsCompressed())
+        heightMap = heightMap->GetDecompressedImage();
+
+    if (heightMap)
     {
-        numPatches_ = IntVector2((heightMap_->GetWidth() - 1) / patchSize_, (heightMap_->GetHeight() - 1) / patchSize_);
+        numPatches_ = IntVector2((heightMap->GetWidth() - 1) / patchSize_, (heightMap->GetHeight() - 1) / patchSize_);
         numVertices_ = IntVector2(numPatches_.x_ * patchSize_ + 1, numPatches_.y_ * patchSize_ + 1);
         patchWorldOrigin_ =
             Vector2(-0.5f * (float)numPatches_.x_ * patchWorldSize_.x_, -0.5f * (float)numPatches_.y_ * patchWorldSize_.y_);
@@ -922,13 +927,13 @@ void Terrain::CreateGeometry()
 
     patches_.clear();
 
-    if (heightMap_)
+    if (heightMap)
     {
         // Copy heightmap data
-        const unsigned char* src = heightMap_->GetData();
+        const unsigned char* src = heightMap->GetData();
         float* dest = smoothing_ ? sourceHeightData_.get() : heightData_.get();
-        unsigned imgComps = heightMap_->GetComponents();
-        unsigned imgRow = heightMap_->GetWidth() * imgComps;
+        unsigned imgComps = heightMap->GetComponents();
+        unsigned imgRow = heightMap->GetWidth() * imgComps;
         IntRect updateRegion(-1, -1, -1, -1);
 
         if (imgComps == 1)
@@ -1409,12 +1414,6 @@ void Terrain::SetPatchNeighbors(TerrainPatch* patch)
 
 bool Terrain::SetHeightMapInternal(Image* image, bool recreateNow)
 {
-    if (image && image->IsCompressed())
-    {
-        URHO3D_LOGERROR("Can not use a compressed image as a terrain heightmap");
-        return false;
-    }
-
     // Unsubscribe from the reload event of previous image (if any), then subscribe to the new
     if (heightMap_)
         UnsubscribeFromEvent(heightMap_, E_RELOADFINISHED);

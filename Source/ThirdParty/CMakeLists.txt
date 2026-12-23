@@ -53,7 +53,6 @@ add_subdirectory(CLI11)
 add_subdirectory(fmt)
 add_subdirectory(spdlog)
 add_subdirectory(SDL)
-add_subdirectory(ETCPACK)
 add_subdirectory(enkiTS)
 
 add_subdirectory(tinygltf)

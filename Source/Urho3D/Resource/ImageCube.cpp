@@ -168,8 +168,13 @@ bool ImageCube::BeginLoad(Deserializer& source)
             if (GetPath(name).empty())
                 name = texPath + name;
 
-            faceImages_.push_back(cache->GetTempResource<Image>(name));
+            // Store the dependency first, so a fixed file triggers a reload
             cache->StoreResourceDependency(this, name);
+
+            const SharedPtr<Image> faceImage = cache->GetTempResource<Image>(name);
+            if (!faceImage)
+                return false;
+            faceImages_.push_back(faceImage);
 
             faceElem = faceElem.GetNext("face");
         }
@@ -231,12 +236,14 @@ SharedPtr<ImageCube> ImageCube::GetDecompressedImageLevel(unsigned index) const
 
     copy->parametersXml_ = parametersXml_;
     copy->faceImages_ = faceImages_;
-    copy->width_ = ea::max<int>(1u, width_ >> index);
 
     for (SharedPtr<Image>& faceImage : copy->faceImages_)
     {
         if (faceImage)
             faceImage = faceImage->GetDecompressedImageLevel(index);
+        // The faces can have fewer levels than requested.
+        if (faceImage && !copy->width_)
+            copy->width_ = faceImage->GetWidth();
     }
 
     return copy;

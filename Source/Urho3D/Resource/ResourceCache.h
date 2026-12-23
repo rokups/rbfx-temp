@@ -202,6 +202,14 @@ public:
     FileIdentifier GetResolvedIdentifier(const FileIdentifier& name) const;
 
 private:
+    friend class BackgroundLoader;
+
+    /// Return the name of the file to load for a texture name. Compressed files have priority.
+    ea::string GetTextureFileName(const ea::string& name) const;
+    /// Return the name of the file to load for the resource. Only texture and image resources are redirected.
+    ea::string GetSourceFileName(const Resource* resource, const ea::string& name) const;
+    /// Reload resources with the given name and resources that depend on it.
+    void ReloadFileWithDependencies(const ea::string& fileName);
     /// Find a resource.
     const SharedPtr<Resource>& FindSpecificResource(StringHash type, StringHash nameHash);
     /// Find a resource by name only. Searches all type groups.

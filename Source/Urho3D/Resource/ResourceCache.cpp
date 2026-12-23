@@ -9,6 +9,7 @@
 #include "Urho3D/Core/CoreEvents.h"
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Core/WorkQueue.h"
+#include "Urho3D/Graphics/Texture.h"
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/IO/PackageFile.h"
 #include "Urho3D/IO/VirtualFileSystem.h"
@@ -32,6 +33,12 @@
 
 namespace Urho3D
 {
+
+/// Files with the same stem and one of these extensions are the same texture.
+/// The compressed formats come first, in priority order.
+static const ea::string textureExtensions[] = {
+    ".basis", ".dds", ".ktx2", ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".webp", ".hdr", ".exr"};
+static const unsigned numCompressedTextureExtensions = 3;
 
 static const char* checkDirs[] =
 {
@@ -276,7 +283,7 @@ bool ResourceCache::ReloadResource(Resource* resource)
     resource->SendEvent(E_RELOADSTARTED);
 
     bool success = false;
-    const AbstractFilePtr file = GetFile(resource->GetName());
+    const AbstractFilePtr file = GetFile(GetSourceFileName(resource, resource->GetName()));
     if (file)
         success = resource->Load(*(file.Get()));
 
@@ -295,6 +302,24 @@ bool ResourceCache::ReloadResource(Resource* resource)
 }
 
 void ResourceCache::ReloadResourceWithDependencies(const ea::string& fileName)
+{
+    ReloadFileWithDependencies(fileName);
+
+    // A compressed texture replaces the resources that are requested with a different extension.
+    const ea::string extension = GetExtension(fileName);
+    const auto compressedEnd = ea::begin(textureExtensions) + numCompressedTextureExtensions;
+    if (ea::find(ea::begin(textureExtensions), compressedEnd, extension) == compressedEnd)
+        return;
+
+    // shortcut: a resource with an uppercase extension (Foo.PNG) does not reload, fix if users have such files.
+    for (const ea::string& otherExtension : textureExtensions)
+    {
+        if (otherExtension != extension)
+            ReloadFileWithDependencies(ReplaceExtension(fileName, otherExtension));
+    }
+}
+
+void ResourceCache::ReloadFileWithDependencies(const ea::string& fileName)
 {
     const StringHash fileNameHash(fileName);
 
@@ -451,7 +476,7 @@ Resource* ResourceCache::GetResource(StringHash type, const ea::string& name, bo
     }
 
     // Attempt to load the resource
-    const AbstractFilePtr file = GetFile(sanitatedName, sendEventOnFailure);
+    const AbstractFilePtr file = GetFile(GetSourceFileName(resource, sanitatedName), sendEventOnFailure);
     if (!file)
         return nullptr;   // Error is already logged
 
@@ -531,12 +556,13 @@ SharedPtr<Resource> ResourceCache::GetTempResource(StringHash type, const ea::st
     }
 
     // Attempt to load the resource
-    const AbstractFilePtr file = GetFile(sanitatedName, sendEventOnFailure);
+    const ea::string sourceName = GetSourceFileName(resource, sanitatedName);
+    const AbstractFilePtr file = GetFile(sourceName, sendEventOnFailure);
     if (!file)
         return SharedPtr<Resource>();  // Error is already logged
 
     URHO3D_LOGDEBUG("Loading temporary resource " + sanitatedName);
-    resource->SetName(file->GetName());
+    resource->SetName(sourceName == sanitatedName ? file->GetName() : sanitatedName);
     resource->SetAbsoluteFileName(file->GetAbsoluteName());
 
     if (!resource->Load(*(file.Get())))
@@ -580,12 +606,36 @@ void ResourceCache::GetResources(ea::vector<Resource*>& result, StringHash type)
 
 bool ResourceCache::Exists(const ea::string& name) const
 {
-    const FileIdentifier resolvedName = GetResolvedIdentifier(FileIdentifier::FromUri(name));
+    const FileIdentifier resolvedName = GetResolvedIdentifier(FileIdentifier::FromUri(GetTextureFileName(name)));
     if (!resolvedName)
         return false;
 
     const auto vfs = context_->GetSubsystem<VirtualFileSystem>();
     return vfs->Exists(resolvedName);
+}
+
+ea::string ResourceCache::GetTextureFileName(const ea::string& name) const
+{
+    const auto end = ea::end(textureExtensions);
+    if (ea::find(ea::begin(textureExtensions), end, GetExtension(name)) == end)
+        return name;
+
+    const auto vfs = context_->GetSubsystem<VirtualFileSystem>();
+    for (unsigned i = 0; i < numCompressedTextureExtensions; ++i)
+    {
+        const ea::string candidate = ReplaceExtension(name, textureExtensions[i]);
+        const FileIdentifier resolvedName = GetResolvedIdentifier(FileIdentifier::FromUri(candidate));
+        if (resolvedName && vfs->Exists(resolvedName))
+            return candidate;
+    }
+    return name;
+}
+
+ea::string ResourceCache::GetSourceFileName(const Resource* resource, const ea::string& name) const
+{
+    const bool isTexture = resource->IsInstanceOf<Texture>() || resource->IsInstanceOf<Image>()
+        || resource->IsInstanceOf<ImageCube>();
+    return isTexture ? GetTextureFileName(name) : name;
 }
 
 unsigned long long ResourceCache::GetMemoryBudget(StringHash type) const

@@ -31,7 +31,19 @@ ea::pair<unsigned, unsigned> GetLevelsOffsetAndCount(const Image& image, unsigne
 {
     const unsigned maxNumLevels =
         image.IsCompressed() ? image.GetNumCompressedLevels() : GetMipLevelCount(image.GetSize());
-    const unsigned effectiveMostDetailedMip = ea::min(mostDetailedMip, maxNumLevels - 1);
+    unsigned effectiveMostDetailedMip = ea::min(mostDetailedMip, maxNumLevels - 1);
+    if (image.IsCompressed())
+    {
+        // The top level of a block compressed texture must be a multiple of the block size.
+        const auto& formatAttribs = GetTextureFormatInfo(image.GetGPUFormat());
+        while (effectiveMostDetailedMip > 0)
+        {
+            const IntVector3 size = GetMipLevelSize(image.GetSize(), effectiveMostDetailedMip);
+            if (size.x_ % formatAttribs.BlockWidth == 0 && size.y_ % formatAttribs.BlockHeight == 0)
+                break;
+            --effectiveMostDetailedMip;
+        }
+    }
     const unsigned effectiveNumLevels = numLevels == 0
         ? maxNumLevels - effectiveMostDetailedMip
         : ea::min(numLevels, maxNumLevels - effectiveMostDetailedMip);
@@ -449,6 +461,14 @@ bool Texture::UpdateFromImage(unsigned arraySlice, Image* image)
     }
     else
     {
+        // For example, cube faces with different formats
+        if (SetTextureFormatSRGB(internalFormat, false) != SetTextureFormatSRGB(imageFormat, false))
+        {
+            URHO3D_LOGERROR("Image format {} of '{}' does not match texture format {}", imageFormat, GetName(),
+                internalFormat);
+            return false;
+        }
+
         URHO3D_ASSERT(image->IsCompressed());
 
         // Upload compressed image data as is

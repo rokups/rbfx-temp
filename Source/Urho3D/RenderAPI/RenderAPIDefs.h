@@ -299,19 +299,6 @@ enum ShaderType
 /// Texture format, equivalent to Diligent::TEXTURE_FORMAT.
 using TextureFormat = Diligent::TEXTURE_FORMAT;
 
-/// Deprecated. Texture formats that don't have hardware support and are always unpacked on CPU.
-namespace EmulatedTextureFormat
-{
-
-// clang-format off
-static constexpr TextureFormat TEX_FORMAT_PVRTC_RGB_2BPP = static_cast<TextureFormat>(TextureFormat::TEX_FORMAT_NUM_FORMATS + 1);
-static constexpr TextureFormat TEX_FORMAT_PVRTC_RGBA_2BPP = static_cast<TextureFormat>(TextureFormat::TEX_FORMAT_NUM_FORMATS + 2);
-static constexpr TextureFormat TEX_FORMAT_PVRTC_RGB_4BPP = static_cast<TextureFormat>(TextureFormat::TEX_FORMAT_NUM_FORMATS + 3);
-static constexpr TextureFormat TEX_FORMAT_PVRTC_RGBA_4BPP = static_cast<TextureFormat>(TextureFormat::TEX_FORMAT_NUM_FORMATS + 4);
-// clang-format on
-
-} // namespace EmulatedTextureFormat
-
 /// Return texture format description.
 const Diligent::TextureFormatAttribs& GetTextureFormatInfo(TextureFormat textureFormat);
 

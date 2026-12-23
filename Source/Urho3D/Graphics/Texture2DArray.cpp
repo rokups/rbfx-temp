@@ -76,6 +76,12 @@ bool Texture2DArray::BeginLoad(Deserializer& source)
             name = texPath + name;
 
         const auto loadImage = cache->GetTempResource<Image>(name);
+        if (!loadImage)
+        {
+            loadImages_.clear();
+            loadParameters_.Reset();
+            return false;
+        }
         loadImage->SetMipMapParams(mipMapParams);
         loadImages_.push_back(loadImage);
 

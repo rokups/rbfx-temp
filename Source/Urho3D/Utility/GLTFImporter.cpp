@@ -2294,6 +2294,12 @@ private:
         auto decodedImage = MakeShared<Image>(base_.GetContext());
         decodedImage->SetName(imageAsIs->GetName());
         decodedImage->Load(deserializer);
+        if (decodedImage->IsCompressed())
+        {
+            decodedImage = decodedImage->GetDecompressedImage();
+            if (decodedImage)
+                decodedImage->SetName(imageAsIs->GetName());
+        }
         return decodedImage;
     }
 

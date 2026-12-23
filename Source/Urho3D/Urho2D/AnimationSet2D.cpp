@@ -394,12 +394,7 @@ bool AnimationSet2D::EndLoadSpriter()
                     URHO3D_LOGERROR("Could not load image");
                     return false;
                 }
-                if (image->IsCompressed())
-                {
-                    URHO3D_LOGERROR("Compressed image is not support");
-                    return false;
-                }
-                if (image->GetComponents() != 4)
+                if (!image->IsCompressed() && image->GetComponents() != 4)
                 {
                     URHO3D_LOGERROR("Only support image with 4 components");
                     return false;
@@ -446,7 +441,10 @@ bool AnimationSet2D::EndLoadSpriter()
             for (unsigned i = 0; i < spriteInfos.size(); ++i)
             {
                 SpriteInfo& info = spriteInfos[i];
-                Image* image = info.image_;
+                const SharedPtr<Image> image = info.image_->IsCompressed()
+                    ? info.image_->GetDecompressedImage() : SharedPtr<Image>(info.image_);
+                if (!image)
+                    return false;
 
                 for (int y = 0; y < image->GetHeight(); ++y)
                 {

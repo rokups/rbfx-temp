@@ -12,7 +12,6 @@
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/IO/VirtualFileSystem.h"
 #include "Urho3D/RenderAPI/RenderAPIUtils.h"
-#include "Urho3D/Resource/Decompress.h"
 #include "Urho3D/Resource/Image.h"
 #include "Urho3D/Resource/ImageBasis.h"
 #include "Urho3D/Resource/ImageDDS.h"
@@ -172,28 +171,6 @@ bool CompressedLevel::Decompress(unsigned char* dest) const
         }
         return true;
 
-    case TextureFormat::TEX_FORMAT_BC1_UNORM:
-    case TextureFormat::TEX_FORMAT_BC2_UNORM:
-    case TextureFormat::TEX_FORMAT_BC3_UNORM:
-    case TextureFormat::TEX_FORMAT_BC5_UNORM:
-        DecompressImageDXT(dest, data_, width_, height_, depth_, format_);
-        return true;
-
-    // ETC2 format is compatible with ETC1, so we just use the same function.
-    case TextureFormat::TEX_FORMAT_ETC2_RGB8_UNORM:
-        DecompressImageETC(dest, data_, width_, height_, false);
-        return true;
-    case TextureFormat::TEX_FORMAT_ETC2_RGBA8_UNORM:
-        DecompressImageETC(dest, data_, width_, height_, true);
-        return true;
-
-    case EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGB_2BPP:
-    case EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGBA_2BPP:
-    case EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGB_4BPP:
-    case EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGBA_4BPP:
-        DecompressImagePVRTC(dest, data_, width_, height_, format_);
-        return true;
-
     default:
         // Unknown format
         return false;
@@ -223,7 +200,7 @@ bool Image::BeginLoad(Deserializer& source)
         cubemap_ = array_ = sRGB_ = false;
     };
 
-    // Check for KTX2, .basis, DDS, KTX or PVR compressed format
+    // Check for KTX2, .basis or DDS compressed format
     static const unsigned char ktx2Identifier[12] = {0xab, 'K', 'T', 'X', ' ', '2', '0', 0xbb, '\r', '\n', 0x1a, '\n'};
     unsigned char identifier[12]{};
     const unsigned identifierSize = source.Read(identifier, sizeof(identifier));
@@ -325,236 +302,11 @@ bool Image::BeginLoad(Deserializer& source)
             }
         }
     }
-    else if (fileID == "\253KTX")
+    else if (fileID == "\253KTX" || fileID == "PVR\3")
     {
-        source.Seek(12);
-
-        unsigned endianness = source.ReadUInt();
-        unsigned type = source.ReadUInt();
-        /* unsigned typeSize = */ source.ReadUInt();
-        unsigned format = source.ReadUInt();
-        unsigned internalFormat = source.ReadUInt();
-        /* unsigned baseInternalFormat = */ source.ReadUInt();
-        unsigned width = source.ReadUInt();
-        unsigned height = source.ReadUInt();
-        unsigned depth = source.ReadUInt();
-        /* unsigned arrayElements = */ source.ReadUInt();
-        unsigned faces = source.ReadUInt();
-        unsigned mipmaps = source.ReadUInt();
-        unsigned keyValueBytes = source.ReadUInt();
-
-        if (endianness != 0x04030201)
-        {
-            URHO3D_LOGERROR("Big-endian KTX files not supported");
-            return false;
-        }
-
-        if (type != 0 || format != 0)
-        {
-            URHO3D_LOGERROR("Uncompressed KTX files not supported");
-            return false;
-        }
-
-        if (faces > 1 || depth > 1)
-        {
-            URHO3D_LOGERROR("3D or cube KTX files not supported");
-            return false;
-        }
-
-        if (mipmaps == 0)
-        {
-            URHO3D_LOGERROR("KTX files without explicitly specified mipmap count not supported");
-            return false;
-        }
-
-        switch (internalFormat)
-        {
-        case 0x83f1:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_BC1_UNORM;
-            components_ = 4;
-            break;
-
-        case 0x83f2:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_BC2_UNORM;
-            components_ = 4;
-            break;
-
-        case 0x83f3:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_BC3_UNORM;
-            components_ = 4;
-            break;
-
-        case 0x8d64:
-        case 0x9274:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_ETC2_RGB8_UNORM;
-            components_ = 3;
-            break;
-
-        case 0x9278:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_ETC2_RGBA8_UNORM;
-            components_ = 4;
-            break;
-
-        case 0x8c00:
-            compressedFormat_ = EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGB_4BPP;
-            components_ = 3;
-            break;
-
-        case 0x8c01:
-            compressedFormat_ = EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGB_2BPP;
-            components_ = 3;
-            break;
-
-        case 0x8c02:
-            compressedFormat_ = EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGBA_4BPP;
-            components_ = 4;
-            break;
-
-        case 0x8c03:
-            compressedFormat_ = EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGBA_2BPP;
-            components_ = 4;
-            break;
-
-        default:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_UNKNOWN;
-            break;
-        }
-
-        if (compressedFormat_ == TextureFormat::TEX_FORMAT_UNKNOWN)
-        {
-            URHO3D_LOGERROR("Unsupported texture format in KTX file");
-            return false;
-        }
-
-        source.Seek(source.GetPosition() + keyValueBytes);
-        auto dataSize = (unsigned)(source.GetSize() - source.GetPosition() - mipmaps * sizeof(unsigned));
-
-        resetState();
-        data_ = new unsigned char[dataSize];
-        width_ = width;
-        height_ = height;
-        numCompressedLevels_ = mipmaps;
-
-        unsigned dataOffset = 0;
-        for (unsigned i = 0; i < mipmaps; ++i)
-        {
-            unsigned levelSize = source.ReadUInt();
-            if (levelSize + dataOffset > dataSize)
-            {
-                URHO3D_LOGERROR("KTX mipmap level data size exceeds file size");
-                return false;
-            }
-
-            source.Read(&data_[dataOffset], levelSize);
-            dataOffset += levelSize;
-            if (source.GetPosition() & 3)
-                source.Seek((source.GetPosition() + 3) & 0xfffffffc);
-        }
-
-        SetMemoryUse(dataSize);
-    }
-    else if (fileID == "PVR\3")
-    {
-        /* unsigned flags = */ source.ReadUInt();
-        unsigned pixelFormatLo = source.ReadUInt();
-        /* unsigned pixelFormatHi = */ source.ReadUInt();
-        /* unsigned colourSpace = */ source.ReadUInt();
-        /* unsigned channelType = */ source.ReadUInt();
-        unsigned height = source.ReadUInt();
-        unsigned width = source.ReadUInt();
-        unsigned depth = source.ReadUInt();
-        /* unsigned numSurfaces = */ source.ReadUInt();
-        unsigned numFaces = source.ReadUInt();
-        unsigned mipmapCount = source.ReadUInt();
-        unsigned metaDataSize = source.ReadUInt();
-
-        if (depth > 1 || numFaces > 1)
-        {
-            URHO3D_LOGERROR("3D or cube PVR files not supported");
-            return false;
-        }
-
-        if (mipmapCount == 0)
-        {
-            URHO3D_LOGERROR("PVR files without explicitly specified mipmap count not supported");
-            return false;
-        }
-
-        switch (pixelFormatLo)
-        {
-        case 0:
-            compressedFormat_ = EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGB_2BPP;
-            components_ = 3;
-            break;
-
-        case 1:
-            compressedFormat_ = EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGBA_2BPP;
-            components_ = 4;
-            break;
-
-        case 2:
-            compressedFormat_ = EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGB_4BPP;
-            components_ = 3;
-            break;
-
-        case 3:
-            compressedFormat_ = EmulatedTextureFormat::TEX_FORMAT_PVRTC_RGBA_4BPP;
-            components_ = 4;
-            break;
-
-        case 6:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_ETC2_RGB8_UNORM;
-            components_ = 3;
-            break;
-
-        case 7:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_BC1_UNORM;
-            components_ = 4;
-            break;
-
-        case 9:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_BC2_UNORM;
-            components_ = 4;
-            break;
-
-        case 11:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_BC3_UNORM;
-            components_ = 4;
-            break;
-
-        // .pvr files also support ETC2 texture format.
-        case 22:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_ETC2_RGB8_UNORM;
-            components_ = 3;
-            break;
-
-        case 23:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_ETC2_RGBA8_UNORM;
-            components_ = 4;
-            break;
-
-        default:
-            compressedFormat_ = TextureFormat::TEX_FORMAT_UNKNOWN;
-            break;
-        }
-
-        if (compressedFormat_ == TextureFormat::TEX_FORMAT_UNKNOWN)
-        {
-            URHO3D_LOGERROR("Unsupported texture format in PVR file");
-            return false;
-        }
-
-        source.Seek(source.GetPosition() + metaDataSize);
-        unsigned dataSize = source.GetSize() - source.GetPosition();
-
-        resetState();
-        data_ = new unsigned char[dataSize];
-        width_ = width;
-        height_ = height;
-        numCompressedLevels_ = mipmapCount;
-
-        source.Read(data_.get(), dataSize);
-        SetMemoryUse(dataSize);
+        URHO3D_LOGERROR("KTX1 and PVR images are not supported, export the source of '{}' again with basisu",
+            source.GetName());
+        return false;
     }
 #ifdef URHO3D_WEBP
     else if (fileID == "RIFF")
@@ -857,13 +609,9 @@ bool Image::FlipHorizontal()
     }
 
     const auto& formatAttribs = GetTextureFormatInfo(compressedFormat_);
-    const bool isWidthPowerOf2 = IsPowerOfTwo(width_);
-    const bool isSimpleFlip = !IsCompressed() || (formatAttribs.BlockWidth == 1 && formatAttribs.BlockHeight == 1);
-    const bool isBlockFlip = !isSimpleFlip && IsFlipBlockImplemented(compressedFormat_) && isWidthPowerOf2;
-    if (!isSimpleFlip && !isBlockFlip)
+    if (IsCompressed() && (formatAttribs.BlockWidth > 1 || formatAttribs.BlockHeight > 1))
     {
-        URHO3D_LOGERROR(
-            "FlipHorizontal not implemented for {}{}", compressedFormat_, !isWidthPowerOf2 ? " (NPOT)" : "");
+        URHO3D_LOGERROR("FlipHorizontal is not supported for block format {}", compressedFormat_);
         return false;
     }
 
@@ -883,8 +631,6 @@ bool Image::FlipHorizontal()
     else
     {
         const unsigned blockSize = formatAttribs.GetElementSize();
-        ea::vector<unsigned char> tempBlock1(blockSize);
-        ea::vector<unsigned char> tempBlock2(blockSize);
 
         // The source file data does not match the flipped blocks.
         sourceData_.reset();
@@ -898,10 +644,6 @@ bool Image::FlipHorizontal()
                 return false;
             }
 
-            // Bug: Small blocks cannot be flipped in current implementation.
-            if (level.width_ < formatAttribs.BlockWidth)
-                continue;
-
             const unsigned numRows = (level.height_ + formatAttribs.BlockHeight - 1) / formatAttribs.BlockHeight;
             const unsigned numBlocksInRow = (level.width_ + formatAttribs.BlockWidth - 1) / formatAttribs.BlockWidth;
             const unsigned rowSize = numBlocksInRow * blockSize;
@@ -911,15 +653,7 @@ bool Image::FlipHorizontal()
                 {
                     unsigned char* first = level.data_ + y * rowSize + (numBlocksInRow - x - 1) * blockSize;
                     unsigned char* second = level.data_ + y * rowSize + x * blockSize;
-                    if (isSimpleFlip)
-                        ea::swap_ranges(first, first + blockSize, second);
-                    else
-                    {
-                        FlipBlockHorizontal(tempBlock1.data(), first, compressedFormat_);
-                        FlipBlockHorizontal(tempBlock2.data(), second, compressedFormat_);
-                        ea::copy(tempBlock1.begin(), tempBlock1.end(), second);
-                        ea::copy(tempBlock2.begin(), tempBlock2.end(), first);
-                    }
+                    ea::swap_ranges(first, first + blockSize, second);
                 }
             }
         }
@@ -940,13 +674,9 @@ bool Image::FlipVertical()
     }
 
     const auto& formatAttribs = GetTextureFormatInfo(compressedFormat_);
-    const bool isHeightPowerOf2 = IsPowerOfTwo(height_);
-    const bool isSimpleFlip = !IsCompressed() || (formatAttribs.BlockWidth == 1 && formatAttribs.BlockHeight == 1);
-    const bool isBlockFlip = !isSimpleFlip && IsFlipBlockImplemented(compressedFormat_) && isHeightPowerOf2;
-    if (!isSimpleFlip && !isBlockFlip)
+    if (IsCompressed() && (formatAttribs.BlockWidth > 1 || formatAttribs.BlockHeight > 1))
     {
-        URHO3D_LOGERROR(
-            "FlipVertical not implemented for {}{}", compressedFormat_, !isHeightPowerOf2 ? " (NPOT)" : "");
+        URHO3D_LOGERROR("FlipVertical is not supported for block format {}", compressedFormat_);
         return false;
     }
 
@@ -963,7 +693,6 @@ bool Image::FlipVertical()
     else
     {
         const unsigned blockSize = formatAttribs.GetElementSize();
-        ea::vector<unsigned char> tempBlock(blockSize);
 
         // The source file data does not match the flipped blocks.
         sourceData_.reset();
@@ -977,10 +706,6 @@ bool Image::FlipVertical()
                 return false;
             }
 
-            // Bug: Small blocks cannot be flipped in current implementation.
-            if (level.height_ < formatAttribs.BlockHeight)
-                continue;
-
             const unsigned numRows = (level.height_ + formatAttribs.BlockHeight - 1) / formatAttribs.BlockHeight;
             const unsigned numBlocksInRow = (level.width_ + formatAttribs.BlockWidth - 1) / formatAttribs.BlockWidth;
             const unsigned rowSize = numBlocksInRow * blockSize;
@@ -989,18 +714,6 @@ bool Image::FlipVertical()
                 unsigned char* first = level.data_ + y * rowSize;
                 unsigned char* second = level.data_ + (numRows - y - 1) * rowSize;
                 ea::swap_ranges(first, first + rowSize, second);
-
-                if (isSimpleFlip)
-                    continue;
-
-                for (unsigned char* data : {first, second})
-                {
-                    for (unsigned x = 0; x < numBlocksInRow; ++x)
-                    {
-                        FlipBlockVertical(tempBlock.data(), data + x * blockSize, compressedFormat_);
-                        ea::copy(tempBlock.begin(), tempBlock.end(), data + x * blockSize);
-                    }
-                }
             }
         }
     }
@@ -1460,10 +1173,8 @@ TextureFormat Image::GetGPUFormat() const
 
     if (!IsCompressed())
         return unormFormats[GetComponents()];
-    else if (GetCompressedFormat() < TextureFormat::TEX_FORMAT_NUM_FORMATS)
-        return GetCompressedFormat();
     else
-        return TextureFormat::TEX_FORMAT_UNKNOWN;
+        return GetCompressedFormat();
 }
 
 SharedPtr<Image> Image::GetNextLevel() const
@@ -1864,8 +1575,8 @@ SDL_Surface* Image::GetSDLSurface(const IntRect& rect) const
 
     if (IsCompressed())
     {
-        URHO3D_LOGERROR("Can not get SDL surface from compressed image " + GetName());
-        return nullptr;
+        const auto decompressedImage = GetDecompressedImage();
+        return decompressedImage ? decompressedImage->GetSDLSurface(rect) : nullptr;
     }
 
     if (components_ < 3)

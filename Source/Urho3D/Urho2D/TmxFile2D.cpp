@@ -752,7 +752,9 @@ bool TmxFile2D::LoadTileSet(const XMLElement& element)
         for (int i = 0; i < tileImageInfos.size(); ++i)
         {
             TileImageInfo& info = tileImageInfos[i];
-            SharedPtr<Image> image = info.image->ConvertToRGBA();
+            SharedPtr<Image> image = info.image->GetDecompressedImage();
+            if (!image)
+                return false;
 
             for (int y = 0; y < image->GetHeight(); ++y)
             {

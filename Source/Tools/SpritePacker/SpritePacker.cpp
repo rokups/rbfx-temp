@@ -31,6 +31,15 @@ using namespace Urho3D;
 const int PACKER_NUM_NODES = 4096;
 const int MAX_TEXTURE_SIZE = 2048;
 
+/// Load an image with readable pixels. Return null on failure.
+static SharedPtr<Image> LoadPixels(Context* context, File& file)
+{
+    auto image = MakeShared<Image>(context);
+    if (!image->Load(file))
+        return nullptr;
+    return image->IsCompressed() ? image->GetDecompressedImage() : image;
+}
+
 int main(int argc, char** argv);
 void Run(ea::vector<ea::string>& arguments);
 
@@ -186,17 +195,14 @@ void Run(ea::vector<ea::string>& arguments)
         ea::string path = inputFiles[i];
         ea::string name = ReplaceExtension(GetFileName(path), "");
         File file(context, path);
-        Image image(context);
+        const auto image = LoadPixels(context, file);
 
-        if (!image.Load(file))
+        if (!image)
             ErrorExit("Could not load image " + path + ".");
 
-        if (image.IsCompressed())
-            ErrorExit(path + " is compressed. Compressed images are not allowed.");
-
         SharedPtr<PackerInfo> packerInfo(new PackerInfo(path, name));
-        int imageWidth = image.GetWidth();
-        int imageHeight = image.GetHeight();
+        int imageWidth = image->GetWidth();
+        int imageHeight = image->GetHeight();
         int trimOffsetX = 0;
         int trimOffsetY = 0;
         int adjustedWidth = imageWidth;
@@ -213,7 +219,7 @@ void Run(ea::vector<ea::string>& arguments)
             {
                 for (int x = 0; x < imageWidth; ++x)
                 {
-                    bool found = (image.GetPixelInt(x, y) & 0x000000ffu) != 0;
+                    bool found = (image->GetPixelInt(x, y) & 0x000000ffu) != 0;
                     if (found) {
                         minX = Min(minX, x);
                         minY = Min(minY, y);
@@ -340,15 +346,15 @@ void Run(ea::vector<ea::string>& arguments)
         URHO3D_LOGINFO("Transferring " + packerInfo->path + " to sprite sheet.");
 
         File file(context, packerInfo->path);
-        Image image(context);
-        if (!image.Load(file))
+        const auto image = LoadPixels(context, file);
+        if (!image)
             ErrorExit("Could not load image " + packerInfo->path + ".");
 
         for (int y = 0; y < packerInfo->height; ++y)
         {
             for (int x = 0; x < packerInfo->width; ++x)
             {
-                unsigned color = image.GetPixelInt(x - packerInfo->offsetX, y - packerInfo->offsetY);
+                unsigned color = image->GetPixelInt(x - packerInfo->offsetX, y - packerInfo->offsetY);
                 spriteSheetImage.SetPixelInt(
                     packerInfo->x + offsetX + x,
                     packerInfo->y + offsetY + y, color);

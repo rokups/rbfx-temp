@@ -290,8 +290,6 @@ private:
     bool etcTextureSupport_{};
     /// ETC2 format support flag.
     bool etc2TextureSupport_{};
-    /// PVRTC formats support flag.
-    bool pvrtcTextureSupport_{};
     /// Base directory for shaders.
     ea::string shaderPath_;
     /// Shader name prefix for universal shaders.

@@ -191,7 +191,6 @@ set (PUBLIC_THIRD_PARTY_DEPENDENCIES
     fmt
     spdlog
     EASTL
-    ETCPACK
     basisu_transcoder
     zstd
     xatlas
