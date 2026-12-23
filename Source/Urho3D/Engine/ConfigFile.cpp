@@ -201,7 +201,13 @@ bool ConfigFile::SaveOverrides(const ea::string& fileName, const ApplicationFlav
         return false;
     }
 
-    const StringVariantMap overrides = GetChangedVariables(flavor);
+    StringVariantMap overrides = GetChangedVariables(flavor);
+    // LoadOverrides() rejects the other variables.
+    ea::erase_if(overrides, [this](const auto& item)
+    {
+        const ConfigVariableDefinition* definition = GetVariableDefinition(item.first);
+        return !definition || !definition->overridable_;
+    });
 
     JSONFile jsonFile(context_);
     jsonFile.GetRoot().SetStringVariantMap(overrides);

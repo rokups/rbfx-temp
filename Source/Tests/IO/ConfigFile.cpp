@@ -112,3 +112,30 @@ TEST_CASE("ConfigFile is loaded from JSON with optional overrides")
     CHECK(overrides.begin()->first == "FullScreen");
     CHECK(overrides.begin()->second == Variant{false});
 }
+
+TEST_CASE("ConfigFile saves only overridable variables")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto vfs = context->GetSubsystem<VirtualFileSystem>();
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    const ea::string directory = fs->GetTemporaryDir() + "rbfx-test-config-overrides/";
+    REQUIRE(fs->CreateDirsRecursive(directory));
+    MountPoint* mountPoint = vfs->MountDir("test", directory);
+
+    ConfigFile configFile(context);
+    configFile.DefineVariable("Saved", false).Overridable();
+    configFile.DefineVariable("Fixed", false);
+    configFile.SetVariable("Saved", true);
+    configFile.SetVariable("Fixed", true);
+    REQUIRE(configFile.SaveOverrides("test://Overrides.json", ApplicationFlavor::Universal));
+
+    JSONFile json(context);
+    REQUIRE(json.LoadFile(directory + "Overrides.json"));
+    const StringVariantMap saved = json.GetRoot().GetStringVariantMap();
+    CHECK(saved.size() == 1);
+    CHECK(saved.contains("Saved"));
+
+    vfs->Unmount(mountPoint);
+    fs->RemoveDir(directory, true);
+}
