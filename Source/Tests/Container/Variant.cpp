@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Core/VariantCurve.h>
 #include <Urho3D/IO/VectorBuffer.h>
 
 namespace
@@ -94,4 +95,13 @@ TEST_CASE("Variant buffers with a zero byte are compared in full")
     CHECK_FALSE(variant == VariantBuffer{1, 0, 3});
     CHECK_FALSE(variant == VectorBuffer{VariantBuffer{1, 0, 3}});
     CHECK(Variant{VariantBuffer{}} == VariantBuffer{});
+}
+
+TEST_CASE("Empty VariantCurve is sampled as an empty value")
+{
+    const VariantCurve curve;
+    unsigned frameIndex{};
+
+    CHECK(curve.Sample(1.0f) == Variant::EMPTY);
+    CHECK(curve.Sample(1.0f, 2.0f, true, frameIndex) == Variant::EMPTY);
 }

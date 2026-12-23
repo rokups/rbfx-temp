@@ -170,6 +170,9 @@ void VariantCurve::Commit()
 
 Variant VariantCurve::Sample(float time, float duration, bool isLooped, unsigned& frameIndex) const
 {
+    if (keyFrames_.empty())
+        return Variant::EMPTY;
+
     float blendFactor{};
     unsigned nextFrameIndex{};
     GetKeyFrames(time, duration, isLooped, frameIndex, nextFrameIndex, blendFactor);
