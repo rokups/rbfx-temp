@@ -42,10 +42,10 @@ public:
     /// Allocate new block.
     ea::pair<ConstantBufferCollectionRef, unsigned char*> AddBlock(unsigned size)
     {
-        assert(size <= bufferSize_);
         const unsigned alignedSize = (size + alignment_ - 1) / alignment_ * alignment_;
 
-        if (bufferSize_ - buffers_[currentBufferIndex_].second < alignedSize)
+        const auto& lastBuffer = buffers_[currentBufferIndex_];
+        if (lastBuffer.second != 0 && lastBuffer.first.size() - lastBuffer.second < alignedSize)
         {
             ++currentBufferIndex_;
             if (buffers_.size() <= currentBufferIndex_)
@@ -53,6 +53,10 @@ public:
         }
 
         auto& currentBuffer = buffers_[currentBufferIndex_];
+        // A block can be larger than a buffer. Only an empty buffer grows, so earlier pointers stay valid.
+        if (currentBuffer.first.size() < alignedSize)
+            currentBuffer.first.resize(NextPowerOfTwo(alignedSize)); // The GPU upload has this size
+
         const unsigned offset = currentBuffer.second;
         currentBuffer.second += alignedSize;
 
