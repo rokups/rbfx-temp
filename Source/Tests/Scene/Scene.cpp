@@ -263,3 +263,30 @@ TEST_CASE("Animation event handler may change attribute animations")
     rawElement->UpdateAttributeAnimations(0.6f);
     CHECK_FALSE(element);
 }
+
+TEST_CASE("Animation event frames are sent once")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const WrapMode wrapMode = GENERATE(WM_ONCE, WM_CLAMP, WM_LOOP);
+
+    auto element = MakeShared<AnimatedElement>(context);
+    auto animation = MakeShared<ValueAnimation>(context);
+    animation->SetKeyFrame(0.0f, IntVector2::ZERO);
+    animation->SetKeyFrame(1.0f, IntVector2::ONE);
+    animation->SetEventFrame(0.0f, "TestAnimationEvent");
+    animation->SetEventFrame(0.5f, "TestAnimationEvent");
+    element->SetAttributeAnimation("Position", animation, wrapMode);
+
+    unsigned numEvents = 0;
+    element->SubscribeToEvent(element, "TestAnimationEvent", [&] { ++numEvents; });
+    element->UpdateAttributeAnimations(0.0f);
+    CHECK(numEvents == 1);
+    element->UpdateAttributeAnimations(0.5f);
+    CHECK(numEvents == 2);
+    element->UpdateAttributeAnimations(0.0f);
+    CHECK(numEvents == 2);
+
+    // Rewind to the first event
+    element->SetAttributeAnimationTime("Position", 0.0f);
+    CHECK(numEvents == 3);
+}

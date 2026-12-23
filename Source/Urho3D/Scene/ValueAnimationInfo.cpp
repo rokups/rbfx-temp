@@ -19,7 +19,7 @@ ValueAnimationInfo::ValueAnimationInfo(ValueAnimation* animation, WrapMode wrapM
     wrapMode_(wrapMode),
     speed_(speed),
     currentTime_(0.0f),
-    lastScaledTime_(0.0f)
+    lastScaledTime_(-M_INFINITY)
 {
     speed_ = Max(0.0f, speed_);
 }
@@ -30,7 +30,7 @@ ValueAnimationInfo::ValueAnimationInfo(Object* target, ValueAnimation* animation
     wrapMode_(wrapMode),
     speed_(speed),
     currentTime_(0.0f),
-    lastScaledTime_(0.0f)
+    lastScaledTime_(-M_INFINITY)
 {
     speed_ = Max(0.0f, speed_);
 }
@@ -41,7 +41,7 @@ ValueAnimationInfo::ValueAnimationInfo(const ValueAnimationInfo& other) :
     wrapMode_(other.wrapMode_),
     speed_(other.speed_),
     currentTime_(0.0f),
-    lastScaledTime_(0.0f)
+    lastScaledTime_(-M_INFINITY)
 {
 }
 
@@ -143,22 +143,33 @@ float ValueAnimationInfo::CalculateScaledTime(float currentTime, bool& finished)
 
 void ValueAnimationInfo::GetEventFrames(float beginTime, float endTime, ea::vector<const VAnimEventFrame*>& eventFrames)
 {
+    // The begin time is exclusive: the previous update has sent these events
+    const auto getAfterBegin = [&](float end)
+    {
+        animation_->GetEventFrames(beginTime, end, eventFrames);
+        ea::erase_if(eventFrames, [&](const VAnimEventFrame* frame) { return frame->time_ == beginTime; });
+    };
+
     switch (wrapMode_)
     {
     case WM_LOOP:
         /// \todo This can miss an event if the deltatime is exactly the animation's length
         if (beginTime <= endTime)
-            animation_->GetEventFrames(beginTime, endTime, eventFrames);
+            getAfterBegin(endTime);
         else
         {
-            animation_->GetEventFrames(beginTime, animation_->GetEndTime(), eventFrames);
+            getAfterBegin(animation_->GetEndTime());
             animation_->GetEventFrames(animation_->GetBeginTime(), endTime, eventFrames);
         }
         break;
 
     case WM_ONCE:
     case WM_CLAMP:
-        animation_->GetEventFrames(beginTime, endTime, eventFrames);
+        // After a rewind, send only the events at the new time
+        if (beginTime > endTime)
+            animation_->GetEventFrames(endTime, endTime, eventFrames);
+        else
+            getAfterBegin(endTime);
         break;
     }
 }
