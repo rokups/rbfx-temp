@@ -26,7 +26,7 @@ VertexBufferArray ToVertexBufferArray(const Geometry* geometry, VertexBuffer* in
         return {};
     }
 
-    ea::copy_n(geometry->GetVertexBuffers().begin(), numVertexBuffers, vertexBuffers.begin());
+    ea::copy_n(geometry->GetVertexBuffers().begin(), geometry->GetNumVertexBuffers(), vertexBuffers.begin());
     if (instancingBuffer)
         vertexBuffers[numVertexBuffers - 1] = instancingBuffer;
     return vertexBuffers;
