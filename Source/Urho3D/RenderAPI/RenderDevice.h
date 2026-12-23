@@ -16,6 +16,7 @@
 #include <EASTL/shared_ptr.h>
 #include <EASTL/tuple.h>
 #include <EASTL/unique_ptr.h>
+#include <EASTL/unordered_map.h>
 #include <EASTL/unordered_set.h>
 #include <EASTL/vector.h>
 
@@ -82,6 +83,8 @@ public:
     /// Create swap chain for secondary window. It is not supported for some platforms and backends.
     /// @note For OpenGL, unique shared context should be set as current before calling this function.
     Diligent::RefCntAutoPtr<Diligent::ISwapChain> CreateSecondarySwapChain(SDL_Window* sdlWindow, bool hasDepthBuffer);
+    /// Release resources of secondary window. Call after its swap chain is released.
+    void ReleaseSecondaryWindow(SDL_Window* sdlWindow) { secondaryMetalViews_.erase(sdlWindow); }
 
     /// Update swap chain size according to current dimensions of the window.
     void UpdateSwapChainSize();
@@ -193,6 +196,7 @@ private:
 
     ea::shared_ptr<SDL_Window> window_;
     ea::shared_ptr<void> metalView_;
+    ea::unordered_map<SDL_Window*, ea::shared_ptr<void>> secondaryMetalViews_;
     ea::shared_ptr<void> glContext_;
 
     Diligent::RefCntAutoPtr<Diligent::IEngineFactory> factory_;

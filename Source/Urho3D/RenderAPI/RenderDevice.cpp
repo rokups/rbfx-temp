@@ -1127,8 +1127,11 @@ void RenderDevice::InitializeCaps()
 Diligent::RefCntAutoPtr<Diligent::ISwapChain> RenderDevice::CreateSecondarySwapChain(
     SDL_Window* sdlWindow, bool hasDepthBuffer)
 {
-    const auto metalView = IsMetalBackend(deviceSettings_.backend_) ? CreateMetalView(sdlWindow) : nullptr;
-    Diligent::NativeWindow nativeWindow = GetNativeWindow(sdlWindow, metalView.get());
+    // The view must live as long as the swap chain, so keep it with the window
+    void* metalView = nullptr;
+    if (IsMetalBackend(deviceSettings_.backend_))
+        metalView = (secondaryMetalViews_[sdlWindow] = CreateMetalView(sdlWindow)).get();
+    Diligent::NativeWindow nativeWindow = GetNativeWindow(sdlWindow, metalView);
     Diligent::SwapChainDesc swapChainDesc{};
     swapChainDesc.IsPrimary = false;
     swapChainDesc.ColorBufferFormat = swapChain_->GetDesc().ColorBufferFormat;

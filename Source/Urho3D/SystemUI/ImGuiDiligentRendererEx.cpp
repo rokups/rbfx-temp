@@ -251,6 +251,8 @@ void ImGuiDiligentRendererEx::DestroyRendererWindow(ImGuiViewport* viewport)
     auto userData = GetViewportData(viewport);
     delete userData;
     viewport->RendererUserData = nullptr;
+    // The swap chain is released, so the window can release its Metal view
+    renderDevice_->ReleaseSecondaryWindow(reinterpret_cast<SDL_Window*>(viewport->PlatformHandle));
 
     viewports_.erase_first(viewport);
 }
