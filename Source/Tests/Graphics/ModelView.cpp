@@ -447,3 +447,25 @@ TEST_CASE("Animation is serialized")
         }
     }
 }
+
+TEST_CASE("Mirrored geometry keeps a consistent tangent space")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = MakeShared<ModelView>(context);
+
+    auto& geometries = modelView->GetGeometries();
+    geometries.resize(1);
+    geometries[0].lods_.resize(1);
+
+    ModelVertex vertex;
+    vertex.normal_ = {0.0f, 0.0f, 1.0f, 0.0f};
+    vertex.tangent_ = {1.0f, 0.0f, 0.0f, 1.0f};
+    vertex.binormal_ = {1.0f, 1.0f, 0.0f, 0.0f};
+    geometries[0].lods_[0].vertices_ = {vertex};
+
+    modelView->MirrorGeometriesX();
+
+    const ModelVertex& mirrored = geometries[0].lods_[0].vertices_[0];
+    CHECK(mirrored.tangent_ == Vector4{-1.0f, 0.0f, 0.0f, -1.0f});
+    CHECK(mirrored.binormal_ == Vector4{-1.0f, 1.0f, 0.0f, 0.0f});
+}

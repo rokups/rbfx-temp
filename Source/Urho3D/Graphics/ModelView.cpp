@@ -1556,6 +1556,9 @@ void ModelView::MirrorGeometriesX()
                 vertex.position_.x_ = -vertex.position_.x_;
                 vertex.normal_.x_ = -vertex.normal_.x_;
                 vertex.tangent_.x_ = -vertex.tangent_.x_;
+                // A mirror inverts cross(normal, tangent), so the handedness flips
+                vertex.tangent_.w_ = -vertex.tangent_.w_;
+                vertex.binormal_.x_ = -vertex.binormal_.x_;
             }
 
             for (auto& [morphIndex, morphVector] : lodView.morphs_)
