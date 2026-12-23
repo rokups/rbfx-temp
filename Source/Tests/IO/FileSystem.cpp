@@ -115,6 +115,16 @@ TEST_CASE("SystemRun does not spin while it waits for output")
     CHECK(output == "text\n");
 }
 
+TEST_CASE("SystemRun and SystemCommand return the exit code of the program")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    CHECK(fs->SystemRun("/bin/sh", {"-c", "exit 1"}) == 1);
+    CHECK(fs->SystemCommand("exit 1") == 1);
+    CHECK(fs->SystemCommand("exit 1", true) == 1);
+}
+
 TEST_CASE("SystemRun reads output that is larger than the pipe")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

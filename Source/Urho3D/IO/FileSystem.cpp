@@ -189,6 +189,16 @@ std::future<ea::string> ReadFileAsync(FileDescriptor fileHandle, StopToken& stop
 
 }
 
+/// Return the exit code of a process from the status of system(), pclose() or waitpid().
+static int GetExitCode(int status)
+{
+#ifndef _WIN32
+    if (WIFEXITED(status))
+        return WEXITSTATUS(status);
+#endif
+    return status;
+}
+
 int DoSystemCommand(const ea::string& commandLine, bool redirectToLog, Context* context)
 {
 #if defined(TVOS) || defined(IOS) || defined(UWP)
@@ -197,7 +207,7 @@ int DoSystemCommand(const ea::string& commandLine, bool redirectToLog, Context* 
 #if !defined(__EMSCRIPTEN__)
     if (!redirectToLog)
 #endif
-        return system(commandLine.c_str());
+        return GetExitCode(system(commandLine.c_str()));
 
 #if !defined(__EMSCRIPTEN__)
     // Get a platform-agnostic temporary file name for stderr redirection
@@ -233,7 +243,7 @@ int DoSystemCommand(const ea::string& commandLine, bool redirectToLog, Context* 
             URHO3D_LOGINFO(text);
         }
     }
-    int exitCode = pclose(file);
+    const int exitCode = GetExitCode(pclose(file));
 
     // Capture the standard error stream
     if (!stderrFilename.empty())
@@ -398,7 +408,7 @@ int DoSystemRun(const ea::string& fileName, const ea::vector<ea::string>& argume
             stopGuard.execute();
             output = futureOutput.get();
         }
-        return exitCode;
+        return GetExitCode(exitCode);
     }
     else
         return -1;
