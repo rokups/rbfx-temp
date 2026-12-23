@@ -241,4 +241,81 @@ TEST_CASE("Image has no level below the smallest one")
     CHECK_FALSE(image.GetDecompressedImageLevel(2));
 }
 
+TEST_CASE("Damaged compressed image headers are rejected")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto load = [&](const VectorBuffer& buffer)
+    {
+        MemoryBuffer source(buffer.GetBuffer());
+        Image image(context);
+        return image.Load(source);
+    };
+
+    VectorBuffer truncated = MakeDDS(4, 4, 1, false);
+    truncated.Resize(truncated.GetSize() - 1);
+    CHECK_FALSE(load(truncated));
+
+    VectorBuffer huge = MakeDDS(2, 2, 1, false);
+    reinterpret_cast<DDSurfaceDesc2*>(huge.GetModifiableData() + 4)->dwWidth_ = 0x40000000;
+    CHECK_FALSE(load(huge));
+
+    VectorBuffer header;
+    header.WriteFileID("DDS ");
+    CHECK_FALSE(load(header));
+
+    // 4x4 BC1 KTX with a level size above the file size
+    VectorBuffer ktx;
+    ktx.WriteFileID("\253KTX");
+    ktx.WriteUInt64(0); // Rest of the identifier
+    for (const unsigned value : {0x04030201u, 0u, 1u, 0u, 0x83f1u, 0u, 4u, 4u, 0u, 0u, 1u, 1u, 0u, 100u, 0u, 0u})
+        ktx.WriteUInt(value);
+    CHECK_FALSE(load(ktx));
+}
+
+TEST_CASE("KTX and PVR data must hold all mip levels")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto load = [&](const VectorBuffer& buffer)
+    {
+        MemoryBuffer source(buffer.GetBuffer());
+        Image image(context);
+        if (!image.Load(source))
+            return false;
+        for (unsigned i = 0; i < image.GetNumCompressedLevels(); ++i)
+            CHECK(image.GetCompressedLevel(i).data_);
+        return true;
+    };
+
+    // 8x8 BC1 with a full mip chain
+    const unsigned levelSizes[] = {32, 8, 8, 8};
+    const unsigned char block[32]{};
+
+    const auto makeKTX = [&](unsigned size)
+    {
+        VectorBuffer ktx;
+        ktx.WriteFileID("\253KTX");
+        ktx.WriteUInt64(0); // Rest of the identifier
+        for (const unsigned value : {0x04030201u, 0u, 1u, 0u, 0x83f1u, 0u, size, size, 0u, 0u, 1u, 4u, 0u})
+            ktx.WriteUInt(value);
+        for (const unsigned levelSize : levelSizes)
+        {
+            ktx.WriteUInt(levelSize);
+            ktx.Write(block, levelSize);
+        }
+        return ktx;
+    };
+    CHECK(load(makeKTX(8)));
+    CHECK_FALSE(load(makeKTX(64)));
+
+    VectorBuffer pvr;
+    pvr.WriteFileID("PVR\3");
+    for (const unsigned value : {0u, 7u, 0u, 0u, 0u, 8u, 8u, 1u, 1u, 1u, 4u, 0u})
+        pvr.WriteUInt(value);
+    for (const unsigned levelSize : levelSizes)
+        pvr.Write(block, levelSize);
+    CHECK(load(pvr));
+    pvr.Resize(pvr.GetSize() - 1);
+    CHECK_FALSE(load(pvr));
+}
+
 } // namespace Tests

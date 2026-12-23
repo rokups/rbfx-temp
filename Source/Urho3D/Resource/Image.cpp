@@ -66,6 +66,29 @@ IntVector3 ToIntVector3(unsigned x, unsigned y, unsigned z)
     return {static_cast<int>(x), static_cast<int>(y), static_cast<int>(z)};
 }
 
+/// Return whether the header of a compressed image has a usable size. The limits keep the size of all levels in 32 bits.
+bool IsValidCompressedSize(TextureFormat format, unsigned width, unsigned height, unsigned depth, unsigned numLevels)
+{
+    static const unsigned maxSize = 32768;
+    if (!width || width > maxSize || !height || height > maxSize || depth > maxSize || numLevels > 32)
+        return false;
+
+    const auto& attribs = GetTextureFormatInfo(format);
+    const unsigned long long sliceSize = static_cast<unsigned long long>(attribs.GetElementSize())
+        * ((width + attribs.BlockWidth - 1) / attribs.BlockWidth)
+        * ((height + attribs.BlockHeight - 1) / attribs.BlockHeight);
+    return sliceSize * ea::max(1u, depth) <= (1u << 30);
+}
+
+/// Return the size of all mip levels. The size must pass IsValidCompressedSize.
+unsigned GetMipChainSizeInBytes(TextureFormat format, const IntVector3& size, unsigned numLevels)
+{
+    unsigned dataSize = 0;
+    for (unsigned level = 0; level < numLevels; ++level)
+        dataSize += GetMipLevelSizeInBytes(format, size, level);
+    return dataSize;
+}
+
 template <unsigned NumComponents, unsigned NumInputs>
 void CalculateNextLevelColor(unsigned char* output, const ea::array<const unsigned char*, NumInputs>& inputs)
 {
@@ -187,13 +210,19 @@ bool Image::BeginLoad(Deserializer& source)
     {
         // DDS compressed format
         DDSurfaceDesc2 ddsd;        // NOLINT(hicpp-member-init)
-        source.Read(&ddsd, sizeof(ddsd));
+        bool hasHeader = source.Read(&ddsd, sizeof(ddsd)) == sizeof(ddsd);
 
         // DDS DX10+
         const bool hasDXGI = ddsd.ddpfPixelFormat_.dwFourCC_ == FOURCC_DX10;
         DDSHeader10 dxgiHeader{};
         if (hasDXGI)
-            source.Read(&dxgiHeader, sizeof(dxgiHeader));
+            hasHeader = hasHeader && source.Read(&dxgiHeader, sizeof(dxgiHeader)) == sizeof(dxgiHeader);
+
+        if (!hasHeader)
+        {
+            URHO3D_LOGERROR("DDS header is truncated");
+            return false;
+        }
 
         const TextureFormat originalTextureFormat = PickTextureFormat(ddsd.ddpfPixelFormat_, dxgiHeader.dxgiFormat);
         if (originalTextureFormat == TextureFormat::TEX_FORMAT_UNKNOWN)
@@ -222,9 +251,19 @@ bool Image::BeginLoad(Deserializer& source)
         // Calculate the size of the data
         const IntVector3 dimensions = ToIntVector3(ddsd.dwWidth_, ddsd.dwHeight_, ddsd.dwDepth_);
         const unsigned numLevels = ea::max(1u, ddsd.dwMipMapCount_);
-        unsigned dataSize = 0;
-        for (unsigned level = 0; level < numLevels; ++level)
-            dataSize += GetMipLevelSizeInBytes(compressedFormat_, dimensions, level);
+        if (!IsValidCompressedSize(compressedFormat_, ddsd.dwWidth_, ddsd.dwHeight_, ddsd.dwDepth_, numLevels))
+        {
+            URHO3D_LOGERROR("Invalid DDS image size");
+            return false;
+        }
+
+        const unsigned dataSize = GetMipChainSizeInBytes(compressedFormat_, dimensions, numLevels);
+
+        if (static_cast<unsigned long long>(dataSize) * imageChainCount > source.GetSize() - source.GetPosition())
+        {
+            URHO3D_LOGERROR("DDS image data is truncated");
+            return false;
+        }
 
         // Do not use a shared ptr here, in case nothing is refcounting the image outside this function.
         // A raw pointer is fine as the image chain (if needed) uses shared ptr's properly
@@ -249,7 +288,8 @@ bool Image::BeginLoad(Deserializer& source)
             // even though it would be more proper for the first image to report the size of all siblings combined
             currentImage->SetMemoryUse(dataSize);
 
-            source.Read(currentImage->data_.get(), dataSize);
+            if (source.Read(currentImage->data_.get(), dataSize) != dataSize)
+                return false;
 
             if (faceIndex < imageChainCount - 1)
             {
@@ -362,6 +402,12 @@ bool Image::BeginLoad(Deserializer& source)
     }
     else if (fileID == "\253KTX")
     {
+        if (source.GetSize() < 64)
+        {
+            URHO3D_LOGERROR("KTX header is truncated");
+            return false;
+        }
+
         source.Seek(12);
 
         unsigned endianness = source.ReadUInt();
@@ -461,10 +507,24 @@ bool Image::BeginLoad(Deserializer& source)
             return false;
         }
 
-        source.Seek(source.GetPosition() + keyValueBytes);
-        auto dataSize = (unsigned)(source.GetSize() - source.GetPosition() - mipmaps * sizeof(unsigned));
+        if (!IsValidCompressedSize(compressedFormat_, width, height, depth, mipmaps)
+            || keyValueBytes > source.GetSize() - source.GetPosition())
+        {
+            URHO3D_LOGERROR("Invalid KTX image size");
+            return false;
+        }
 
-        data_ = new unsigned char[dataSize];
+        source.Seek(source.GetPosition() + keyValueBytes);
+        const unsigned remainingSize = source.GetSize() - source.GetPosition();
+        if (remainingSize < mipmaps * sizeof(unsigned))
+        {
+            URHO3D_LOGERROR("KTX image data is truncated");
+            return false;
+        }
+
+        // Level padding is not copied, so zero the buffer
+        const unsigned dataSize = remainingSize - mipmaps * sizeof(unsigned);
+        data_ = new unsigned char[dataSize]{};
         width_ = width;
         height_ = height;
         numCompressedLevels_ = mipmaps;
@@ -473,13 +533,14 @@ bool Image::BeginLoad(Deserializer& source)
         for (unsigned i = 0; i < mipmaps; ++i)
         {
             unsigned levelSize = source.ReadUInt();
-            if (levelSize + dataOffset > dataSize)
+            const IntVector3 dimensions = ToIntVector3(width, height, 1);
+            if (levelSize < GetMipLevelSizeInBytes(compressedFormat_, dimensions, i)
+                || levelSize > dataSize - dataOffset || source.Read(data_.get() + dataOffset, levelSize) != levelSize)
             {
-                URHO3D_LOGERROR("KTX mipmap level data size exceeds file size");
+                URHO3D_LOGERROR("Invalid KTX mipmap level data size");
                 return false;
             }
 
-            source.Read(&data_[dataOffset], levelSize);
             dataOffset += levelSize;
             if (source.GetPosition() & 3)
                 source.Seek((source.GetPosition() + 3) & 0xfffffffc);
@@ -489,6 +550,12 @@ bool Image::BeginLoad(Deserializer& source)
     }
     else if (fileID == "PVR\3")
     {
+        if (source.GetSize() < 52)
+        {
+            URHO3D_LOGERROR("PVR header is truncated");
+            return false;
+        }
+
         /* unsigned flags = */ source.ReadUInt();
         unsigned pixelFormatLo = source.ReadUInt();
         /* unsigned pixelFormatHi = */ source.ReadUInt();
@@ -578,15 +645,28 @@ bool Image::BeginLoad(Deserializer& source)
             return false;
         }
 
+        if (!IsValidCompressedSize(compressedFormat_, width, height, depth, mipmapCount)
+            || metaDataSize > source.GetSize() - source.GetPosition())
+        {
+            URHO3D_LOGERROR("Invalid PVR image size");
+            return false;
+        }
+
         source.Seek(source.GetPosition() + metaDataSize);
         unsigned dataSize = source.GetSize() - source.GetPosition();
+        if (dataSize < GetMipChainSizeInBytes(compressedFormat_, ToIntVector3(width, height, 1), mipmapCount))
+        {
+            URHO3D_LOGERROR("PVR image data is truncated");
+            return false;
+        }
 
         data_ = new unsigned char[dataSize];
         width_ = width;
         height_ = height;
         numCompressedLevels_ = mipmapCount;
 
-        source.Read(data_.get(), dataSize);
+        if (source.Read(data_.get(), dataSize) != dataSize)
+            return false;
         SetMemoryUse(dataSize);
     }
 #ifdef URHO3D_WEBP
