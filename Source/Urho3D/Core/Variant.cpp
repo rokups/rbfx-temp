@@ -66,6 +66,10 @@ static_assert(sizeof(typeNames) / sizeof(const char*) == (size_t)MAX_VAR_TYPES +
 
 Variant& Variant::operator =(const Variant& rhs)
 {
+    // rhs can be a child of this variant, so copy it before this variant releases its value
+    if (type_ == VAR_VARIANTVECTOR || type_ == VAR_VARIANTMAP || type_ == VAR_STRINGVARIANTMAP || type_ == VAR_VARIANTCURVE)
+        return *this = Variant(rhs);
+
     // Handle custom types separately
     if (rhs.GetType() == VAR_CUSTOM)
     {

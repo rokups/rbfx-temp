@@ -105,3 +105,14 @@ TEST_CASE("Empty VariantCurve is sampled as an empty value")
     CHECK(curve.Sample(1.0f) == Variant::EMPTY);
     CHECK(curve.Sample(1.0f, 2.0f, true, frameIndex) == Variant::EMPTY);
 }
+
+TEST_CASE("Variant is assigned from its own child")
+{
+    Variant variant = VariantVector{Variant{VariantVector{Variant{ea::string{"child"}}}}};
+    variant = variant.GetVariantVector()[0];
+    CHECK(variant == Variant{VariantVector{Variant{ea::string{"child"}}}});
+
+    variant = VariantMap{{StringHash{"key"}, Variant{5}}};
+    variant = variant.GetVariantMap().begin()->second;
+    CHECK(variant == Variant{5});
+}
