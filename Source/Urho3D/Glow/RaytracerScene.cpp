@@ -465,7 +465,7 @@ SharedPtr<RaytracerScene> CreateRaytracingScene(Context* context, const ea::vect
         {
             const bool directShadowOnly = !staticModel->GetBakeLightmapEffective();
             bool& needLightmapUVAndNormal = modelsToParse[staticModel->GetModel()];
-            needLightmapUVAndNormal = needLightmapUVAndNormal && !directShadowOnly;
+            needLightmapUVAndNormal = needLightmapUVAndNormal || !directShadowOnly;
         }
     }
 

@@ -223,4 +223,14 @@ TEST_CASE("Lightmap UV generation keeps the morphs on their vertices")
     }
 }
 
+TEST_CASE("Raytracer scene rejects a lightmapped model without lightmap UV")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto quad = AddQuad(scene, Vector3::ZERO, Vector3::BACK, Vector2::ONE);
+    CHECK(CreateScene(scene, {quad})->GetGeometries().size() == 1);
+    // The test quad has no second UV channel in this case
+    CHECK(CreateRaytracingScene(context, {quad}, 2, nullptr)->GetGeometries().empty());
+}
+
 #endif
