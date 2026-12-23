@@ -149,7 +149,7 @@ template <class T> void BaseFeedbackBehavior<T>::CreateFrameOnClient(NetworkFram
                 lastFrame.isLost_ = true;
                 for (int i = 1; i <= numSkippedFrames; ++i)
                 {
-                    lastFrame.frame_ = previousInputFrame;
+                    lastFrame.frame_ = previousInputFrame + i;
                     client_.input_.push_back(lastFrame);
                 }
             }
