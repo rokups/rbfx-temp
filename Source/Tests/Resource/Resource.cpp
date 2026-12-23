@@ -84,4 +84,16 @@ TEST_CASE("Localization selects the language of a single language file")
     CHECK(localization.Get("greeting") == "Hello");
 }
 
+TEST_CASE("XMLElement keeps the precision of floating point numbers")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    XMLFile file(context);
+    XMLElement root = file.CreateRoot("root");
+
+    root.SetFloat("float", 1e-7f);
+    root.SetDouble("double", 1.0 / 3.0);
+    CHECK(root.GetFloat("float") == 1e-7f);
+    CHECK(root.GetDouble("double") == 1.0 / 3.0);
+}
+
 } // namespace Tests

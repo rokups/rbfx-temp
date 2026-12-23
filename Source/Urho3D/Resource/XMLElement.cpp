@@ -349,12 +349,14 @@ bool XMLElement::SetColor(const ea::string& name, const Color& value)
 
 bool XMLElement::SetFloat(const ea::string& name, float value)
 {
-    return SetAttribute(name, ea::to_string(value));
+    // The shortest text that reads back as the same value
+    return SetAttribute(name, Format("{}", value));
 }
 
 bool XMLElement::SetDouble(const ea::string& name, double value)
 {
-    return SetAttribute(name, ea::to_string(value));
+    // The shortest text that reads back as the same value
+    return SetAttribute(name, Format("{}", value));
 }
 
 bool XMLElement::SetUInt(const ea::string& name, unsigned value)
