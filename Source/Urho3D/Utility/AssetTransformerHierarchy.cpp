@@ -106,7 +106,7 @@ bool AssetTransformerHierarchy::AddDependency(const ea::string& transformerClass
 {
     const auto rootNode = GetOrCreateDependencyNode(transformerClass);
     const auto dependencyNode = GetOrCreateDependencyNode(dependsOn);
-    if (DependsOn(*dependencyNode, *rootNode))
+    if (dependencyNode == rootNode || DependsOn(*dependencyNode, *rootNode))
     {
         URHO3D_LOGERROR("Cannot add dependency '{} before {}' because it would create circular dependency",
             dependsOn, transformerClass);

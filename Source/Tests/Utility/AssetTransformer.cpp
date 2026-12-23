@@ -203,3 +203,11 @@ TEST_CASE("Asset transformer sorts by type")
     REQUIRE(getTransformerCandidates("foo/bar", "platform=*") == TestVector{t0, t4, t2});
     REQUIRE(getTransformerCandidates("foo/bar", "platform=mobile") == TestVector{t0, t4, t2});
 }
+
+TEST_CASE("Asset transformer hierarchy rejects a self dependency")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto hierarchy = MakeShared<AssetTransformerHierarchy>(context, false);
+
+    CHECK_FALSE(hierarchy->AddDependency("TestAssetTransformerA", "TestAssetTransformerA"));
+}
