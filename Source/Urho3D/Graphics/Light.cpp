@@ -312,7 +312,8 @@ void Light::SetRange(float range)
 
 void Light::SetFov(float fov)
 {
-    fov_ = Clamp(fov, 0.0f, M_MAX_FOV);
+    // GetCutoffParams divides by 1 - cos(fov / 2), which is zero in float for a tiny angle
+    fov_ = Clamp(fov, 0.1f, M_MAX_FOV);
     OnMarkedDirty(node_);
 }
 

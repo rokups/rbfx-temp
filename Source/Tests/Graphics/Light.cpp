@@ -17,3 +17,13 @@ TEST_CASE("Light near/far ratio attribute is clamped")
     light->SetAttribute("Near/Farclip Ratio", -1.0f);
     CHECK(light->GetShadowNearFarRatio() == 0.0f);
 }
+
+TEST_CASE("Spot light with zero FOV has finite cutoff parameters")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto light = MakeShared<Light>(context);
+    light->SetLightType(LIGHT_SPOT);
+    light->SetFov(0.0f);
+
+    CHECK(std::isfinite(light->GetCutoffParams().second));
+}
