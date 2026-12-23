@@ -118,6 +118,9 @@ void RibbonTrail::ProcessRayQuery(const RayOctreeQuery& query, ea::vector<RayQue
         return;
     }
 
+    if (points_.size() < 2)
+        return;
+
     // Check ray hit distance to AABB before proceeding with trail-level tests
     if (query.ray_.HitDistance(GetWorldBoundingBox()) >= query.maxDistance_)
         return;
