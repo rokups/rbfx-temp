@@ -43,7 +43,10 @@ bool DynamicLibraryPluginInstance::Load()
 
     plugin_ = module_.InstantiatePlugin();
     if (!plugin_)
+    {
+        module_.Unload();
         return false;
+    }
 
     const ea::string& oldName = plugin_->GetPluginName();
     if (!oldName.empty() && plugin_->GetPluginName() != name_)
