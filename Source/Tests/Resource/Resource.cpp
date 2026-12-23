@@ -102,4 +102,12 @@ TEST_CASE("JSONFile reports invalid JSON")
     CHECK_FALSE(JSONFile::ParseJSON("{", value, true));
 }
 
+TEST_CASE("Const JSONValue index operator does not add keys")
+{
+    JSONValue value;
+    value["a"] = 1;
+    CHECK(ea::as_const(value)["b"].IsNull());
+    CHECK(value.Size() == 1);
+}
+
 } // namespace Tests

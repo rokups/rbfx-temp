@@ -314,10 +314,7 @@ JSONValue& JSONValue::operator [](const ea::string& key)
 
 const JSONValue& JSONValue::operator [](const ea::string& key) const
 {
-    if (GetValueType() != JSON_OBJECT)
-        return EMPTY;
-
-    return (*objectValue_)[key];
+    return Get(key);
 }
 
 void JSONValue::Set(const ea::string& key, JSONValue value)
