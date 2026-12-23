@@ -1553,7 +1553,7 @@ bool FileSystem::CopyDir(const ea::string& directoryIn, const ea::string& direct
         return false;
 
     ea::vector<ea::string> results;
-    ScanDir(results, directoryIn, "*", SCAN_FILES | SCAN_RECURSIVE);
+    ScanDir(results, directoryIn, "*", SCAN_FILES | SCAN_HIDDEN | SCAN_RECURSIVE);
 
     bool success = true;
     for (unsigned i = 0; i < results.size(); i++)

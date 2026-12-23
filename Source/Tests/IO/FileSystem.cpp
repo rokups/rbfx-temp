@@ -136,6 +136,21 @@ TEST_CASE("SystemRun reads output that is larger than the pipe")
 }
 #endif
 
+TEST_CASE("CopyDir copies hidden files")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string root = fs->GetTemporaryDir() + "rbfx-test-copydir/";
+    fs->RemoveDir(root, true);
+    fs->CreateDirsRecursive(root + "from/.folder");
+    File(context, root + "from/.folder/.file", FILE_WRITE).WriteString("data");
+
+    CHECK(fs->CopyDir(root + "from", root + "to"));
+    CHECK(fs->FileExists(root + "to/.folder/.file"));
+
+    fs->RemoveDir(root, true);
+}
+
 TEST_CASE("MatchFileName handles case and empty path")
 {
     CHECK(MatchFileName("Dir/File.TXT", "Dir", ".TXT"));
