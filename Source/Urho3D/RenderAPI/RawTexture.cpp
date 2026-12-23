@@ -199,6 +199,7 @@ bool ValidateCaps(RawTextureParams& params, RenderDevice* renderDevice)
         URHO3D_LOGWARNING("Multi-sampling is not supported for this texture format, demoting to simple texture.");
 
         params.multiSample_ = 1;
+        params.numLevelsRTV_ = params.numLevels_;
         params.flags_.Set(TextureFlag::NoMultiSampledAutoResolve);
     }
 
