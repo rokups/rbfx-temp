@@ -5,7 +5,11 @@
 #include "../CommonUtils.h"
 
 #include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/IO/VectorBuffer.h>
+#include <Urho3D/Resource/JSONFile.h>
+#include <Urho3D/Resource/Localization.h>
 #include <Urho3D/Resource/Resource.h>
+#include <Urho3D/Resource/XMLFile.h>
 
 namespace Tests
 {
@@ -54,6 +58,18 @@ TEST_CASE("InternalResourceFormat is peeked in Deserializer")
     CHECK(GetFormat("\t\n <a t=\"1\"></a>") == InternalResourceFormat::Xml);
     CHECK(GetFormat("\t\n\r\t\n    <a t=\"1\"></a>") == InternalResourceFormat::Xml);
     CHECK(GetFormat("1234<a/>", 4) == InternalResourceFormat::Xml);
+}
+
+TEST_CASE("JSONFile does not save non-finite numbers")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    JSONFile file(context);
+    file.GetRoot().Set("value", std::numeric_limits<float>::quiet_NaN());
+
+    VectorBuffer buffer;
+    CHECK_FALSE(file.Save(buffer));
+    CHECK(buffer.GetSize() == 0);
+    CHECK(file.ToString().empty());
 }
 
 } // namespace Tests

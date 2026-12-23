@@ -208,7 +208,11 @@ bool JSONFile::Save(Serializer& dest, const ea::string& indendation) const
     PrettyWriter<StringBuffer> writer(buffer);
     writer.SetIndent(!indendation.empty() ? indendation.front() : '\0', indendation.length());
 
-    document.Accept(writer);
+    if (!document.Accept(writer))
+    {
+        URHO3D_LOGERROR("Could not write JSON data, a number is NaN or infinity");
+        return false;
+    }
     auto size = (unsigned)buffer.GetSize();
     return dest.Write(buffer.GetString(), size) == size;
 }
@@ -277,7 +281,11 @@ ea::string JSONFile::ToString(const ea::string& indendation) const
     PrettyWriter<StringBuffer> writer(buffer);
     writer.SetIndent(!indendation.empty() ? indendation.front() : ' ', indendation.length());
 
-    document.Accept(writer);
+    if (!document.Accept(writer))
+    {
+        URHO3D_LOGERROR("Could not write JSON data, a number is NaN or infinity");
+        return EMPTY_STRING;
+    }
     return buffer.GetString();
 }
 
