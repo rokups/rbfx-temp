@@ -514,37 +514,37 @@ void ListView::SetSelections(const ea::vector<unsigned>& indices)
     // Make a weak pointer to self to check for destruction as a response to events
     WeakPtr<ListView> self(this);
 
-    unsigned numItems = GetNumItems();
+    // Handlers can change selections_, and indices can be a reference to it
+    const ea::vector<unsigned> newSelections = indices;
+    ea::vector<unsigned> removed;
+    for (unsigned index : selections_)
+    {
+        if (!newSelections.contains(index))
+            removed.push_back(index);
+    }
+    ea::erase_if(selections_, [&](unsigned index) { return !newSelections.contains(index); });
 
     // Remove first items that should no longer be selected
-    for (auto i = selections_.begin(); i != selections_.end();)
+    for (unsigned index : removed)
     {
-        unsigned index = *i;
-        if (!indices.contains(index))
-        {
-            i = selections_.erase(i);
+        using namespace ItemSelected;
 
-            using namespace ItemSelected;
+        VariantMap& eventData = GetEventDataMap();
+        eventData[P_ELEMENT] = this;
+        eventData[P_SELECTION] = index;
+        SendEvent(E_ITEMDESELECTED, eventData);
 
-            VariantMap& eventData = GetEventDataMap();
-            eventData[P_ELEMENT] = this;
-            eventData[P_SELECTION] = index;
-            SendEvent(E_ITEMDESELECTED, eventData);
-
-            if (self.Expired())
-                return;
-        }
-        else
-            ++i;
+        if (self.Expired())
+            return;
     }
 
     bool added = false;
 
     // Then add missing items
-    for (auto i = indices.begin(); i != indices.end(); ++i)
+    for (auto i = newSelections.begin(); i != newSelections.end(); ++i)
     {
         unsigned index = *i;
-        if (index < numItems)
+        if (index < GetNumItems())
         {
             // In singleselect mode, resend the event even for the same selection
             bool duplicate = selections_.contains(index);

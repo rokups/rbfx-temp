@@ -94,3 +94,23 @@ TEST_CASE("ListView changes the selection of an empty list")
 
     CHECK(list->GetSelections().empty());
 }
+
+TEST_CASE("ListView deselect handler can clear the selection")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 3);
+    list->SetSelections({0, 1, 2});
+
+    bool cleared = false;
+    list->SubscribeToEvent(list, E_ITEMDESELECTED, [&]
+    {
+        if (!cleared)
+        {
+            cleared = true;
+            list->ClearSelection();
+        }
+    });
+    list->SetSelections({0});
+
+    CHECK(list->GetSelections() == ea::vector<unsigned>{0});
+}
