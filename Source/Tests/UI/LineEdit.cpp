@@ -70,3 +70,17 @@ TEST_CASE("LineEdit cut without a selection does nothing")
     CHECK(edit->GetText() == "abc");
     CHECK(edit->GetCursorPosition() == 2);
 }
+
+TEST_CASE("LineEdit extends a select-all selection with Shift and arrows")
+{
+    auto edit = CreateLineEdit("abcd");
+    edit->SetCursorPosition(1);
+    Press(edit, KEY_RIGHT, QUAL_SHIFT);
+    Press(edit, KEY_RIGHT);
+
+    edit->OnDoubleClick({}, {}, MOUSEB_LEFT, MOUSEB_NONE, QUAL_NONE, nullptr);
+    Press(edit, KEY_LEFT, QUAL_SHIFT);
+
+    CHECK(edit->GetTextElement()->GetSelectionStart() == 0);
+    CHECK(edit->GetTextElement()->GetSelectionLength() == 3);
+}

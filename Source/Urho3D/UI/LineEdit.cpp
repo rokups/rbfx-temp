@@ -117,7 +117,11 @@ void LineEdit::OnDoubleClick(const IntVector2& position, const IntVector2& scree
     Cursor* cursor)
 {
     if (button == MOUSEB_LEFT)
+    {
+        SetCursorPosition(M_MAX_UNSIGNED);
+        dragBeginCursor_ = 0;
         text_->SetSelection(0);
+    }
 }
 
 void LineEdit::OnDragBegin(const IntVector2& position, const IntVector2& screenPosition, MouseButtonFlags buttons, QualifierFlags qualifiers,
@@ -633,6 +637,7 @@ void LineEdit::HandleFocused(StringHash /*eventType*/, VariantMap& eventData)
     if (eventData[Focused::P_BYKEY].GetBool())
     {
         cursorPosition_ = LengthUTF8(line_);
+        dragBeginCursor_ = 0;
         text_->SetSelection(0);
     }
     UpdateCursor();
