@@ -69,6 +69,22 @@ void SharedReplicationState::OnNetworkObjectRemoved(NetworkObject* networkObject
     }
 }
 
+void SharedReplicationState::AddConnection(ReplicatedPeer* connection)
+{
+    // Replace the entry: the peer can be attached again, or a new peer can reuse the address
+    ownedObjectsByConnection_.erase(connection);
+    for (NetworkObject* networkObject : objectRegistry_->GetNetworkObjects())
+    {
+        if (networkObject->GetOwnerConnection() == connection)
+            ownedObjectsByConnection_[connection].insert(networkObject);
+    }
+}
+
+void SharedReplicationState::RemoveConnection(ReplicatedPeer* connection)
+{
+    ownedObjectsByConnection_.erase(connection);
+}
+
 void SharedReplicationState::PrepareForUpdate()
 {
     URHO3D_PROFILE("PrepareForUpdate");
@@ -715,12 +731,16 @@ void ServerReplicator::AddConnection(ReplicatedPeerPtr connection)
     connections_.erase(connection);
     const auto& [iter, insterted] =
         connections_.emplace(connection, MakeShared<ClientReplicationState>(replicationManager_, connection, settings_));
+    sharedState_->AddConnection(connection);
 
     URHO3D_LOGINFO("Connection {} is added", connection->ToString());
 }
 
 void ServerReplicator::RemoveConnection(ReplicatedPeer* connection)
 {
+    // Erase also for an unknown peer: an object added after a removal can make a new entry
+    sharedState_->RemoveConnection(connection);
+
     // A peer that was removed by hand removes itself again when it is destroyed.
     if (!connections_.erase(connection))
         return;

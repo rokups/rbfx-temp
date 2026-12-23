@@ -183,7 +183,10 @@ TEST_CASE("Client-side prediction is consistent with server")
     CHECK(serverNode->GetWorldPosition().Equals(clientNode->GetWorldPosition(), positionError));
 
     // Remove client connection and simulate more movement
+    ReplicatedPeer* oldPeer = sim.GetServerToClientConnection(clientScene);
+    CHECK_FALSE(serverReplicator.GetNetworkObjectsOwnedByConnection(oldPeer).empty());
     sim.RemoveClient(clientScene);
+    CHECK(serverReplicator.GetNetworkObjectsOwnedByConnection(oldPeer).empty());
     clientController->SetWalkVelocity(Vector3::FORWARD * moveVelocity);
     sim.SimulateTime(5.0f);
 

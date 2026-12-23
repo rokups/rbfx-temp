@@ -38,6 +38,10 @@ public:
 
     /// Initial preparation for network update.
     void PrepareForUpdate();
+    /// Collect the objects owned by the added connection.
+    void AddConnection(ReplicatedPeer* connection);
+    /// Forget the objects owned by the removed connection.
+    void RemoveConnection(ReplicatedPeer* connection);
     /// Request delta update to be prepared for specified object.
     void QueueDeltaUpdate(NetworkObject* networkObject);
     /// Cook all requested delta updates.

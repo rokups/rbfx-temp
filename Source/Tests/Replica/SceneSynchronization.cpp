@@ -566,3 +566,34 @@ TEST_CASE("Destroyed replicated peer leaves the server replicator")
     peer = nullptr;
     CHECK_FALSE(replicator->GetDebugInfo().contains("Connection #"));
 }
+
+TEST_CASE("Peer attached again keeps its owned objects")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    context->GetSubsystem<Network>()->SetUpdateFps(Tests::NetworkSimulator::FramesInSecond);
+
+    auto prefab = Tests::GetOrCreateResource<PrefabResource>(context, "@/SceneSynchronization/SimpleTest.prefab", CreateSimpleTestPrefab);
+    auto serverScene = MakeShared<Scene>(context);
+    auto clientScene = MakeShared<Scene>(context);
+
+    Tests::NetworkSimulator sim(serverScene);
+    sim.AddClient(clientScene, Tests::ConnectionQuality{0.08f, 0.12f, 0.20f, 0, 0});
+
+    auto replicationManager = serverScene->GetComponent<ReplicationManager>();
+    const auto& replicator = *replicationManager->GetServerReplicator();
+    const auto peer = sim.GetServerToClientConnection(clientScene);
+
+    const auto spawnOwnedObject = [&]
+    {
+        Node* node = Tests::SpawnOnServer<BehaviorNetworkObject>(serverScene, prefab, "Node");
+        node->GetComponent<BehaviorNetworkObject>()->SetOwner(peer);
+        sim.SimulateTime(1.0f);
+    };
+
+    spawnOwnedObject();
+    peer->SetReplicationManager(nullptr);
+    spawnOwnedObject();
+    peer->SetReplicationManager(replicationManager);
+
+    CHECK(replicator.GetNetworkObjectsOwnedByConnection(peer).size() == 2);
+}
