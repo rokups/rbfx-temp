@@ -113,10 +113,18 @@ protected:
     /// Handle scene being assigned.
     void OnSceneSet(Scene* previousScene, Scene* scene) override;
 
+    /// Create a new particle at the first free index from searchIndex, and move searchIndex past it. Return true if there was room.
+    bool EmitNewParticle(unsigned& searchIndex);
     /// Create a new particle. Return true if there was room.
-    bool EmitNewParticle();
+    bool EmitNewParticle()
+    {
+        unsigned searchIndex = 0;
+        return EmitNewParticle(searchIndex);
+    }
+    /// Return the first free particle index from startIndex.
+    unsigned GetFreeParticle(unsigned startIndex) const;
     /// Return a free particle index.
-    unsigned GetFreeParticle() const;
+    unsigned GetFreeParticle() const { return GetFreeParticle(0); }
     /// Return whether has active particles.
     bool CheckActiveParticles() const;
 

@@ -134,11 +134,12 @@ void ParticleEmitter::Update(const FrameInfo& frame)
             emissionTimer_ = -intervalMax;
 
         unsigned counter = MAX_PARTICLES_IN_FRAME;
+        unsigned searchIndex = 0;
 
         while (emissionTimer_ > 0.0f && counter)
         {
             emissionTimer_ -= Lerp(intervalMin, intervalMax, Random(1.0f));
-            if (EmitNewParticle())
+            if (EmitNewParticle(searchIndex))
             {
                 --counter;
                 needCommit = true;
@@ -431,12 +432,13 @@ void ParticleEmitter::OnSceneSet(Scene* previousScene, Scene* scene)
          UnsubscribeFromEvent(E_SCENEPOSTUPDATE);
 }
 
-bool ParticleEmitter::EmitNewParticle()
+bool ParticleEmitter::EmitNewParticle(unsigned& searchIndex)
 {
-    unsigned index = GetFreeParticle();
+    const unsigned index = GetFreeParticle(searchIndex);
     if (index == M_MAX_UNSIGNED)
         return false;
     assert(index < particles_.size());
+    searchIndex = index + 1;
     Particle& particle = particles_[index];
     Billboard& billboard = billboards_[index];
 
@@ -533,9 +535,9 @@ bool ParticleEmitter::EmitNewParticle()
     return true;
 }
 
-unsigned ParticleEmitter::GetFreeParticle() const
+unsigned ParticleEmitter::GetFreeParticle(unsigned startIndex) const
 {
-    for (unsigned i = 0; i < billboards_.size(); ++i)
+    for (unsigned i = startIndex; i < billboards_.size(); ++i)
     {
         if (!billboards_[i].enabled_)
             return i;
