@@ -1146,6 +1146,8 @@ void GeometryView::Normalize()
 
 void ModelView::Clear()
 {
+    name_.clear();
+    morphs_.clear();
     geometries_.clear();
     bones_.clear();
     metadata_.clear();
