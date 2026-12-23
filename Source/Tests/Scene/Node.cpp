@@ -246,3 +246,17 @@ TEST_CASE("Node is not cloned into itself or its descendant")
     CHECK(!node->Clone(child));
     CHECK(node->GetNumChildren() == 1);
 }
+
+TEST_CASE("Node list helpers remove duplicates and descendants")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Node");
+    Node* child = node->CreateChild("Child")->CreateChild("Grandchild");
+    Node* other = scene->CreateChild("Other");
+    Component* first = child->CreateComponent<StaticModel>();
+    Component* second = child->CreateComponent<StaticModel>();
+
+    CHECK(Node::GetNodes({first, second}) == ea::vector<Node*>{child});
+    CHECK(Node::GetParentNodes({child, other, node}) == ea::vector<Node*>{other, node});
+}

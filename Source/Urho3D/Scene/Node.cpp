@@ -21,6 +21,8 @@
 #include "Urho3D/Scene/SceneEvents.h"
 #include "Urho3D/Scene/UnknownComponent.h"
 
+#include <EASTL/unordered_set.h>
+
 #include "Urho3D/DebugNew.h"
 
 #ifdef _MSC_VER
@@ -2257,10 +2259,11 @@ void Node::RemoveComponent(ea::vector<SharedPtr<Component> >::iterator i)
 ea::vector<Node*> Node::GetNodes(const ea::vector<Component*>& components)
 {
     ea::vector<Node*> result;
+    ea::unordered_set<Node*> seen;
     for (Component* component : components)
     {
         Node* node = component->GetNode();
-        if (!result.contains(node))
+        if (seen.insert(node).second)
             result.push_back(node);
     }
     return result;
@@ -2269,11 +2272,13 @@ ea::vector<Node*> Node::GetNodes(const ea::vector<Component*>& components)
 ea::vector<Node*> Node::GetParentNodes(const ea::vector<Node*>& nodes)
 {
     ea::vector<Node*> result;
+    const ea::unordered_set<Node*> allNodes(nodes.begin(), nodes.end());
     for (Node* candidate : nodes)
     {
-        const auto isChildOf = [candidate](Node* node) { return candidate->IsChildOf(node); };
-        const bool isChildOfAny = ea::any_of(nodes.begin(), nodes.end(), isChildOf);
-        if (!isChildOfAny)
+        Node* parent = candidate->GetParent();
+        while (parent && !allNodes.contains(parent))
+            parent = parent->GetParent();
+        if (!parent)
             result.push_back(candidate);
     }
     return result;
