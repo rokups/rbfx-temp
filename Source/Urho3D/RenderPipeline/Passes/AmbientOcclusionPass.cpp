@@ -79,7 +79,7 @@ void AmbientOcclusionPass::UpdateParameters(const RenderPipelineSettings& settin
     Parameters newParameters;
 
     if (const Variant& value = LoadParameter(downscaleName, params); value.GetType() == VAR_INT)
-        newParameters.downscale_ = value.GetUInt();
+        newParameters.downscale_ = Clamp(value.GetInt(), 0, 4);
     if (const Variant& value = LoadParameter(strengthName, params); value.GetType() == VAR_FLOAT)
         newParameters.strength_ = value.GetFloat();
     if (const Variant& value = LoadParameter(exponentName, params); value.GetType() == VAR_FLOAT)
