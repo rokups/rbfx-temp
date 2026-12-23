@@ -93,3 +93,23 @@ TEST_CASE("WorkQueue without threads runs tasks posted by other tasks")
     workQueue->CompleteAll();
     REQUIRE(numExecutedTasks == 404);
 }
+
+TEST_CASE("WorkQueue supports nested parallel loops")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+
+    for (unsigned iteration = 0; iteration < 100; ++iteration)
+    {
+        std::atomic_uint numProcessed{};
+        ForEachParallel(workQueue, 1u, 32u, [&](unsigned beginIndex, unsigned endIndex)
+        {
+            for (unsigned i = beginIndex; i < endIndex; ++i)
+            {
+                ForEachParallel(workQueue, 1u, 32u,
+                    [&](unsigned begin, unsigned end) { numProcessed.fetch_add(end - begin); });
+            }
+        });
+        REQUIRE(numProcessed == 32 * 32);
+    }
+}

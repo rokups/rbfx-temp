@@ -583,7 +583,9 @@ void WorkQueue::CompleteImmediateForAnotherThread(unsigned threadIndex)
     static const auto priority = static_cast<enki::TaskPriority>(TaskPriority::Immediate);
     if (taskScheduler_)
     {
-        auto& pendingTasks = pendingImmediateTasks_[threadIndex];
+        // A task that runs during the wait can post and complete tasks on this thread.
+        ea::vector<InternalTaskInStack*> pendingTasks;
+        pendingTasks.swap(pendingImmediateTasks_[threadIndex]);
         if (!pendingTasks.empty())
         {
             enki::ICompletable observerTask;
@@ -596,7 +598,6 @@ void WorkQueue::CompleteImmediateForAnotherThread(unsigned threadIndex)
 
             for (InternalTaskInStack* task : pendingTasks)
                 task->observerDependency_.ClearDependency();
-            pendingTasks.clear();
         }
     }
 #endif
