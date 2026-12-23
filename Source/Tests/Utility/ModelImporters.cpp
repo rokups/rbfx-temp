@@ -495,3 +495,29 @@ TEST_CASE("glTF importer rejects a cycle in the node graph")
         R"("scenes":[{"nodes":[0]}],"scene":0})";
     CHECK_FALSE(TryImportGLTF(context, gltf, GetTestSettings()));
 }
+
+TEST_CASE("glTF importer closes a line loop to the first index")
+{
+    // The buffer has three zero positions and the indices 1, 2, 0.
+    const ea::string gltf = R"({"asset":{"version":"2.0"},)"
+        R"("buffers":[{"byteLength":42,"uri":"data:application/octet-stream;base64,)" + ea::string(48, 'A')
+        + R"(AQACAAAA"}],)"
+        R"("bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6}],)"
+        R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},)"
+        R"({"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],)"
+        R"("meshes":[{"name":"Loop","primitives":[{"attributes":{"POSITION":0},"indices":1,"mode":2}]}],)"
+        R"("nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0})";
+
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    const auto importer = ImportGLTF(context, gltf, GetTestSettings());
+
+    auto model = cache->GetExistingResource<Model>("Test/Models/Loop.mdl");
+    REQUIRE(model);
+    auto modelView = MakeShared<ModelView>(context);
+    REQUIRE(modelView->ImportModel(model));
+
+    const auto& indices = modelView->GetGeometries()[0].lods_[0].indices_;
+    REQUIRE(indices.size() == 4);
+    CHECK(indices.back() == indices.front());
+}

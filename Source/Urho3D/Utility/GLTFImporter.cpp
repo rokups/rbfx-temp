@@ -3082,8 +3082,8 @@ private:
             }
 
             // Manually connect line loop to convert it to line strip
-            if (primitive.mode == TINYGLTF_MODE_LINE_LOOP)
-                geometryLODView.indices_.push_back(0);
+            if (primitive.mode == TINYGLTF_MODE_LINE_LOOP && !geometryLODView.indices_.empty())
+                geometryLODView.indices_.push_back(geometryLODView.indices_.front());
 
             if (primitive.material >= 0)
             {
