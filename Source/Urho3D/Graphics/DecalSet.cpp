@@ -515,15 +515,38 @@ void DecalSet::SetDecalsAttr(const ea::vector<unsigned char>& value)
     skinned_ = buffer.ReadBool();
     unsigned numDecals = buffer.ReadVLE();
 
+    // Reject counts that the remaining data cannot hold, they come from a damaged attribute
+    const auto isValidCount = [&](unsigned count, unsigned elementSize)
+    {
+        if (count <= (buffer.GetSize() - buffer.GetPosition()) / elementSize)
+            return true;
+
+        URHO3D_LOGERROR("DecalSet data is truncated or damaged");
+        RemoveAllDecals();
+        return false;
+    };
+
+    // At the end of the buffer all reads return zero, so a damaged count adds empty decals
+    if (!isValidCount(numDecals, 10))
+        return;
+
     while (numDecals--)
     {
+        const float timer = buffer.ReadFloat();
+        const float timeToLive = buffer.ReadFloat();
+        const unsigned numVertices = buffer.ReadVLE();
+        const unsigned numIndices = buffer.ReadVLE();
+        // Position, normal, texture coordinates and tangent are always stored
+        if (!isValidCount(numVertices, 12 * sizeof(float)) || !isValidCount(numIndices, sizeof(unsigned short)))
+            return;
+
         decals_.resize(decals_.size() + 1);
         Decal& newDecal = decals_.back();
 
-        newDecal.timer_ = buffer.ReadFloat();
-        newDecal.timeToLive_ = buffer.ReadFloat();
-        newDecal.vertices_.resize(buffer.ReadVLE());
-        newDecal.indices_.resize(buffer.ReadVLE());
+        newDecal.timer_ = timer;
+        newDecal.timeToLive_ = timeToLive;
+        newDecal.vertices_.resize(numVertices);
+        newDecal.indices_.resize(numIndices);
 
         for (auto i = newDecal.vertices_.begin(); i != newDecal.vertices_.end(); ++i)
         {
@@ -551,6 +574,8 @@ void DecalSet::SetDecalsAttr(const ea::vector<unsigned char>& value)
     if (skinned_)
     {
         unsigned numBones = buffer.ReadVLE();
+        if (!isValidCount(numBones, sizeof(Matrix3x4)))
+            return;
         skinMatrices_.resize(numBones);
         bones_.resize(numBones);
 

@@ -9,6 +9,7 @@
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/AnimationController.h>
+#include <Urho3D/Graphics/DecalSet.h>
 #include <Urho3D/Graphics/DrawableEvents.h>
 
 TEST_CASE("AnimationController should remove animation on completion")
@@ -183,4 +184,37 @@ TEST_CASE("Animation with missing spline tangents is saved")
     auto loaded = MakeShared<Animation>(context);
     REQUIRE(loaded->Load(buffer));
     REQUIRE(loaded->GetVariantTrack(ea::string("@/Position"))->inTangents_.size() == 2);
+}
+
+TEST_CASE("Animation with a damaged keyframe count is rejected")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    VectorBuffer buffer;
+    buffer.WriteFileID("UAN2");
+    buffer.WriteUInt(1); // Version
+    buffer.WriteString("Damaged");
+    buffer.WriteFloat(1.0f); // Length
+    buffer.WriteUInt(1); // Number of tracks
+    buffer.WriteString("Bone");
+    buffer.WriteUByte(0); // Channel mask
+    buffer.WriteUInt(M_MAX_UNSIGNED); // Number of keyframes
+    buffer.Seek(0);
+
+    auto animation = MakeShared<Animation>(context);
+    REQUIRE_FALSE(animation->Load(buffer));
+}
+
+TEST_CASE("DecalSet with a damaged decal count stays empty")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    VectorBuffer buffer;
+    buffer.WriteBool(false); // Not skinned
+    buffer.WriteVLE(100000); // Number of decals, without data for them
+
+    auto scene = MakeShared<Scene>(context);
+    auto decalSet = scene->CreateChild("Node")->CreateComponent<DecalSet>();
+    decalSet->SetAttribute("Decals", buffer.GetBuffer());
+    REQUIRE(decalSet->GetNumDecals() == 0);
 }

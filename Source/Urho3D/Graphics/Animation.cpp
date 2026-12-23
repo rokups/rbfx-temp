@@ -232,7 +232,19 @@ bool Animation::BeginLoad(Deserializer& source)
     animationNameHash_ = animationName_;
     length_ = source.ReadFloat();
 
+    // Reject counts that the remaining data cannot hold, they come from a damaged file
+    const auto isValidCount = [&](unsigned count, unsigned minSize)
+    {
+        if (count <= (source.GetSize() - source.GetPosition()) / minSize)
+            return true;
+
+        URHO3D_LOGERROR(source.GetName() + " is truncated or damaged");
+        return false;
+    };
+
     const unsigned tracks = source.ReadUInt();
+    if (!isValidCount(tracks, 6))
+        return false;
     memoryUse += tracks * sizeof(AnimationTrack);
 
     // Read tracks
@@ -256,6 +268,8 @@ bool Animation::BeginLoad(Deserializer& source)
         }
 
         const unsigned keyFrames = source.ReadUInt();
+        if (!isValidCount(keyFrames, sizeof(float)))
+            return false;
         newTrack->keyFrames_.resize(keyFrames);
         memoryUse += keyFrames * sizeof(AnimationKeyFrame);
 
@@ -272,6 +286,8 @@ bool Animation::BeginLoad(Deserializer& source)
     if (version >= variantTrackVersion)
     {
         const unsigned variantTracks = source.ReadUInt();
+        if (!isValidCount(variantTracks, 6))
+            return false;
         memoryUse += variantTracks * sizeof(VariantAnimationTrack);
 
         for (unsigned i = 0; i < variantTracks; ++i)
@@ -286,6 +302,8 @@ bool Animation::BeginLoad(Deserializer& source)
                 newTrack->weight_ = source.ReadFloat();
 
             const unsigned keyFrames = source.ReadUInt();
+            if (!isValidCount(keyFrames, sizeof(float)))
+                return false;
             newTrack->keyFrames_.resize(keyFrames);
             memoryUse += keyFrames * sizeof(VariantAnimationKeyFrame);
 

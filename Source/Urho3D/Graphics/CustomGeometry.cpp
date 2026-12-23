@@ -433,12 +433,29 @@ void CustomGeometry::SetGeometryDataAttr(const ea::vector<unsigned char>& value)
 
     MemoryBuffer buffer(value);
 
-    SetNumGeometries(buffer.ReadVLE());
+    // Reject counts that the remaining data cannot hold, each element takes at least one byte
+    const auto isValidCount = [&](unsigned count)
+    {
+        if (count <= buffer.GetSize() - buffer.GetPosition())
+            return true;
+
+        URHO3D_LOGERROR("CustomGeometry data is truncated or damaged");
+        SetNumGeometries(0);
+        return false;
+    };
+
+    const unsigned numGeometries = buffer.ReadVLE();
+    if (!isValidCount(numGeometries))
+        return;
+
+    SetNumGeometries(numGeometries);
     elementMask_ = VertexMaskFlags(buffer.ReadUInt());
 
     for (unsigned i = 0; i < geometries_.size(); ++i)
     {
         unsigned numVertices = buffer.ReadVLE();
+        if (!isValidCount(numVertices))
+            return;
         vertices_[i].resize(numVertices);
         primitiveTypes_[i] = (PrimitiveType)buffer.ReadUByte();
 
