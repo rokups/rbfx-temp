@@ -36,6 +36,8 @@ public:
     void ApplyAttributes() override;
     /// Handle enabled/disabled state change.
     void OnSetEnabled() override;
+    /// Remove patch nodes when removed from the node.
+    void OnNodeSet(Node* previousNode, Node* currentNode) override;
     /// Visualize the component as debug geometry.
     void DrawDebugGeometry(DebugRenderer* debug, bool depthTest) override;
 

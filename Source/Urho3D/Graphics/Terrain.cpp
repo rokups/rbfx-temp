@@ -153,6 +153,22 @@ void Terrain::ApplyAttributes()
     }
 }
 
+void Terrain::OnNodeSet(Node* previousNode, Node* currentNode)
+{
+    if (currentNode)
+        return;
+
+    // The patch nodes belong to this component and must not outlive it
+    for (TerrainPatch* patch : patches_)
+    {
+        Node* patchNode = patch ? patch->GetNode() : nullptr;
+        if (patchNode)
+            patchNode->Remove();
+    }
+    patches_.clear();
+    lastPatchSize_ = 0; // Force full recreate if the component gets a node again
+}
+
 void Terrain::OnSetEnabled()
 {
     bool enabled = IsEnabledEffective();

@@ -54,3 +54,20 @@ TEST_CASE("Terrain removes its patches with the height map")
 
     CHECK(terrain->GetNode()->GetNumChildren() == 0);
 }
+
+TEST_CASE("Terrain removes its patches when the component is removed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    SharedPtr<Terrain> terrain{CreateTestTerrain(scene)};
+    Node* node = terrain->GetNode();
+
+    terrain->Remove();
+    CHECK(node->GetNumChildren() == 0);
+
+    node->AddComponent(terrain, 0);
+    terrain->ApplyAttributes();
+    terrain->SetHeightMap(terrain->GetHeightMap());
+    REQUIRE(terrain->GetPatch(1, 1));
+    CHECK(terrain->GetPatch(1, 1)->GetVertexBuffer()->GetVertexCount() > 0);
+}
