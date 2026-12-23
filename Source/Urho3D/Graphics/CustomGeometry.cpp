@@ -219,7 +219,7 @@ void CustomGeometry::SetDynamic(bool enable)
 
 void CustomGeometry::BeginGeometry(unsigned index, PrimitiveType type)
 {
-    if (index > geometries_.size())
+    if (index >= geometries_.size())
     {
         URHO3D_LOGERROR("Geometry index out of bounds");
         return;
@@ -236,7 +236,7 @@ void CustomGeometry::BeginGeometry(unsigned index, PrimitiveType type)
 
 void CustomGeometry::DefineVertex(const Vector3& position)
 {
-    if (vertices_.size() < geometryIndex_)
+    if (vertices_.size() <= geometryIndex_)
         return;
 
     vertices_[geometryIndex_].resize(vertices_[geometryIndex_].size() + 1);
@@ -245,7 +245,7 @@ void CustomGeometry::DefineVertex(const Vector3& position)
 
 void CustomGeometry::DefineNormal(const Vector3& normal)
 {
-    if (vertices_.size() < geometryIndex_ || vertices_[geometryIndex_].empty())
+    if (vertices_.size() <= geometryIndex_ || vertices_[geometryIndex_].empty())
         return;
 
     vertices_[geometryIndex_].back().normal_ = normal;
@@ -254,7 +254,7 @@ void CustomGeometry::DefineNormal(const Vector3& normal)
 
 void CustomGeometry::DefineColor(const Color& color)
 {
-    if (vertices_.size() < geometryIndex_ || vertices_[geometryIndex_].empty())
+    if (vertices_.size() <= geometryIndex_ || vertices_[geometryIndex_].empty())
         return;
 
     vertices_[geometryIndex_].back().color_ = color.ToUInt();
@@ -263,7 +263,7 @@ void CustomGeometry::DefineColor(const Color& color)
 
 void CustomGeometry::DefineTexCoord(const Vector2& texCoord)
 {
-    if (vertices_.size() < geometryIndex_ || vertices_[geometryIndex_].empty())
+    if (vertices_.size() <= geometryIndex_ || vertices_[geometryIndex_].empty())
         return;
 
     vertices_[geometryIndex_].back().texCoord_ = texCoord;
@@ -272,7 +272,7 @@ void CustomGeometry::DefineTexCoord(const Vector2& texCoord)
 
 void CustomGeometry::DefineTangent(const Vector4& tangent)
 {
-    if (vertices_.size() < geometryIndex_ || vertices_[geometryIndex_].empty())
+    if (vertices_.size() <= geometryIndex_ || vertices_[geometryIndex_].empty())
         return;
 
     vertices_[geometryIndex_].back().tangent_ = tangent;
@@ -282,7 +282,7 @@ void CustomGeometry::DefineTangent(const Vector4& tangent)
 void CustomGeometry::DefineGeometry(unsigned index, PrimitiveType type, unsigned numVertices, bool hasNormals,
                                     bool hasColors, bool hasTexCoords, bool hasTangents)
 {
-    if (index > geometries_.size())
+    if (index >= geometries_.size())
     {
         URHO3D_LOGERROR("Geometry index out of bounds");
         return;
