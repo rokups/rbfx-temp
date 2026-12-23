@@ -889,3 +889,17 @@ TEST_CASE("Reference to a missing animation survives save and load")
     REQUIRE(controller->GetAnimationParameters(0).GetTime() == 0.5f);
     cache->ReleaseResource(name, true);
 }
+
+TEST_CASE("Query of an unknown animation name returns zero")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animation = CreateTestTranslateXAnimation(context);
+
+    auto scene = MakeShared<Scene>(context);
+    auto animationController = scene->CreateChild("Node")->CreateComponent<AnimationController>();
+    animationController->PlayNew(AnimationParameters{animation}.Time(0.5f).Speed(2.0f));
+
+    REQUIRE(animationController->GetTime("typo") == 0.0f);
+    REQUIRE(animationController->GetWeight("typo") == 0.0f);
+    REQUIRE(animationController->GetSpeed("typo") == 0.0f);
+}

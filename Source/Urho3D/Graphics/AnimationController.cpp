@@ -938,21 +938,21 @@ bool AnimationController::IsPlaying(const ea::string& name) const
 float AnimationController::GetTime(const ea::string& name) const
 {
     Animation* animation = GetAnimationByName(name);
-    const AnimationParameters* params = GetLastAnimationParameters(animation);
+    const AnimationParameters* params = animation ? GetLastAnimationParameters(animation) : nullptr;
     return params ? params->GetTime() : 0.0f;
 }
 
 float AnimationController::GetWeight(const ea::string& name) const
 {
     Animation* animation = GetAnimationByName(name);
-    const AnimationParameters* params = GetLastAnimationParameters(animation);
+    const AnimationParameters* params = animation ? GetLastAnimationParameters(animation) : nullptr;
     return params ? params->weight_ : 0.0f;
 }
 
 float AnimationController::GetSpeed(const ea::string& name) const
 {
     Animation* animation = GetAnimationByName(name);
-    const AnimationParameters* params = GetLastAnimationParameters(animation);
+    const AnimationParameters* params = animation ? GetLastAnimationParameters(animation) : nullptr;
     return params ? params->speed_ : 0.0f;
 }
 
