@@ -64,7 +64,7 @@ public:
     void SetMtu(unsigned mtu) { mtu_ = mtu; }
     /// Access the underlying PeerConnection for advanced usage (ICE state, candidates, etc.).
     /// Requires knowledge of the rtc:: library. See WebRTC documentation for PeerConnection API.
-    std::shared_ptr<rtc::PeerConnection> GetPeer() const { return peer_; }
+    std::shared_ptr<rtc::PeerConnection> GetPeer() const;
     /// Initialize with a pre-connected WebSocket (for relay/custom signaling).
     /// Allows using external signaling servers instead of direct WebSocket connections.
     /// Keep the WebSocket open until the connection opens. An earlier close aborts the connection attempt.
@@ -78,6 +78,16 @@ protected:
     void AbortConnect();
     /// Return whether all data channels exist and are open.
     bool AreAllChannelsOpen() const;
+    /// Copy a pointer under the lock. A different thread can reset the member at any time.
+    /// @{
+    std::shared_ptr<rtc::WebSocket> GetWebSocket() const;
+    std::shared_ptr<rtc::DataChannel> GetDataChannel(int index) const;
+    /// @}
+    /// Send a message to the signaling server, if the WebSocket still exists.
+    void SendSignal(const VectorBuffer& message) const;
+
+    /// Guards the three pointer members below. Do not call rtc functions that wait for callbacks under this lock.
+    mutable Mutex channelMutex_;
 
     std::shared_ptr<rtc::WebSocket> websocket_;
     std::shared_ptr<rtc::PeerConnection> peer_;

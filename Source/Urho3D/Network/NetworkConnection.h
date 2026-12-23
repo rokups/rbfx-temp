@@ -122,7 +122,8 @@ protected:
     void DispatchMessageReceived(NetworkMessageId messageId, ConstByteSpan message);
 
 protected:
-    NetworkConnectionState state_ = NetworkConnectionState::Disconnected;
+    /// Changed on the main thread and on network threads.
+    std::atomic<NetworkConnectionState> state_ = NetworkConnectionState::Disconnected;
     ea::string address_ = "";
     unsigned short port_ = 0;
 
