@@ -23,3 +23,26 @@ TEST_CASE("Scene selection keeps the selected objects after load")
     CHECK(target.IsSelected(static_cast<Object*>(node)));
     CHECK(target.IsSelected(static_cast<Object*>(component)));
 }
+
+TEST_CASE("Scene selection adds many objects with one notification")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Node");
+    Component* component = scene->CreateChild("Other")->CreateComponent<Light>();
+    const ea::vector<Object*> objects{scene, node, component};
+
+    SceneSelection single;
+    for (Object* object : objects)
+        single.SetSelected(object, true);
+
+    SceneSelection batch;
+    const unsigned revision = batch.GetRevision();
+    batch.AddSelected(objects);
+
+    CHECK(batch.GetRevision() == revision + 1);
+    CHECK(batch.Pack() == single.Pack());
+    CHECK(batch.GetActiveObject() == single.GetActiveObject());
+    CHECK(batch.GetNodes() == single.GetNodes());
+    CHECK(batch.GetEffectiveNodesAndScenes() == single.GetEffectiveNodesAndScenes());
+}

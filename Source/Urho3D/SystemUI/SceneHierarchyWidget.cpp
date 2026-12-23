@@ -527,8 +527,7 @@ void SceneHierarchyWidget::EndRangeSelection(SceneSelection& selection)
 
     if (!rangeSelection_.isActive_)
     {
-        for (Object* object : rangeSelection_.result_)
-            selection.SetSelected(object, true);
+        selection.AddSelected(rangeSelection_.result_);
     }
 }
 

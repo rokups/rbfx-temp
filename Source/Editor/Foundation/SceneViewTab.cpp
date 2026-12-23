@@ -438,15 +438,19 @@ void SceneViewTab::PasteNextToSelection(Scene* scene, SceneSelection& selection)
         Node* parentNode = siblingNode && siblingNode->GetParent() ? siblingNode->GetParent() : scene;
 
         selection.Clear();
+        ea::vector<Object*> newObjects;
+        auto action = MakeShared<CompositeEditorAction>();
         for (const PackedNodeData& packedNode : clipboard_.GetNodes())
         {
             const CreateNodeActionBuilder builder{scene, packedNode.GetEffectiveScopeHint()};
 
             Node* newNode = packedNode.SpawnCopy(parentNode);
-            selection.SetSelected(newNode, true);
+            newObjects.push_back(newNode);
 
-            PushAction(builder.Build(newNode));
+            action->AddAction(builder.Build(newNode));
         }
+        selection.AddSelected(newObjects);
+        PushAction(action);
     }
     else if (clipboard_.HasComponents())
     {
@@ -464,6 +468,8 @@ void SceneViewTab::PasteIntoSelection(Scene* scene, SceneSelection& selection)
     if (clipboard_.HasNodes())
     {
         selection.Clear();
+        ea::vector<Object*> newObjects;
+        auto action = MakeShared<CompositeEditorAction>();
         for (Node* selectedNode : parentNodes)
         {
             for (const PackedNodeData& packedNode : clipboard_.GetNodes())
@@ -471,29 +477,35 @@ void SceneViewTab::PasteIntoSelection(Scene* scene, SceneSelection& selection)
                 const CreateNodeActionBuilder builder{scene, packedNode.GetEffectiveScopeHint()};
 
                 Node* newNode = packedNode.SpawnCopy(selectedNode);
-                selection.SetSelected(newNode, true);
+                newObjects.push_back(newNode);
 
-                PushAction(builder.Build(newNode));
+                action->AddAction(builder.Build(newNode));
             }
         }
+        selection.AddSelected(newObjects);
+        PushAction(action);
     }
     else if (clipboard_.HasComponents())
     {
         selection.Clear();
+        ea::vector<Object*> newObjects;
+        auto action = MakeShared<CompositeEditorAction>();
         for (Node* selectedNode : parentNodes)
         {
             for (const PackedComponentData& packedComponent : clipboard_.GetComponents())
             {
                 const CreateComponentActionBuilder builder(selectedNode, packedComponent.GetType());
                 Component* newComponent = packedComponent.SpawnCopy(selectedNode);
-                PushAction(builder.Build(newComponent));
+                action->AddAction(builder.Build(newComponent));
 
                 if (componentSelection_)
-                    selection.SetSelected(newComponent, true);
+                    newObjects.push_back(newComponent);
                 else
-                    selection.SetSelected(selectedNode, true);
+                    newObjects.push_back(selectedNode);
             }
         }
+        selection.AddSelected(newObjects);
+        PushAction(action);
     }
 }
 
@@ -534,6 +546,8 @@ void SceneViewTab::DuplicateSelection(SceneSelection& selection)
         // Copy because selection changes during paste
         const auto selectedNodes = selection.GetNodes();
         selection.Clear();
+        ea::vector<Object*> newObjects;
+        auto action = MakeShared<CompositeEditorAction>();
 
         for (Node* node : selectedNodes)
         {
@@ -544,16 +558,20 @@ void SceneViewTab::DuplicateSelection(SceneSelection& selection)
             const CreateNodeActionBuilder builder{parent->GetScene(), data.GetEffectiveScopeHint()};
 
             Node* newNode = data.SpawnCopy(parent);
-            selection.SetSelected(newNode, true);
+            newObjects.push_back(newNode);
 
-            PushAction(builder.Build(newNode));
+            action->AddAction(builder.Build(newNode));
         }
+        selection.AddSelected(newObjects);
+        PushAction(action);
     }
     else if (!selection.GetComponents().empty())
     {
         // Copy because selection changes during paste
         const auto selectedComponents = selection.GetComponents();
         selection.Clear();
+        ea::vector<Object*> newObjects;
+        auto action = MakeShared<CompositeEditorAction>();
 
         for (Component* component : selectedComponents)
         {
@@ -564,13 +582,15 @@ void SceneViewTab::DuplicateSelection(SceneSelection& selection)
 
             const CreateComponentActionBuilder builder(node, data.GetType());
             Component* newComponent = data.SpawnCopy(node);
-            PushAction(builder.Build(newComponent));
+            action->AddAction(builder.Build(newComponent));
 
             if (componentSelection_)
-                selection.SetSelected(newComponent, true);
+                newObjects.push_back(newComponent);
             else
-                selection.SetSelected(node, true);
+                newObjects.push_back(node);
         }
+        selection.AddSelected(newObjects);
+        PushAction(action);
     }
 }
 
@@ -596,15 +616,19 @@ void SceneViewTab::CreateNodeInSelection(Scene* scene, SceneSelection& selection
         parentNodes.emplace(scene);
 
     selection.Clear();
+    ea::vector<Object*> newObjects;
+    auto action = MakeShared<CompositeEditorAction>();
     for (Node* selectedNode : parentNodes)
     {
         const CreateNodeActionBuilder builder{scene, AttributeScopeHint::Attribute};
 
         Node* newNode = selectedNode->CreateChild();
-        selection.SetSelected(newNode, true);
+        newObjects.push_back(newNode);
 
-        PushAction(builder.Build(newNode));
+        action->AddAction(builder.Build(newNode));
     }
+    selection.AddSelected(newObjects);
+    PushAction(action);
 }
 
 void SceneViewTab::CreateComponentInSelection(Scene* scene, SceneSelection& selection, StringHash componentType)
@@ -615,17 +639,21 @@ void SceneViewTab::CreateComponentInSelection(Scene* scene, SceneSelection& sele
         parentNodes.emplace(scene);
 
     selection.Clear();
+    ea::vector<Object*> newObjects;
+    auto action = MakeShared<CompositeEditorAction>();
     for (Node* selectedNode : parentNodes)
     {
         const CreateComponentActionBuilder builder(selectedNode, componentType);
         Component* newComponent = selectedNode->CreateComponent(componentType);
-        PushAction(builder.Build(newComponent));
+        action->AddAction(builder.Build(newComponent));
 
         if (componentSelection_)
-            selection.SetSelected(newComponent, true);
+            newObjects.push_back(newComponent);
         else
-            selection.SetSelected(selectedNode, true);
+            newObjects.push_back(selectedNode);
     }
+    selection.AddSelected(newObjects);
+    PushAction(action);
 }
 
 void SceneViewTab::FocusSelection(SceneSelection& selection)
@@ -714,6 +742,7 @@ void SceneViewTab::ReplaceSelectedComponents(SceneSelection& selection, StringHa
     const auto selectedComponents = selection.GetComponents();
     selection.Clear();
 
+    ea::vector<Object*> newObjects;
     auto action = MakeShared<CompositeEditorAction>();
     for (Component* oldComponent : selectedComponents)
     {
@@ -736,7 +765,7 @@ void SceneViewTab::ReplaceSelectedComponents(SceneSelection& selection, StringHa
 
             action->AddAction(createBuilder.Build(newComponent));
 
-            selection.SetSelected(newComponent, true);
+            newObjects.push_back(newComponent);
         }
 
         // Remove old component
@@ -746,6 +775,8 @@ void SceneViewTab::ReplaceSelectedComponents(SceneSelection& selection, StringHa
             action->AddAction(removeBuilder.Build());
         }
     }
+
+    selection.AddSelected(newObjects);
 
     // Push composite action to undo stack
     PushAction(action);

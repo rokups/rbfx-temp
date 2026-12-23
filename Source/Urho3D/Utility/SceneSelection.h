@@ -79,8 +79,30 @@ public:
     void SetSelected(Node* node, bool selected, bool activated = true);
     /// Set whether the node or component is selected.
     void SetSelected(Object* object, bool selected, bool activated = true);
+    /// Select many nodes and components. Update and notify only once.
+    template <class T> void AddSelected(const T& objects)
+    {
+        bool added = false;
+        for (Object* object : objects)
+        {
+            if (object)
+            {
+                Insert(object, true);
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            UpdateEffectiveNodes();
+            NotifyChanged();
+        }
+    }
 
 private:
+    void Insert(Object* object, bool activated);
+    void InsertNode(Node* node, bool activated);
+    void InsertComponent(Component* component, bool activated);
     void ClearInternal();
     void NotifyChanged();
     void UpdateActiveObject(const WeakPtr<Node>& node, const WeakPtr<Component>& component, bool forceUpdate);

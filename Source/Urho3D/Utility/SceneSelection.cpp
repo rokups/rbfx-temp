@@ -176,8 +176,9 @@ void SceneSelection::ConvertToNodes()
     for (Component* component : components_)
     {
         if (Node* node = component->GetNode())
-            SetSelected(node, true);
+            InsertNode(node, true);
     }
+    UpdateEffectiveNodes();
     components_.clear();
 
     NotifyChanged();
@@ -188,17 +189,11 @@ void SceneSelection::SetSelected(Component* component, bool selected, bool activ
     if (!component)
         return;
 
-    const WeakPtr<Component> weakComponent{component};
-
     if (selected)
-    {
-        if (const WeakPtr<Node> weakNode{component->GetNode()})
-            UpdateActiveObject(weakNode, weakComponent, activated);
-        objects_.insert(weakComponent);
-        components_.insert(weakComponent);
-    }
+        InsertComponent(component, activated);
     else
     {
+        const WeakPtr<Component> weakComponent{component};
         objects_.erase(weakComponent);
         components_.erase(weakComponent);
     }
@@ -213,18 +208,11 @@ void SceneSelection::SetSelected(Node* node, bool selected, bool activated)
     if (!node)
         return;
 
-    const WeakPtr<Node> weakNode{node};
-
     if (selected)
-    {
-        UpdateActiveObject(weakNode, nullptr, activated);
-        objects_.insert(weakNode);
-        nodesAndScenes_.insert(weakNode);
-        if (node->GetParent() != nullptr)
-            nodes_.insert(weakNode);
-    }
+        InsertNode(node, activated);
     else
     {
+        const WeakPtr<Node> weakNode{node};
         objects_.erase(weakNode);
         nodesAndScenes_.erase(weakNode);
         nodes_.erase(weakNode);
@@ -243,6 +231,35 @@ void SceneSelection::SetSelected(Object* object, bool selected, bool activated)
         SetSelected(component, selected, activated);
     else
         URHO3D_ASSERT(0, "SceneSelection::SetSelected received unexpected object");
+}
+
+void SceneSelection::Insert(Object* object, bool activated)
+{
+    if (auto node = dynamic_cast<Node*>(object))
+        InsertNode(node, activated);
+    else if (auto component = dynamic_cast<Component*>(object))
+        InsertComponent(component, activated);
+    else
+        URHO3D_ASSERT(0, "SceneSelection received unexpected object");
+}
+
+void SceneSelection::InsertNode(Node* node, bool activated)
+{
+    const WeakPtr<Node> weakNode{node};
+    UpdateActiveObject(weakNode, nullptr, activated);
+    objects_.insert(weakNode);
+    nodesAndScenes_.insert(weakNode);
+    if (node->GetParent() != nullptr)
+        nodes_.insert(weakNode);
+}
+
+void SceneSelection::InsertComponent(Component* component, bool activated)
+{
+    const WeakPtr<Component> weakComponent{component};
+    if (const WeakPtr<Node> weakNode{component->GetNode()})
+        UpdateActiveObject(weakNode, weakComponent, activated);
+    objects_.insert(weakComponent);
+    components_.insert(weakComponent);
 }
 
 void SceneSelection::NotifyChanged()
