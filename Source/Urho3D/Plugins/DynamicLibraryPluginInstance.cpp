@@ -24,6 +24,8 @@ bool DynamicLibraryPluginInstance::Load()
     // Locate binaries
     originalFileName_ = GetAbsoluteFileName(name_, true);
     temporaryFileName_ = GetAbsoluteFileName(name_, false);
+    // Remember failed attempts too, so that a broken plugin reloads only when its file changes.
+    lastModificationTime_ = context_->GetSubsystem<FileSystem>()->GetLastModifiedTime(originalFileName_);
     if (originalFileName_.empty() || temporaryFileName_.empty())
     {
         URHO3D_LOGERROR("Plugin '{}' is not found", name_);
@@ -53,7 +55,6 @@ bool DynamicLibraryPluginInstance::Load()
         URHO3D_LOGWARNING("Plugin name mismatch: file {} contains plugin {}. This plugin may be incompatible in static build.", name_, oldName);
     plugin_->SetPluginName(name_);
 
-    lastModificationTime_ = context_->GetSubsystem<FileSystem>()->GetLastModifiedTime(originalFileName_);
     ++version_;
     unloading_ = false;
     lastModuleType_ = module_.GetModuleType();

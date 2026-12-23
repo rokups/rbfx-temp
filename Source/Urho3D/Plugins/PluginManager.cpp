@@ -625,7 +625,8 @@ bool PluginManager::IsReloadBlocked(ea::string* reason) const
     }
 #endif
 
-    const auto isBinaryReady = [](const auto& elem) { return elem.second->IsReadyToReload(); };
+    // A plugin that failed to load has no module type to compare with.
+    const auto isBinaryReady = [](const auto& elem) { return !elem.second->IsLoaded() || elem.second->IsReadyToReload(); };
     if (!ea::all_of(dynamicPlugins_.begin(), dynamicPlugins_.end(), isBinaryReady))
     {
         if (reason)
