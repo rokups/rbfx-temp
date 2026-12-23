@@ -122,4 +122,32 @@ TEST_CASE("Background loaded resource has an absolute file name")
     resourceCache->ReleaseResource<XMLFile>("temp://file.xml", true);
 }
 
+TEST_CASE("ResourceCache memory use is above 4 GB and follows the resources")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto resourceCache = context->GetSubsystem<ResourceCache>();
+    const StringHash type = BlockingResource::GetTypeStatic();
+
+    for (const char* name : {"large/0", "large/1"})
+    {
+        auto resource = MakeShared<BlockingResource>(context);
+        resource->SetName(name);
+        resource->SetMemoryUse(0x90000000u);
+        resourceCache->AddManualResource(resource);
+    }
+    CHECK(resourceCache->GetMemoryUse(type) == 0x120000000ull);
+
+    resourceCache->SetMemoryBudget(type, 100);
+    // Only resources unused for some time are removed
+    Time::Sleep(5);
+    auto small = MakeShared<BlockingResource>(context);
+    small->SetName("large/2");
+    small->SetMemoryUse(1);
+    resourceCache->AddManualResource(small);
+    CHECK(resourceCache->GetMemoryUse(type) <= 100);
+
+    resourceCache->SetMemoryBudget(type, 0);
+    resourceCache->ReleaseResources(type, true);
+}
+
 } // namespace Tests

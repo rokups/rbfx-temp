@@ -802,7 +802,7 @@ void ResourceCache::UpdateResourceGroup(StringHash type)
 
     for (;;)
     {
-        unsigned totalSize = 0;
+        unsigned long long totalSize = 0;
         unsigned oldestTimer = 0;
         auto oldestResource = i->second.resources_.end();
 
