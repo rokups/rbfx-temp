@@ -75,6 +75,7 @@ bool ImageCube::BeginLoad(Deserializer& source)
             name = texPath + name;
 
         SharedPtr<Image> image = cache->GetTempResource<Image>(name);
+        cache->StoreResourceDependency(this, name);
         if (!image)
             return false;
 

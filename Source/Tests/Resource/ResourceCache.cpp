@@ -7,7 +7,11 @@
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MountedDirectory.h>
+#include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/IO/MountedExternalMemory.h>
+#include <Urho3D/IO/VectorBuffer.h>
+#include <Urho3D/Resource/Image.h>
+#include <Urho3D/Resource/ImageCube.h>
 #include <Urho3D/Core/CoreEvents.h>
 #include <Urho3D/Core/Timer.h>
 #include <Urho3D/IO/VirtualFileSystem.h>
@@ -165,6 +169,40 @@ TEST_CASE("XML files with cyclic inheritance fail to load")
 
     CHECK_FALSE(resourceCache->GetResource<XMLFile>("memory://cycle/a.xml"));
     CHECK_FALSE(resourceCache->GetTempResource<XMLFile>("memory://cycle/a.xml"));
+}
+
+TEST_CASE("Cube from one image reloads when the image changes")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    context->GetSubsystem<VirtualFileSystem>()->SetWatching(true);
+    const auto resourceCache = context->GetSubsystem<ResourceCache>();
+    auto mountPoint = MakeShared<MountedExternalMemory>(context, "memory");
+    const MountPointGuard mountPointGuard(mountPoint);
+
+    const auto makeImage = [&](int height)
+    {
+        Image image(context);
+        image.SetSize(6 * height, height, 4);
+        image.Clear(Color::WHITE);
+        VectorBuffer buffer;
+        image.Save(buffer);
+        return buffer.GetBuffer();
+    };
+
+    const auto first = makeImage(1);
+    const auto second = makeImage(2);
+    mountPoint->LinkMemory("cube/image.png", MemoryBuffer(first));
+    mountPoint->LinkMemory("cube/cube.xml", "<cubemap><image name=\"memory://cube/image.png\"/></cubemap>");
+
+    const auto cube = resourceCache->GetResource<ImageCube>("memory://cube/cube.xml");
+    REQUIRE(cube);
+    CHECK(cube->GetImage(FACE_POSITIVE_X)->GetWidth() == 1);
+
+    mountPoint->LinkMemory("cube/image.png", MemoryBuffer(second));
+    mountPoint->SendFileChangedEvent("cube/image.png");
+    CHECK(cube->GetImage(FACE_POSITIVE_X)->GetWidth() == 2);
+
+    resourceCache->ReleaseResource<ImageCube>("memory://cube/cube.xml", true);
 }
 
 } // namespace Tests
