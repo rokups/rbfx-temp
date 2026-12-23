@@ -35,3 +35,12 @@ TEST_CASE("ParticleEffect ignores the removal of a frame that does not exist")
     effect->RemoveColorFrame(5);
     CHECK(effect->GetNumColorFrames() == 2);
 }
+
+TEST_CASE("Texture frames with different times are not equal")
+{
+    TextureFrame lhs;
+    TextureFrame rhs;
+    rhs.time_ = 1.0f;
+
+    CHECK(lhs != rhs);
+}

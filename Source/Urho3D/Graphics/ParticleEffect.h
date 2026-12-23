@@ -84,7 +84,7 @@ struct TextureFrame
     /// Inequality operator.
     bool operator !=(const TextureFrame& rhs) const
     {
-        return uv_ != rhs.uv_ && Equals(time_, rhs.time_);
+        return !(*this == rhs);
     }
 
     /// UV coordinates.
