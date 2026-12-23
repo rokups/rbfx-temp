@@ -2093,9 +2093,9 @@ public:
         , model_(base_.GetModel())
     {
         const unsigned numTextures = static_cast<unsigned>(model_.textures.size());
-        texturesAsIs_.resize(numTextures);
+        textureIndices_.resize(numTextures);
         for (unsigned i = 0; i < numTextures; ++i)
-            texturesAsIs_[i] = ImportTexture(i, model_.textures[i]);
+            textureIndices_[i] = ImportTexture(model_.textures[i]);
     }
 
     void CookTextures()
@@ -2150,10 +2150,10 @@ public:
         if (texturesCooked_)
             throw RuntimeException("Cannot reference textures after cooking");
 
-        if (textureIndex >= texturesAsIs_.size())
+        if (textureIndex >= textureIndices_.size())
             throw RuntimeException("Invalid texture #{} is referenced", textureIndex);
 
-        ImportedTexture& texture = texturesAsIs_[textureIndex];
+        ImportedTexture& texture = texturesAsIs_[textureIndices_[textureIndex]];
         texture.isReferenced_ = true;
         return texture.fakeTexture_;
     }
@@ -2166,10 +2166,16 @@ public:
 
         if (metallicRoughnessTextureIndex < 0 && occlusionTextureIndex < 0)
             throw RuntimeException("At least one texture should be referenced");
-        if (metallicRoughnessTextureIndex >= 0 && metallicRoughnessTextureIndex >= texturesAsIs_.size())
+        if (metallicRoughnessTextureIndex >= 0 && metallicRoughnessTextureIndex >= textureIndices_.size())
             throw RuntimeException("Invalid metallic-roughness texture #{} is referenced", metallicRoughnessTextureIndex);
-        if (occlusionTextureIndex >= 0 && occlusionTextureIndex >= texturesAsIs_.size())
+        if (occlusionTextureIndex >= 0 && occlusionTextureIndex >= textureIndices_.size())
             throw RuntimeException("Invalid occlusion texture #{} is referenced", occlusionTextureIndex);
+
+        // Equal textures give one repacked texture
+        if (metallicRoughnessTextureIndex >= 0)
+            metallicRoughnessTextureIndex = textureIndices_[metallicRoughnessTextureIndex];
+        if (occlusionTextureIndex >= 0)
+            occlusionTextureIndex = textureIndices_[occlusionTextureIndex];
 
         const auto key = ea::make_pair(metallicRoughnessTextureIndex, occlusionTextureIndex);
 
@@ -2220,6 +2226,7 @@ private:
     {
         bool isReferenced_{};
 
+        int imageIndex_{-1};
         ea::string nameHint_;
         SharedPtr<BinaryFile> image_;
         SharedPtr<Texture2D> fakeTexture_;
@@ -2335,33 +2342,57 @@ private:
         return decodedImage;
     }
 
-    ImportedTexture ImportTexture(unsigned textureIndex, const tg::Texture& sourceTexture) const
+    SamplerParams ReadSamplerParams(int samplerIndex) const
     {
-        // No material uses a texture without a source
-        if (sourceTexture.source < 0)
-            return {};
-
-        base_.CheckImage(sourceTexture.source);
-
-        const tg::Image& sourceImage = model_.images[sourceTexture.source];
-
-        ImportedTexture result;
-        result.nameHint_ = sourceImage.name.c_str();
-        result.image_ = ImportImageAsIs(sourceTexture.source, sourceImage);
-        result.fakeTexture_ = MakeShared<Texture2D>(base_.GetContext());
-        result.fakeTexture_->SetName(result.image_->GetName());
-        if (sourceTexture.sampler >= 0)
+        SamplerParams result;
+        if (samplerIndex >= 0)
         {
-            base_.CheckSampler(sourceTexture.sampler);
+            base_.CheckSampler(samplerIndex);
 
-            const tg::Sampler& sourceSampler = model_.samplers[sourceTexture.sampler];
-            result.samplerParams_.filterMode_ = GetFilterMode(sourceSampler);
-            result.samplerParams_.mipmaps_ = HasMipmaps(sourceSampler);
-            result.samplerParams_.wrapU_ = GetAddressMode(sourceSampler.wrapS);
-            result.samplerParams_.wrapV_ = GetAddressMode(sourceSampler.wrapT);
+            const tg::Sampler& sourceSampler = model_.samplers[samplerIndex];
+            result.filterMode_ = GetFilterMode(sourceSampler);
+            result.mipmaps_ = HasMipmaps(sourceSampler);
+            result.wrapU_ = GetAddressMode(sourceSampler.wrapS);
+            result.wrapV_ = GetAddressMode(sourceSampler.wrapT);
         }
-        result.cookedSamplerParams_ = CookSamplerParams(result.image_, result.samplerParams_);
         return result;
+    }
+
+    /// Return the index of the imported texture.
+    unsigned ImportTexture(const tg::Texture& sourceTexture)
+    {
+        ImportedTexture result;
+
+        // No material uses a texture without a source
+        if (sourceTexture.source >= 0)
+        {
+            base_.CheckImage(sourceTexture.source);
+
+            result.imageIndex_ = sourceTexture.source;
+            result.samplerParams_ = ReadSamplerParams(sourceTexture.sampler);
+
+            // The sampler parameters belong to the image file, so only equal parameters can share it
+            const auto isSame = [&](const ImportedTexture& other)
+            {
+                const SamplerParams& lhs = other.samplerParams_;
+                const SamplerParams& rhs = result.samplerParams_;
+                return other.imageIndex_ == result.imageIndex_ && lhs.filterMode_ == rhs.filterMode_
+                    && lhs.mipmaps_ == rhs.mipmaps_ && lhs.wrapU_ == rhs.wrapU_ && lhs.wrapV_ == rhs.wrapV_;
+            };
+            const auto iter = ea::find_if(texturesAsIs_.begin(), texturesAsIs_.end(), isSame);
+            if (iter != texturesAsIs_.end())
+                return static_cast<unsigned>(iter - texturesAsIs_.begin());
+
+            const tg::Image& sourceImage = model_.images[sourceTexture.source];
+            result.nameHint_ = sourceImage.name.c_str();
+            result.image_ = ImportImageAsIs(sourceTexture.source, sourceImage);
+            result.fakeTexture_ = MakeShared<Texture2D>(base_.GetContext());
+            result.fakeTexture_->SetName(result.image_->GetName());
+            result.cookedSamplerParams_ = CookSamplerParams(result.image_, result.samplerParams_);
+        }
+
+        texturesAsIs_.push_back(result);
+        return texturesAsIs_.size() - 1;
     }
 
     SharedPtr<XMLFile> CookSamplerParams(Resource* image, const SamplerParams& samplerParams) const
@@ -2493,6 +2524,8 @@ private:
     const tg::Model& model_;
 
     ea::vector<ImportedTexture> texturesAsIs_;
+    /// Index in texturesAsIs_ for each source texture.
+    ea::vector<unsigned> textureIndices_;
     ea::unordered_map<ea::pair<int, int>, ImportedRMOTexture> texturesMRO_;
 
     bool texturesCooked_{};

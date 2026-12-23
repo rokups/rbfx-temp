@@ -631,3 +631,40 @@ TEST_CASE("glTF importer skips a texture without an image source")
     REQUIRE(material);
     CHECK_FALSE(material->GetTexture(ShaderResources::Albedo));
 }
+
+TEST_CASE("glTF importer shares one image file between textures with equal samplers")
+{
+    static const ea::string uri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==";
+    ea::string gltf = MakeTriangleGLTF(R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"})",
+        R"({"attributes":{"POSITION":0},"material":0},{"attributes":{"POSITION":0},"material":1},)"
+        R"({"attributes":{"POSITION":0},"material":2},{"attributes":{"POSITION":0},"material":3})");
+    gltf.pop_back();
+    // The bytes are PNG data. The type of the source image selects the extension of the saved file.
+    const ea::string jpegUri = "data:image/jpeg" + uri.substr(uri.find(';'));
+    gltf += R"(,"images":[{"name":"Image","uri":")" + uri + R"("},{"name":"rough","uri":")" + jpegUri
+        + R"("}],"samplers":[{"wrapS":33071}],)"
+        R"("textures":[{"source":0},{"source":0},{"source":0,"sampler":0},{"source":1}],"materials":[)"
+        R"({"name":"D","pbrMetallicRoughness":{"metallicRoughnessTexture":{"index":3}}},)"
+        R"({"name":"A","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}},)"
+        R"({"name":"B","pbrMetallicRoughness":{"baseColorTexture":{"index":1}}},)"
+        R"({"name":"C","pbrMetallicRoughness":{"baseColorTexture":{"index":2}}}]})";
+
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    const auto importer = ImportGLTF(context, gltf, GetTestSettings());
+
+    const auto getTexture = [&](const ea::string& materialName)
+    {
+        auto material = cache->GetExistingResource<Material>("Test/Materials/" + materialName + "_Lit.xml");
+        REQUIRE(material);
+        REQUIRE(material->GetTexture(ShaderResources::Albedo));
+        return material->GetTexture(ShaderResources::Albedo)->GetName();
+    };
+    auto repacked = cache->GetExistingResource<Material>("Test/Materials/D_Lit.xml");
+    REQUIRE(repacked);
+    REQUIRE(repacked->GetTexture(ShaderResources::Properties));
+    CHECK(repacked->GetTexture(ShaderResources::Properties)->GetName() == "Test/Textures/rough.png");
+    CHECK(getTexture("A") == "Test/Textures/Image.png");
+    CHECK(getTexture("B") == "Test/Textures/Image.png");
+    CHECK(getTexture("C") == "Test/Textures/Image_1.png");
+}
