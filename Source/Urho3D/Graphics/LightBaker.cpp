@@ -213,11 +213,12 @@ void LightBaker::Update()
                 taskData->weakSelf_->state_ = InternalState::CommitPending;
             };
 
+            // Set the state before the start, the task can finish at once
+            taskData_ = taskData;
+            state_ = InternalState::InProgress;
             task_ = std::async(taskFunction);
 
             // Don't expect any results now, so return
-            state_ = InternalState::InProgress;
-            taskData_ = taskData;
             return;
         }
 #else
