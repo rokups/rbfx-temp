@@ -103,6 +103,8 @@ static float ElasticIn(float time, float period)
 {
     if (time == 0 || time == 1)
         return time;
+    if (period == 0)
+        period = 0.3f;
 
     auto s = period / 4.0f;
     time = time - 1;
@@ -113,6 +115,8 @@ static float ElasticOut(float time, float period)
 {
     if (time == 0 || time == 1)
         return time;
+    if (period == 0)
+        period = 0.3f;
 
     auto s = period / 4;
     return (Urho3D::Pow<float>(2, -10 * time) * Urho3D::Sin((time - s) * 180.0f * 2.0f / period) + 1);

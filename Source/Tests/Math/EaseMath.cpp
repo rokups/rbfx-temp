@@ -141,3 +141,9 @@ TEST_CASE("ElasticInOut")
     CHECK(Equals(0.99883235f, ElasticInOut(0.75f, 2.1f)));
     CHECK(Equals(1.0f, ElasticInOut(1.0f, 2.1f)));
 }
+
+TEST_CASE("Elastic ease with a zero period uses the default period")
+{
+    CHECK(ElasticIn(0.4f, 0.0f) == ElasticIn(0.4f, 0.3f));
+    CHECK(ElasticOut(0.4f, 0.0f) == ElasticOut(0.4f, 0.3f));
+}
