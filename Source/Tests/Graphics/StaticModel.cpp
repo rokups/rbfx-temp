@@ -11,6 +11,8 @@
 #include <Urho3D/Graphics/Geometry.h>
 #include <Urho3D/Graphics/StaticModel.h>
 #include <Urho3D/Graphics/CustomGeometry.h>
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
 
 TEST_CASE("Empty geometry skipped in batch")
 {
@@ -75,4 +77,44 @@ TEST_CASE("Non-empty geometry is present at batch")
     auto& batches = staticModel->GetBatches();
     REQUIRE(batches.size() == 1);
     REQUIRE(batches[0].geometry_ == geometry);
+}
+
+TEST_CASE("OBJ export of a geometry without UV refers to no texture coordinates")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto staticModel = scene->CreateChild()->CreateComponent<StaticModel>();
+
+    const Vector3 vertices[] = {Vector3::ZERO, Vector3::UP, Vector3::UP, Vector3::UP, Vector3::RIGHT, Vector3::UP};
+    const unsigned short indices[] = {0, 1, 2};
+    auto vb = MakeShared<VertexBuffer>(context);
+    vb->SetShadowed(true);
+    vb->SetSize(3, MASK_POSITION | MASK_NORMAL);
+    vb->Update(vertices);
+    auto ib = MakeShared<IndexBuffer>(context);
+    ib->SetShadowed(true);
+    ib->SetSize(3, false);
+    ib->Update(indices);
+    auto geometry = MakeShared<Geometry>(context);
+    geometry->SetVertexBuffer(0, vb);
+    geometry->SetIndexBuffer(ib);
+    geometry->SetDrawRange(TRIANGLE_LIST, 0, 3);
+    auto model = MakeShared<Model>(context);
+    model->SetNumGeometries(1);
+    model->SetGeometry(0, 0, geometry);
+    staticModel->SetModel(model);
+
+    const ea::string fileName = context->GetSubsystem<FileSystem>()->GetTemporaryDir() + "rbfx-test-export.obj";
+    {
+        File file(context, fileName, FILE_WRITE);
+        REQUIRE(WriteDrawablesToOBJ({staticModel}, &file, false, false, false));
+    }
+    File file(context, fileName, FILE_READ);
+    ea::string text;
+    while (!file.IsEof())
+        text += file.ReadLine() + "\n";
+    file.Close();
+    context->GetSubsystem<FileSystem>()->Delete(fileName);
+
+    CHECK(text.contains("f 1//1 2//2 3//3"));
 }

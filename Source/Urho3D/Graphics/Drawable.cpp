@@ -521,7 +521,8 @@ bool WriteDrawablesToOBJ(const ea::vector<Drawable*>& drawables, File* outputFil
                 }
 
                 // Write TEXCOORD1 or TEXCOORD2 if it was chosen
-                if (hasUV || (hasLMUV && writeLightmapUV))
+                const bool hasTexCoords = hasUV || (hasLMUV && writeLightmapUV);
+                if (hasTexCoords)
                 {
                     // if writing Lightmap UV is chosen, only use it if TEXCOORD2 exists, otherwise use TEXCOORD1
                     unsigned texCoordOffset = (writeLightmapUV && hasLMUV) ? VertexBuffer::GetElementOffset(*elements, TYPE_VECTOR2, SEM_TEXCOORD, 1) :
@@ -571,7 +572,7 @@ bool WriteDrawablesToOBJ(const ea::vector<Drawable*>& drawables, File* outputFil
                     }
 
                     ea::string output = "f ";
-                    if (hasNormals)
+                    if (hasNormals && hasTexCoords)
                     {
                         output.append_sprintf("%u/%u/%u %u/%u/%u %u/%u/%u", currentPositionIndex + longIndices[0],
                             currentUVIndex + longIndices[0], currentNormalIndex + longIndices[0],
@@ -579,7 +580,7 @@ bool WriteDrawablesToOBJ(const ea::vector<Drawable*>& drawables, File* outputFil
                             currentNormalIndex + longIndices[1], currentPositionIndex + longIndices[2],
                             currentUVIndex + longIndices[2], currentNormalIndex + longIndices[2]);
                     }
-                    else if (hasNormals || hasUV)
+                    else if (hasNormals || hasTexCoords)
                     {
                         unsigned secondTraitIndex = hasNormals ? currentNormalIndex : currentUVIndex;
                         output.append_sprintf("%u%s%u %u%s%u %u%s%u", currentPositionIndex + longIndices[0],
@@ -599,8 +600,7 @@ bool WriteDrawablesToOBJ(const ea::vector<Drawable*>& drawables, File* outputFil
                 // Increment our positions based on what vertex attributes we have
                 currentPositionIndex += vertexCount;
                 currentNormalIndex += hasNormals ? vertexCount : 0;
-                // is it possible to have TEXCOORD2 but not have TEXCOORD1, assume anything
-                currentUVIndex += (hasUV || hasLMUV) ? vertexCount : 0;
+                currentUVIndex += hasTexCoords ? vertexCount : 0;
             }
         }
     }
