@@ -120,6 +120,7 @@ void AutoExposurePass::Render(const SharedRenderPassState& sharedState)
 void AutoExposurePass::InvalidateTextureCache()
 {
     textures_ = ea::nullopt;
+    isAdaptedLuminanceInitialized_ = false;
 }
 
 void AutoExposurePass::InvalidatePipelineStateCache()
