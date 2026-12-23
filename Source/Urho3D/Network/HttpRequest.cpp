@@ -84,8 +84,8 @@ HttpRequest::HttpRequest(
         request->state_ = HTTP_CLOSED;
         if (fetch->numBytes > 0)
         {
-            request->readBuffer_.Resize(fetch->numBytes - 1);
-            request->readBuffer_.SetData(fetch->data, fetch->numBytes - 1);
+            request->readBuffer_.Resize(fetch->numBytes);
+            request->readBuffer_.SetData(fetch->data, fetch->numBytes);
         }
         request->requestHandle_ = nullptr;
         request->statusCode_ = fetch->status;
@@ -213,6 +213,10 @@ void HttpRequest::ThreadFunction()
             headersStr += header + "\r\n";
     }
 
+    ea::string target = url_.path_.empty() ? "/" : url_.path_;
+    if (!url_.query_.empty())
+        target += "?" + url_.query_;
+
     // Initiate the connection. This may block due to DNS query
     mg_connection* connection = nullptr;
 
@@ -222,7 +226,7 @@ void HttpRequest::ThreadFunction()
             "%s %s HTTP/1.0\r\n"
             "Host: %s\r\n"
             "%s"
-            "\r\n", verb_.c_str(), url_.path_.c_str(), url_.host_.c_str(), headersStr.c_str());
+            "\r\n", verb_.c_str(), target.c_str(), url_.host_.c_str(), headersStr.c_str());
     }
     else
     {
@@ -232,7 +236,7 @@ void HttpRequest::ThreadFunction()
             "%s"
             "Content-Length: %d\r\n"
             "\r\n"
-            "%s", verb_.c_str(), url_.path_.c_str(), url_.host_.c_str(), headersStr.c_str(), postData_.length(), postData_.c_str());
+            "%s", verb_.c_str(), target.c_str(), url_.host_.c_str(), headersStr.c_str(), postData_.length(), postData_.c_str());
     }
 
     {
@@ -277,10 +281,10 @@ void HttpRequest::ThreadFunction()
 unsigned HttpRequest::Read(void* dest, unsigned size)
 {
     MutexLock lock(mutex_);
-    unsigned readSize = ea::min(readBuffer_.GetSize(), size);
+    const unsigned readSize = ea::min(readBuffer_.GetSize() - readPosition_, size);
     memcpy(dest, readBuffer_.GetData() + readPosition_, readSize);
     readPosition_ += readSize;
-    return readPosition_;
+    return readSize;
 }
 
 unsigned HttpRequest::Seek(unsigned position)
