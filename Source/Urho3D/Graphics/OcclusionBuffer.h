@@ -60,6 +60,8 @@ struct OcclusionBatch
     unsigned drawStart_;
     /// Index or vertex count.
     unsigned drawCount_;
+    /// Culling mode at the time of submission.
+    CullMode cullMode_;
 };
 
 static const int OCCLUSION_MIN_SIZE = 8;
@@ -154,7 +156,7 @@ private:
     /// Calculate viewport transform.
     void CalculateViewport();
     /// Draw a triangle.
-    void DrawTriangle(Vector4* vertices, unsigned threadIndex);
+    void DrawTriangle(Vector4* vertices, CullMode cullMode, unsigned threadIndex);
     /// Clip vertices against a plane.
     void ClipVertices(const Vector4& plane, Vector4* vertices, bool* triangles, unsigned& numTriangles);
     /// Draw a clipped triangle.

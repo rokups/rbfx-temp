@@ -156,6 +156,7 @@ bool OcclusionBuffer::AddTriangles(const Matrix3x4& model, const void* vertexDat
     batch.indexSize_ = 0;
     batch.drawStart_ = vertexStart;
     batch.drawCount_ = vertexCount;
+    batch.cullMode_ = cullMode_;
 
     numTriangles_ += vertexCount / 3;
     return numTriangles_ <= maxTriangles_;
@@ -174,6 +175,7 @@ bool OcclusionBuffer::AddTriangles(const Matrix3x4& model, const void* vertexDat
     batch.indexSize_ = indexSize;
     batch.drawStart_ = indexStart;
     batch.drawCount_ = indexCount;
+    batch.cullMode_ = cullMode_;
 
     numTriangles_ += indexCount / 3;
     return numTriangles_ <= maxTriangles_;
@@ -465,7 +467,7 @@ void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadInde
             vertices[0] = ModelTransform(modelViewProj, v0);
             vertices[1] = ModelTransform(modelViewProj, v1);
             vertices[2] = ModelTransform(modelViewProj, v2);
-            DrawTriangle(vertices, threadIndex);
+            DrawTriangle(vertices, batch.cullMode_, threadIndex);
 
             index += 3;
         }
@@ -489,7 +491,7 @@ void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadInde
                 vertices[0] = ModelTransform(modelViewProj, v0);
                 vertices[1] = ModelTransform(modelViewProj, v1);
                 vertices[2] = ModelTransform(modelViewProj, v2);
-                DrawTriangle(vertices, threadIndex);
+                DrawTriangle(vertices, batch.cullMode_, threadIndex);
 
                 indices += 3;
             }
@@ -508,7 +510,7 @@ void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadInde
                 vertices[0] = ModelTransform(modelViewProj, v0);
                 vertices[1] = ModelTransform(modelViewProj, v1);
                 vertices[2] = ModelTransform(modelViewProj, v2);
-                DrawTriangle(vertices, threadIndex);
+                DrawTriangle(vertices, batch.cullMode_, threadIndex);
 
                 indices += 3;
             }
@@ -562,7 +564,7 @@ void OcclusionBuffer::CalculateViewport()
     projOffsetScaleY_ = projection_.m11_ * scaleY_;
 }
 
-void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
+void OcclusionBuffer::DrawTriangle(Vector4* vertices, CullMode cullMode, unsigned threadIndex)
 {
     ClipMaskFlags clipMask{};
     ClipMaskFlags andClipMask{};
@@ -606,7 +608,7 @@ void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
         projected[2] = ViewportTransform(vertices[2]);
 
         bool clockwise = SignedArea(projected[0], projected[1], projected[2]) < 0.0f;
-        if (cullMode_ == CULL_NONE || (cullMode_ == CULL_CCW && clockwise) || (cullMode_ == CULL_CW && !clockwise))
+        if (cullMode == CULL_NONE || (cullMode == CULL_CCW && clockwise) || (cullMode == CULL_CW && !clockwise))
         {
             DrawTriangle2D(projected, clockwise, threadIndex);
         }
@@ -643,7 +645,7 @@ void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
                 projected[2] = ViewportTransform(vertices[index + 2]);
 
                 bool clockwise = SignedArea(projected[0], projected[1], projected[2]) < 0.0f;
-                if (cullMode_ == CULL_NONE || (cullMode_ == CULL_CCW && clockwise) || (cullMode_ == CULL_CW && !clockwise))
+                if (cullMode == CULL_NONE || (cullMode == CULL_CCW && clockwise) || (cullMode == CULL_CW && !clockwise))
                 {
                     DrawTriangle2D(projected, clockwise, threadIndex);
                 }
