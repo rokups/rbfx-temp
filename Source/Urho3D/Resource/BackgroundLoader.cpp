@@ -209,8 +209,7 @@ void BackgroundLoader::FinishResources(int maxMs)
 
         backgroundLoadMutex_.Acquire();
 
-        for (auto i = backgroundLoadQueue_.begin(); i != backgroundLoadQueue_.end();
-             i = backgroundLoadQueue_.begin())
+        for (auto i = backgroundLoadQueue_.begin(); i != backgroundLoadQueue_.end();)
         {
             const auto key = i->first;
             Resource* resource = i->second.resource_;
@@ -227,6 +226,7 @@ void BackgroundLoader::FinishResources(int maxMs)
                 backgroundLoadMutex_.Acquire();
                 // Erasing by key because the queue may change since last time
                 backgroundLoadQueue_.erase(key);
+                i = backgroundLoadQueue_.begin();
             }
 
             // Break when the time limit passed so that we keep sufficient FPS
