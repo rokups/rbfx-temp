@@ -684,11 +684,11 @@ void BillboardSet::BuildAxisAngleVertexBuffer(unsigned enabledBillboards, float*
         dest += 3;
         *reinterpret_cast<unsigned*>(dest) = color;
         ++dest;
-        *reinterpret_cast<Vector2*>(dest) = {billboard.uv_.min_.x_, billboard.uv_.max_.y_};
+        *reinterpret_cast<Vector2*>(dest) = billboard.uv_.min_;
         dest += 2;
         *reinterpret_cast<Vector3*>(dest) = rot.Column(0);
         dest += 3;
-        *dest = 1.0f;
+        *dest = -1.0f;
         ++dest;
 
 
@@ -698,11 +698,11 @@ void BillboardSet::BuildAxisAngleVertexBuffer(unsigned enabledBillboards, float*
         dest += 3;
         *reinterpret_cast<unsigned*>(dest) = color;
         ++dest;
-        *reinterpret_cast<Vector2*>(dest) = billboard.uv_.max_;
+        *reinterpret_cast<Vector2*>(dest) = {billboard.uv_.max_.x_, billboard.uv_.min_.y_};
         dest += 2;
         *reinterpret_cast<Vector3*>(dest) = rot.Column(0);
         dest += 3;
-        *dest = 1.0f;
+        *dest = -1.0f;
         ++dest;
 
 
@@ -712,11 +712,11 @@ void BillboardSet::BuildAxisAngleVertexBuffer(unsigned enabledBillboards, float*
         dest += 3;
         *reinterpret_cast<unsigned*>(dest) = color;
         ++dest;
-        *reinterpret_cast<Vector2*>(dest) = {billboard.uv_.max_.x_, billboard.uv_.min_.y_};
+        *reinterpret_cast<Vector2*>(dest) = billboard.uv_.max_;
         dest += 2;
         *reinterpret_cast<Vector3*>(dest) = rot.Column(0);
         dest += 3;
-        *dest = 1.0f;
+        *dest = -1.0f;
         ++dest;
 
         *reinterpret_cast<Vector3*>(dest) = billboard.position_ + rot * Vector3(-size.x_, -size.y_);
@@ -725,11 +725,11 @@ void BillboardSet::BuildAxisAngleVertexBuffer(unsigned enabledBillboards, float*
         dest += 3;
         *reinterpret_cast<unsigned*>(dest) = color;
         ++dest;
-        *reinterpret_cast<Vector2*>(dest) = billboard.uv_.min_;
+        *reinterpret_cast<Vector2*>(dest) = {billboard.uv_.min_.x_, billboard.uv_.max_.y_};
         dest += 2;
         *reinterpret_cast<Vector3*>(dest) = rot.Column(0);
         dest += 3;
-        *dest = 1.0f;
+        *dest = -1.0f;
         ++dest;
     }
 }
