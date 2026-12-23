@@ -597,3 +597,31 @@ TEST_CASE("Peer attached again keeps its owned objects")
 
     CHECK(replicator.GetNetworkObjectsOwnedByConnection(peer).size() == 2);
 }
+
+TEST_CASE("Object moved in its first frame does not send its position as velocity")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    context->GetSubsystem<Network>()->SetUpdateFps(Tests::NetworkSimulator::FramesInSecond);
+
+    auto prefab = Tests::GetOrCreateResource<PrefabResource>(context, "@/SceneSynchronization/SimpleTest.prefab", CreateSimpleTestPrefab);
+    auto serverScene = MakeShared<Scene>(context);
+    Tests::NetworkSimulator sim(serverScene);
+
+    Node* node = Tests::SpawnOnServer<BehaviorNetworkObject>(serverScene, prefab, "Node", {100.0f, 0.0f, 0.0f});
+    auto object = node->GetComponent<BehaviorNetworkObject>();
+    auto transform = node->GetComponent<ReplicatedTransform>();
+
+    // Step by less than a network frame: move after the initialization and before the first frame end
+    const float timeStep = 0.25f / Tests::NetworkSimulator::FramesInSecond;
+    for (unsigned i = 0; i < 100 && object->GetNetworkMode() != NetworkObjectMode::Server; ++i)
+        sim.SimulateEngineFrame(timeStep);
+    REQUIRE_FALSE(transform->GetLatestFrame());
+
+    node->Translate(Vector3::RIGHT);
+    for (unsigned i = 0; i < 100 && !transform->GetLatestFrame(); ++i)
+        sim.SimulateEngineFrame(timeStep);
+    REQUIRE(transform->GetLatestFrame());
+
+    const auto position = transform->GetTemporalPosition(*transform->GetLatestFrame());
+    CHECK(position->derivative_.x_ == Catch::Approx(1.0));
+}

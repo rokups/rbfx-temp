@@ -75,6 +75,8 @@ void ReplicatedTransform::InitializeOnServer()
 
     server_.previousPosition_ = GetScene()->ToAbsoluteWorldPosition(node_->GetWorldPosition());
     server_.previousRotation_ = node_->GetWorldRotation();
+    server_.position_ = server_.previousPosition_;
+    server_.rotation_ = server_.previousRotation_;
     server_.latestSentPosition_ = server_.previousPosition_;
     server_.latestSentRotation_ = server_.previousRotation_;
     server_.latestSentScale_ = node_->GetScale().x_;
