@@ -166,6 +166,8 @@ bool Serializable::LoadXML(const XMLElement& source)
                     const unsigned enumValue = attr.ConvertEnumToUInt(value);
                     if (enumValue != M_MAX_UNSIGNED)
                         varValue = enumValue;
+                    else if (ea::to_string(ToInt(value)) == value)
+                        varValue = ToInt(value); // Values out of range are saved as numbers
                     else
                         URHO3D_LOGWARNING("Unknown enum value " + value + " in attribute " + attr.name_);
                 }
@@ -235,6 +237,8 @@ bool Serializable::LoadJSON(const JSONValue& source)
                 const unsigned enumValue = attr.ConvertEnumToUInt(valueStr);
                 if (enumValue != M_MAX_UNSIGNED)
                     varValue = enumValue;
+                else if (value.IsNumber())
+                    varValue = value.GetInt(); // Values out of range are saved as numbers
                 else
                     URHO3D_LOGWARNING("Unknown enum value " + valueStr + " in attribute " + attr.name_);
             }
@@ -289,11 +293,9 @@ bool Serializable::SaveXML(XMLElement& dest) const
         XMLElement attrElem = dest.CreateChild("attribute");
         attrElem.SetAttribute("name", attr.name_);
         // If enums specified, set as an enum string. Otherwise set directly as a Variant
-        if (!attr.enumNames_.empty() && attr.type_ == VAR_INT)
-        {
-            int enumValue = value.GetInt();
-            attrElem.SetAttribute("value", attr.enumNames_[enumValue]);
-        }
+        // Values out of range have no name and are written as numbers
+        if (!attr.enumNames_.empty() && attr.type_ == VAR_INT && value.GetUInt() < attr.enumNames_.size())
+            attrElem.SetAttribute("value", attr.enumNames_[value.GetUInt()]);
         else
             attrElem.SetVariantValue(value);
     }
@@ -325,11 +327,9 @@ bool Serializable::SaveJSON(JSONValue& dest) const
 
         JSONValue attrVal;
         // If enums specified, set as an enum string. Otherwise set directly as a Variant
-        if (!attr.enumNames_.empty() && attr.type_ == VAR_INT)
-        {
-            int enumValue = value.GetInt();
-            attrVal = attr.enumNames_[enumValue];
-        }
+        // Values out of range have no name and are written as numbers
+        if (!attr.enumNames_.empty() && attr.type_ == VAR_INT && value.GetUInt() < attr.enumNames_.size())
+            attrVal = attr.enumNames_[value.GetUInt()];
         else
             attrVal.SetVariantValue(value, context_);
 

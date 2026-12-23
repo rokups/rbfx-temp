@@ -197,7 +197,7 @@ void SerializablePrefab::Import(const Serializable* serializable, PrefabSaveFlag
             ? attributes_.emplace_back(attr.nameHash_)
             : attributes_.emplace_back(attr.name_);
 
-        if (flags.Test(PrefabSaveFlag::EnumsAsStrings) && !attr.enumNames_.empty())
+        if (flags.Test(PrefabSaveFlag::EnumsAsStrings) && value.GetUInt() < attr.enumNames_.size())
             value = attr.ConvertEnumToString(value.GetUInt());
 
         attributePrefab.SetValue(ea::move(value));

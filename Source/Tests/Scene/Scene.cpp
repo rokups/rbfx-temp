@@ -12,6 +12,7 @@
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/XMLFile.h>
 #include <Urho3D/Scene/SceneResource.h>
+#include <Urho3D/Scene/SplinePath.h>
 #include <Urho3D/Scene/ValueAnimation.h>
 #include <Urho3D/UI/UIElement.h>
 #include <Urho3D/Utility/PackedSceneData.h>
@@ -225,6 +226,34 @@ TEST_CASE("Scene Clear resets the scene attributes")
     CHECK(scene->GetTimeScale() == 1.0f);
     CHECK(scene->GetElapsedTime() == 0.0f);
     CHECK(scene->GetAttribute("Elapsed Time Wrap") == defaultWrap);
+}
+
+TEST_CASE("Invalid enum value is saved as a number")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto path = scene->CreateChild()->CreateComponent<SplinePath>();
+    path->SetAttribute("Interpolation Mode", 100);
+
+    XMLFile xml(context);
+    auto root = xml.CreateRoot("component");
+    REQUIRE(path->SaveXML(root));
+    CHECK(root.GetChild("attribute").GetInt("value") == 100);
+
+    JSONValue json;
+    REQUIRE(path->SaveJSON(json));
+    CHECK(json.Get("attributes").Get("Interpolation Mode").GetInt() == 100);
+
+    auto loadedXml = MakeShared<SplinePath>(context);
+    REQUIRE(loadedXml->LoadXML(root));
+    CHECK(loadedXml->GetAttribute("Interpolation Mode").GetInt() == 100);
+
+    auto loadedJson = MakeShared<SplinePath>(context);
+    REQUIRE(loadedJson->LoadJSON(json));
+    CHECK(loadedJson->GetAttribute("Interpolation Mode").GetInt() == 100);
+
+    const NodePrefab prefab = path->GetNode()->GeneratePrefab();
+    CHECK(prefab.GetComponents().size() == 1);
 }
 
 TEST_CASE("Unknown component keeps its data on save")
