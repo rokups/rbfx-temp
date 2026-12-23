@@ -110,4 +110,19 @@ TEST_CASE("Const JSONValue index operator does not add keys")
     CHECK(value.Size() == 1);
 }
 
+TEST_CASE("ResourceRef with an empty name keeps its type")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const ResourceRef ref{"Material"};
+
+    JSONValue json;
+    json.SetVariantValue(ref, context);
+    CHECK(json.GetVariantValue(VAR_RESOURCEREF).GetResourceRef() == ref);
+
+    XMLFile xmlFile(context);
+    XMLElement element = xmlFile.CreateRoot("root");
+    element.SetResourceRef(ref);
+    CHECK(element.GetResourceRef() == ref);
+}
+
 } // namespace Tests

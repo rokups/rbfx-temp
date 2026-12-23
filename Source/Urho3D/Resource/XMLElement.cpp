@@ -943,7 +943,7 @@ ResourceRef XMLElement::GetResourceRef() const
 {
     ResourceRef ret;
 
-    ea::vector<ea::string> values = GetAttribute("value").split(';');
+    ea::vector<ea::string> values = GetAttribute("value").split(';', true);
     if (values.size() == 2)
     {
         ret.type_ = values[0];

@@ -596,7 +596,7 @@ Variant JSONValue::GetVariantValue(VariantType type, Context* context) const
     case VAR_RESOURCEREF:
         {
             ResourceRef ref;
-            ea::vector<ea::string> values = GetString().split(';');
+            ea::vector<ea::string> values = GetString().split(';', true);
             if (values.size() == 2)
             {
                 ref.type_ = values[0];
