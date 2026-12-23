@@ -11,6 +11,7 @@
 #include "Urho3D/IO/FileSystem.h"
 #include "Urho3D/IO/Log.h"
 
+#include <EASTL/set.h>
 #include <cstdio>
 #include <fcntl.h>
 #include <thread>
@@ -459,14 +460,20 @@ unsigned GetNumPhysicalCPUs()
     FILE* fp = fopen("/proc/cpuinfo", "rb");
     if (fp)
     {
+        // Core ids have gaps and repeat in each physical package, so count the unique pairs.
+        ea::set<ea::pair<int, int>> cores;
+        int physicalId = 0;
         char line[1024];
         while (fgets(line, sizeof(line), fp))
         {
             int id = 0;
-            if (sscanf(line, "core id%*[\t]: %d", &id) == 1)
-                cpuCount = Max(cpuCount, static_cast<unsigned>(id + 1));
+            if (sscanf(line, "physical id%*[\t]: %d", &id) == 1)
+                physicalId = id;
+            else if (sscanf(line, "core id%*[\t]: %d", &id) == 1)
+                cores.emplace(physicalId, id);
         }
         fclose(fp);
+        cpuCount = cores.size();
     }
 #elif defined(URHO3D_PLATFORM_WEB)
 #ifndef __EMSCRIPTEN_PTHREADS__
