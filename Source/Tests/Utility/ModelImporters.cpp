@@ -6,6 +6,8 @@
 #include <Urho3D/Graphics/Animation.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/ModelView.h>
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Utility/GLTFImporter.h>
@@ -25,7 +27,8 @@ GLTFImporterSettings GetTestSettings()
 }
 
 /// Import glTF text from memory. Return null if the importer rejects the input.
-SharedPtr<GLTFImporter> TryImportGLTF(Context* context, const ea::string& gltf, const GLTFImporterSettings& settings)
+SharedPtr<GLTFImporter> TryImportGLTF(Context* context, const ea::string& gltf, const GLTFImporterSettings& settings,
+    const ea::string& outputPath = "")
 {
     // The importer loads only the binary format from memory, so put the text in a GLB container.
     ea::string json = gltf;
@@ -40,7 +43,7 @@ SharedPtr<GLTFImporter> TryImportGLTF(Context* context, const ea::string& gltf, 
     glb.Write(json.data(), json.size());
 
     auto importer = MakeShared<GLTFImporter>(context, settings);
-    if (!importer->LoadFileBinary(glb.GetBuffer()) || !importer->Process("", "Test/", nullptr))
+    if (!importer->LoadFileBinary(glb.GetBuffer()) || !importer->Process(outputPath, "Test/", nullptr))
         return nullptr;
     return importer;
 }
@@ -213,6 +216,48 @@ TEST_CASE("glTF importer preserves handedness and cubic morph tangents")
     CHECK(ToFloats(morph0->outTangents_) == ea::vector<float>{20.0f, 40.0f});
     CHECK(ToFloats(morph1->inTangents_) == ea::vector<float>{11.0f, 31.0f});
     CHECK(ToFloats(morph1->outTangents_) == ea::vector<float>{21.0f, 41.0f});
+}
+
+TEST_CASE("glTF importer saves a skinned model with a texture and an animation")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    // All accessors read zero bytes. The image is a 1x1 PNG.
+    ea::string gltf = MakeTriangleGLTF(R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},)"
+        R"({"bufferView":0,"componentType":5121,"count":3,"type":"VEC4"},)"
+        R"({"bufferView":0,"componentType":5121,"normalized":true,"count":3,"type":"VEC4"},)"
+        R"({"bufferView":0,"componentType":5126,"count":1,"type":"SCALAR"},)"
+        R"({"bufferView":0,"componentType":5126,"count":1,"type":"VEC3"})",
+        R"({"attributes":{"POSITION":0,"JOINTS_0":1,"WEIGHTS_0":2},"material":0})");
+    gltf.replace(R"([{"mesh":0}],"scenes":[{"nodes":[0]}])",
+        R"([{"mesh":0,"skin":0},{"name":"Bone"}],"scenes":[{"nodes":[0,1]}])");
+    gltf.pop_back();
+    gltf += R"(,"skins":[{"joints":[1]}],)"
+        R"("animations":[{"name":"Move","samplers":[{"input":3,"output":4}],)"
+        R"("channels":[{"sampler":0,"target":{"node":1,"path":"translation"}}]}],)"
+        R"("images":[{"uri":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg=="}],)"
+        R"("textures":[{"source":0}],"materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}]})";
+
+    const ea::string directory = fs->GetTemporaryDir() + "rbfx-test-gltf-save/";
+    fs->RemoveDir(directory, true);
+
+    const auto importer = TryImportGLTF(context, gltf, GetTestSettings(), directory);
+    REQUIRE(importer);
+    REQUIRE(importer->SaveResources());
+
+    // The map also has material variants that no model uses. The importer does not save them.
+    ea::unordered_set<ea::string> extensions;
+    for (const auto& [_, fileName] : importer->GetSavedResources())
+    {
+        if (fs->FileExists(fileName))
+            extensions.insert(GetExtension(fileName));
+    }
+    CHECK(extensions.contains(".mdl"));
+    CHECK(extensions.contains(".ani"));
+    CHECK(extensions.contains(".png"));
+    CHECK(extensions.contains(".xml"));
+    fs->RemoveDir(directory, true);
 }
 
 TEST_CASE("glTF importer scales cubic morph tangents by key frame segment duration")
@@ -423,4 +468,21 @@ TEST_CASE("glTF importer rejects sparse indices outside of the accessor")
         R"("indices":{"bufferView":0,"componentType":5123},"values":{"bufferView":0}}})";
     CHECK_FALSE(TryImportGLTF(
         context, MakeTriangleGLTF(accessors, R"({"attributes":{"POSITION":0}})"), GetTestSettings()));
+}
+
+TEST_CASE("glTF importer reports a failed save")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string accessors = R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"})";
+    const ea::string gltf = MakeTriangleGLTF(accessors, R"({"attributes":{"POSITION":0}})");
+
+    // A file is in the place of the output directory, so no resource can be saved
+    const ea::string blocker = fs->GetTemporaryDir() + "rbfx-test-gltf-blocker";
+    REQUIRE(File{context, blocker, FILE_WRITE}.IsOpen());
+
+    const auto importer = TryImportGLTF(context, gltf, GetTestSettings(), blocker + "/");
+    REQUIRE(importer);
+    CHECK_FALSE(importer->SaveResources());
+    fs->Delete(blocker);
 }

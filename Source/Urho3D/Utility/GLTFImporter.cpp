@@ -467,7 +467,14 @@ public:
         if (fileName.empty())
             throw RuntimeException("Cannot save imported resource");
         resource->SetAbsoluteFileName(fileName);
-        resource->SaveFile(fileName);
+        SaveFileChecked(*resource);
+    }
+
+    /// Save a resource to its absolute file name.
+    static void SaveFileChecked(const Resource& resource)
+    {
+        if (!resource.SaveFile(resource.GetAbsoluteFileName()))
+            throw RuntimeException("Cannot save imported resource '{}'", resource.GetAbsoluteFileName());
     }
 
     const tg::Model& GetModel() const { return model_; }
@@ -2107,7 +2114,7 @@ public:
                 continue;
             base_.SaveResource(texture.image_);
             if (auto xmlFile = texture.cookedSamplerParams_)
-                xmlFile->SaveFile(xmlFile->GetAbsoluteFileName());
+                GLTFImporterBase::SaveFileChecked(*xmlFile);
         }
 
         for (const auto& elem : texturesMRO_)
@@ -2115,7 +2122,7 @@ public:
             const ImportedRMOTexture& texture = elem.second;
             base_.SaveResource(texture.repackedImage_);
             if (auto xmlFile = texture.cookedSamplerParams_)
-                xmlFile->SaveFile(xmlFile->GetAbsoluteFileName());
+                GLTFImporterBase::SaveFileChecked(*xmlFile);
         }
     }
 
