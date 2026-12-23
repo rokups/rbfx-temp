@@ -19,3 +19,17 @@ TEST_CASE("Texture ignores an unknown address coordinate")
 
     CHECK(texture->GetSamplerStateDesc() == oldDesc);
 }
+
+TEST_CASE("Mipmap generation keeps the default alpha scale")
+{
+    struct TestTexture : public Texture
+    {
+        using Texture::CreateMipMapParamsFromXML;
+    };
+
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto file = MakeShared<XMLFile>(context);
+    REQUIRE(file->FromString("<texture><mipmapgen algorithm=\"alphaweighted\"/></texture>"));
+
+    CHECK(TestTexture::CreateMipMapParamsFromXML(file).alphaScaleFactor_ == 1.0f);
+}

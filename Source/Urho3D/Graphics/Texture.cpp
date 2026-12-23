@@ -323,7 +323,8 @@ ImageMipMapParams Texture::CreateMipMapParamsFromXML(const XMLElement& element)
     {
         const ea::string mode = paramElem.GetAttributeLower("algorithm");
         result.algorithm_ = static_cast<ImageMipMapAlgorithm>(GetStringListIndex(mode.c_str(), mipmapAlgoNames, 0));
-        result.alphaScaleFactor_ = paramElem.GetFloat("alphascale");
+        if (paramElem.HasAttribute("alphascale"))
+            result.alphaScaleFactor_ = paramElem.GetFloat("alphascale");
     }
     return result;
 }
