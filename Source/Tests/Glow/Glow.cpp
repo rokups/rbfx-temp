@@ -6,7 +6,11 @@
 
 #if URHO3D_GLOW
 
+#include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
+#include <Urho3D/Graphics/Octree.h>
+#include <Urho3D/Graphics/StaticModel.h>
+#include <Urho3D/Scene/Scene.h>
 
 namespace
 {
@@ -48,6 +52,24 @@ TEST_CASE("Light filter accepts any radius")
     CHECK(FilterSpot(5)[8 * 16 + 9].x_ > 0.0f);
     CHECK(FilterSpot(6) == FilterSpot(5));
     CHECK(FilterSpot(-1) == FilterSpot(0));
+}
+
+TEST_CASE("Light baker collector skips a static model without a model")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    scene->CreateChild()->CreateComponent<StaticModel>()->SetBakeLightmap(true);
+
+    DefaultBakedSceneCollector collector;
+    collector.LockScene(scene, Vector3::ONE * 128.0f);
+    for (const IntVector3& chunk : collector.GetChunks())
+    {
+        CHECK(collector.GetUniqueGeometries(chunk).empty());
+        const BoundingBox everything{-1000.0f, 1000.0f};
+        CHECK(collector.GetGeometriesInBoundingBox(chunk, everything).empty());
+    }
+    collector.UnlockScene();
 }
 
 #endif

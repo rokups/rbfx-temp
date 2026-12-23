@@ -111,7 +111,7 @@ void DefaultBakedSceneCollector::LockScene(Scene* scene, const Vector3& chunkSiz
 
         for (StaticModel* staticModel : staticModels)
         {
-            if (staticModel->IsEnabledEffective() && staticModel->GetBakeLightmapEffective())
+            if (staticModel->IsEnabledEffective() && staticModel->GetBakeLightmapEffective() && staticModel->GetModel())
             {
                 chunkData.geometries_.push_back(staticModel);
                 chunkData.boundingBox_.Merge(staticModel->GetWorldBoundingBox());
@@ -311,7 +311,7 @@ ea::vector<Component*> DefaultBakedSceneCollector::CollectGeometriesFromDrawable
     {
         if (auto staticModel = dynamic_cast<StaticModel*>(drawable))
         {
-            if (staticModel->GetBakeLightmap())
+            if (staticModel->GetBakeLightmap() && staticModel->GetModel())
                 geometries.push_back(staticModel);
         }
         if (auto terrainPatch = dynamic_cast<TerrainPatch*>(drawable))
