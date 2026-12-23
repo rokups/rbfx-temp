@@ -152,3 +152,15 @@ TEST_CASE("Copy of a file onto itself keeps the file")
 
     fs->Delete(fileName);
 }
+
+TEST_CASE("RemoveDir removes hidden subfolders")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string root = fs->GetTemporaryDir() + "rbfx-test-remove-hidden/";
+    fs->CreateDirsRecursive(root + ".hidden");
+    File(context, root + ".hidden/file.txt", FILE_WRITE).WriteString("data");
+
+    CHECK(fs->RemoveDir(root, true));
+    CHECK_FALSE(fs->DirExists(root));
+}

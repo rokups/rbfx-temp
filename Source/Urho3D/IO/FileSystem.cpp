@@ -1524,7 +1524,7 @@ bool FileSystem::RemoveDir(const ea::string& directoryIn, bool recursive)
     results.clear();
 
     // recurse into subfolders
-    ScanDir(results, directory, "*", SCAN_DIRS);
+    ScanDir(results, directory, "*", SCAN_DIRS | SCAN_HIDDEN);
     for (unsigned i = 0; i < results.size(); i++)
     {
         if (results[i] == "." || results[i] == "..")
