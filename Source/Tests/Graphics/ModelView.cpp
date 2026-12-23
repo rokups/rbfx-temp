@@ -643,6 +643,29 @@ TEST_CASE("Export skips a geometry LOD without vertex elements")
     CHECK(secondModelView->ImportModel(model));
 }
 
+TEST_CASE("Geometry without LODs is not exported and a null geometry is imported")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = MakeShared<ModelView>(context);
+    auto& geometries = modelView->GetGeometries();
+    geometries.resize(2);
+    geometries[1].lods_.resize(1);
+    geometries[1].material_ = "Material.xml";
+    geometries[1].lods_[0].vertexFormat_.position_ = TYPE_VECTOR3;
+    Tests::AppendQuad(geometries[1].lods_[0], Vector3::ZERO, Quaternion::IDENTITY, Vector2::ONE, Color::WHITE);
+
+    const auto model = modelView->ExportModel();
+    CHECK(model->GetNumGeometries() == 1);
+    CHECK(modelView->ExportMaterialList().names_ == StringVector{"Material.xml"});
+
+    VectorBuffer modelData;
+    CHECK(model->Save(modelData));
+
+    model->SetNumGeometries(2);
+    auto secondModelView = MakeShared<ModelView>(context);
+    CHECK(secondModelView->ImportModel(model));
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

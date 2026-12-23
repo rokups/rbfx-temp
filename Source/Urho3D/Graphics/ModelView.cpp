@@ -433,7 +433,7 @@ ea::vector<unsigned> GetExportedGeometries(const ea::vector<GeometryView>& geome
     for (unsigned geometryIndex = 0; geometryIndex < geometries.size(); ++geometryIndex)
     {
         const GeometryView& sourceGeometry = geometries[geometryIndex];
-        if (sourceGeometry.exported_)
+        if (sourceGeometry.exported_ && !sourceGeometry.lods_.empty())
             result.push_back(geometryIndex);
     }
     return result;
@@ -1187,6 +1187,8 @@ bool ModelView::ImportModel(const Model* model)
         for (unsigned lodIndex = 0; lodIndex < numLods; ++lodIndex)
         {
             const Geometry* modelGeometry = modelGeometries[geometryIndex][lodIndex];
+            if (!modelGeometry)
+                continue;
 
             GeometryLODView geometry;
             geometry.lodDistance_ = modelGeometry->GetLodDistance();
@@ -1478,9 +1480,6 @@ void ModelView::ExportModel(Model* model, ModelViewExportFlags flags) const
     for (unsigned geometryIndex = 0; geometryIndex < numGeometries; ++geometryIndex)
     {
         const GeometryView& sourceGeometry = geometries[exportedGeometries[geometryIndex]];
-        if (sourceGeometry.lods_.empty())
-            continue;
-
         const unsigned numLods = sourceGeometry.lods_.size();
         const Vector3 geometryCenter = sourceGeometry.lods_[0].CalculateCenter();
         model->SetGeometryCenter(geometryIndex, geometryCenter);
@@ -1564,7 +1563,7 @@ ResourceRefList ModelView::ExportMaterialList() const
 
     for (const GeometryView& geometry : geometries_)
     {
-        if (geometry.exported_)
+        if (geometry.exported_ && !geometry.lods_.empty())
             result.names_.push_back(geometry.material_);
     }
     return result;
