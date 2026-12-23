@@ -5,6 +5,7 @@
 #include "Urho3D/Network/DataChannel/DataChannelConnection.h"
 
 #include "Urho3D/Core/Context.h"
+#include "Urho3D/Core/WorkQueue.h"
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/IO/MemoryBuffer.h"
 #include "Urho3D/IO/VectorBuffer.h"
@@ -84,28 +85,45 @@ void DataChannelConnection::Disconnect()
     if (state_ == NetworkConnectionState::Disconnected || state_ == NetworkConnectionState::Disconnecting)
         return;
 
-    BaseClassName::Disconnect();
-#if URHO3D_PLATFORM_WEB
-    bool wasConnected = state_ == NetworkConnectionState::Connected;
-#endif
-    state_ = NetworkConnectionState::Disconnecting;
+    // The network thread can finalize before the main thread runs the "connected" task. The "disconnected" task is next.
+    const auto peer = peer_;
+    if (!peer)
+        return;
 
-    if (peer_)
+    BaseClassName::Disconnect();
+
+    if (state_ == NetworkConnectionState::Connecting)
     {
 #ifndef URHO3D_PLATFORM_WEB
-        peer_->resetCallbacks();
-        peer_->close();
-#else
-        // Web implementation is quite limited and may not call peer connection callbacks, so do everything immediately.
-        for (int i = 0; i < URHO3D_ARRAYSIZE(dataChannels_); i++)
-            OnDataChannelDisconnected(i, wasConnected);
-        peer_ = nullptr;
+        // Each reset waits for a running callback. After this, DispatchConnected() is queued or never happens.
+        // Reset the peer first, because its callback adds channels.
+        peer->resetCallbacks();
+        for (const auto dataChannel : dataChannels_)
+        {
+            if (dataChannel)
+                dataChannel->onOpen(nullptr);
+        }
 #endif
+        // A queued "connected" task must run before the disconnection. Then use the normal path.
+        if (!AreAllChannelsOpen())
+        {
+#ifndef URHO3D_PLATFORM_WEB
+            if (const auto websocket = websocket_)
+                websocket->resetCallbacks();
+#endif
+            AbortConnect();
+            return;
+        }
     }
-    else
-    {
-        OnDataChannelDisconnected(0, false);
-    }
+    state_ = NetworkConnectionState::Disconnecting;
+
+#ifndef URHO3D_PLATFORM_WEB
+    peer->resetCallbacks();
+    peer->close();
+#else
+    // Web implementation is quite limited and may not call peer connection callbacks, so do everything immediately.
+    AbortConnect();
+#endif
 }
 
 bool DataChannelConnection::SendData(ConstByteSpan data, PacketTypeFlags type)
@@ -165,10 +183,19 @@ void DataChannelConnection::SetPortRange(unsigned begin, unsigned end)
     portRangeEnd_ = end;
 }
 
+bool DataChannelConnection::AreAllChannelsOpen() const
+{
+    for (const auto& dataChannel : dataChannels_)
+    {
+        if (!dataChannel || !dataChannel->isOpen())
+            return false;
+    }
+    return true;
+}
+
 void DataChannelConnection::InitializeWithWebSocket(std::shared_ptr<rtc::WebSocket> ws, DataChannelServer* server)
 {
     InitializeFromSocket(server, ws);
-    websocketWasOpened_ = true;
 }
 
 void DataChannelConnection::OnDataChannelConnected(int index)
@@ -177,28 +204,35 @@ void DataChannelConnection::OnDataChannelConnected(int index)
     if (state_ == NetworkConnectionState::Connected)
         return;
 
-    for (int i = 0; i < URHO3D_ARRAYSIZE(dataChannels_); i++)
-    {
-        if (!dataChannels_[i] || !dataChannels_[i]->isOpen())
-            return;
-    }
+    if (!AreAllChannelsOpen())
+        return;
 
 #ifndef URHO3D_PLATFORM_WEB
     if (peer_->remoteAddress().has_value())
         address_ = peer_->remoteAddress().value().c_str();
 #endif
 
+    // Signaling server connection is no longer needed.
+    // The main thread can disconnect immediately after the dispatch, so read the members before it.
+    const auto websocket = std::move(websocket_);
+    auto* server = static_cast<DataChannelServer*>(GetServer());
+
+#ifndef URHO3D_PLATFORM_WEB
+    // The task also keeps the WebSocket alive. Its destructor waits for a running callback, which can wait for this thread.
+    if (websocket)
+        context_->GetSubsystem<WorkQueue>()->RunTaskOnMainThread([websocket] { websocket->resetCallbacks(); });
+#endif
+
     DispatchConnected();
 
-    if (auto* server = static_cast<DataChannelServer*>(GetServer()))
+    if (server)
         server->DispatchConnected(SharedPtr<DataChannelConnection>(this));
 
-    // Signaling server connection is no longer needed.
-    websocket_->close();
-    websocket_ = nullptr;
+    if (websocket)
+        websocket->close();
 }
 
-void DataChannelConnection::OnDataChannelDisconnected(int index, bool notifyCallbacks)
+void DataChannelConnection::OnDataChannelDisconnected(int index)
 {
     // Web builds may call this callback multiple times for an already open datachannel!
     // The peer is null after the finalization. Do not finalize again while the main thread processes the dispatch.
@@ -220,42 +254,47 @@ void DataChannelConnection::OnDataChannelDisconnected(int index, bool notifyCall
 
     // All data channels were closed, finalize disconnect.
     SharedPtr<DataChannelConnection> self(this); // Keep self alive during disconnect
-    if (notifyCallbacks)
-    {
-        DispatchDisconnected();
-    }
-
-    if (auto* server = static_cast<DataChannelServer*>(GetServer()))
-        server->DispatchDisconnected(self);
-
-    if (websocket_)
-    {
-        websocket_->close();
-        websocket_ = nullptr;
-    }
-    peer_ = nullptr;
+    const SharedPtr<NetworkServer> server(GetServer());
     SetServer(nullptr);
+
+    // Reset the peer first. The "closed" callback of the WebSocket must not finalize again.
+    peer_ = nullptr;
+    if (const auto websocket = std::move(websocket_))
+    {
+        websocket->close();
+#ifndef URHO3D_PLATFORM_WEB
+        // The reset waits for a running callback, and that callback can wait for this thread. The main thread can wait.
+        context_->GetSubsystem<WorkQueue>()->RunTaskOnMainThread([websocket] { websocket->resetCallbacks(); });
+#endif
+    }
+
+    // Dispatch last. A handler can call Connect(), which sets the members again.
+    DispatchDisconnected();
+    if (server)
+        static_cast<DataChannelServer*>(server.Get())->DispatchDisconnected(self);
 }
 
 void DataChannelConnection::AbortConnect()
 {
+    const auto peer = peer_;
+    if (!peer)
+        return;
+
 #ifndef URHO3D_PLATFORM_WEB
-    if (peer_)
+    // Reset all callbacks before the close. The close calls them in a different thread, which must not finalize too.
+    peer->resetCallbacks();
+    for (const auto dataChannel : dataChannels_)
     {
-        peer_->resetCallbacks();
-        peer_->close();
+        if (dataChannel)
+            dataChannel->resetCallbacks();
     }
-    for (int i = 1; i < URHO3D_ARRAYSIZE(dataChannels_); i++)
-    {
-        if (dataChannels_[i])
-            dataChannels_[i]->resetCallbacks();
-    }
+    peer->close();
 #endif
     for (int i = 1; i < URHO3D_ARRAYSIZE(dataChannels_); i++)
         dataChannels_[i] = nullptr;
 
     // Channel 0 is the last one, so this call finalizes the disconnection.
-    OnDataChannelDisconnected(0, true);
+    OnDataChannelDisconnected(0);
 }
 
 void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std::shared_ptr<rtc::WebSocket> websocket)
@@ -263,7 +302,6 @@ void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std:
     SetServer(server);
     state_ = NetworkConnectionState::Connecting;
     websocket_ = websocket;
-    websocketWasOpened_ = server != nullptr;
 
     // Configure WebRTC peer connection with ICE servers for NAT traversal
     rtc::Configuration config = {};
@@ -316,7 +354,7 @@ void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std:
         {
             auto& dc = dataChannels_[i];
             dc->onOpen(std::bind(&DataChannelConnection::OnDataChannelConnected, this, i));
-            dc->onClosed(std::bind(&DataChannelConnection::OnDataChannelDisconnected, this, i, true));
+            dc->onClosed(std::bind(&DataChannelConnection::OnDataChannelDisconnected, this, i));
             dc->onMessage([this](const rtc::binary& data)
             {
                 const ConstByteSpan message(reinterpret_cast<const unsigned char*>(data.data()),
@@ -338,7 +376,7 @@ void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std:
 
         dataChannels_[packetType] = dc;
         dc->onOpen(std::bind(&DataChannelConnection::OnDataChannelConnected, this, packetType));
-        dc->onClosed(std::bind(&DataChannelConnection::OnDataChannelDisconnected, this, packetType, true));
+        dc->onClosed(std::bind(&DataChannelConnection::OnDataChannelDisconnected, this, packetType));
         dc->onMessage([this](const rtc::binary& data)
         {
             const ConstByteSpan message(reinterpret_cast<const unsigned char*>(data.data()),
@@ -346,37 +384,38 @@ void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std:
             DispatchDataReceived(message);
         }, [](rtc::string) {});
     });
-    websocket->onOpen([this]() { websocketWasOpened_ = true; });
     websocket->onMessage([this](rtc::binary data)
     {
+        // The connection can be finalized in a different thread.
+        const auto peer = peer_;
+        if (!peer)
+            return;
+
         MemoryBuffer msg(data.data(), static_cast<unsigned>(data.size()));
         ea::string type = msg.ReadString();
         if (type == "offer" || type == "answer")
         {
             ea::string sdp = msg.ReadString();
-            peer_->setRemoteDescription(rtc::Description(sdp.c_str(), type.c_str()));
+            peer->setRemoteDescription(rtc::Description(sdp.c_str(), type.c_str()));
             // URHO3D_LOGDEBUG("setRemoteDescription: type={}, sdp={}", type.c_str(), sdp.c_str());
         }
         else if (type == "candidate")
         {
             auto sdp = msg.ReadString();
             auto mid = msg.ReadString();
-            peer_->addRemoteCandidate(rtc::Candidate(sdp.c_str(), mid.c_str()));
+            peer->addRemoteCandidate(rtc::Candidate(sdp.c_str(), mid.c_str()));
             // URHO3D_LOGDEBUG("setRemoteDescription: type={}, mid={}, sdp={}", type.c_str(), mid.c_str(), sdp.c_str());
         }
     }, [](rtc::string) {});
     websocket->onClosed([this]()
     {
-        if (!websocketWasOpened_)
+        // The other side left before the connection opened. Without signaling, the connection never opens.
+        const auto peer = peer_;
+        if (peer && peer->state() != rtc::PeerConnection::State::Connected)
         {
-            OnDataChannelDisconnected(0, false);
-            URHO3D_LOGDEBUG("Websocket failed to connect. Signaling server may be offline.");
-        }
-#ifndef URHO3D_PLATFORM_WEB
-        // The client left before the connection opened. Without signaling, the connection never opens.
-        else if (GetServer() && peer_ && peer_->state() != rtc::PeerConnection::State::Connected)
+            URHO3D_LOGDEBUG("Websocket is closed before the connection opened.");
             AbortConnect();
-#endif
+        }
     });
 }
 

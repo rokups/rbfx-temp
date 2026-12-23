@@ -28,6 +28,25 @@ bool WaitFor(Context* context, const ea::function<bool()>& condition)
     return false;
 }
 
+/// Wait without frames, so that the main thread tasks stay in the queue. Return false on timeout.
+bool WaitForNetwork(const ea::function<bool()>& condition)
+{
+    for (unsigned i = 0; i < 1000; ++i)
+    {
+        if (condition())
+            return true;
+        Time::Sleep(5);
+    }
+    return false;
+}
+
+class TestConnection : public DataChannelConnection
+{
+public:
+    using DataChannelConnection::AreAllChannelsOpen;
+    using DataChannelConnection::DataChannelConnection;
+};
+
 } // namespace
 
 TEST_CASE("DataChannel server removes a client that leaves before the connection opens")
@@ -46,4 +65,74 @@ TEST_CASE("DataChannel server removes a client that leaves before the connection
     CHECK(WaitFor(context, [&] { return server->GetConnections().empty(); }));
 
     server->Stop();
+}
+
+TEST_CASE("DataChannel connection is disconnected by the user after the client left")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto server = MakeShared<DataChannelServer>(context);
+    auto serverConnection = MakeShared<TestConnection>(context);
+    unsigned numConnects = 0;
+    unsigned numDisconnects = 0;
+    serverConnection->OnConnected.Subscribe(serverConnection.Get(), [&]
+    {
+        ++numConnects;
+        serverConnection->Disconnect();
+    });
+    serverConnection->OnDisconnected.Subscribe(serverConnection.Get(), [&] { ++numDisconnects; });
+    server->SetConnectionFactory([&] { return serverConnection; });
+    REQUIRE(server->Listen(URL("ws://127.0.0.1:27635")));
+    auto client = MakeShared<TestConnection>(context);
+    REQUIRE(client->Connect(URL("ws://127.0.0.1:27635")));
+
+    // The client connects and leaves before the main thread runs a task.
+    REQUIRE(WaitForNetwork([&] { return serverConnection->AreAllChannelsOpen() && client->AreAllChannelsOpen(); }));
+    client->GetPeer()->close();
+    REQUIRE(WaitForNetwork([&] { return !serverConnection->GetPeer(); }));
+    CHECK(numConnects == 0);
+
+    CHECK(WaitFor(context, [&] { return serverConnection->IsDisconnected() && client->IsDisconnected(); }));
+    CHECK(numConnects == 1);
+    CHECK(numDisconnects == 1);
+    CHECK(server->GetConnections().empty());
+    server->Stop();
+}
+
+TEST_CASE("DataChannel connection becomes disconnected when the connection attempt fails")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto connection = MakeShared<DataChannelConnection>(context);
+    unsigned numDisconnects = 0;
+    unsigned numExpectedDisconnects = 1;
+    connection->OnDisconnected.Subscribe(connection.Get(), [&]
+    {
+        if (++numDisconnects < numExpectedDisconnects)
+            CHECK(connection->Connect(URL("ws://127.0.0.1:27632")));
+    });
+
+    SECTION("Server is offline")
+    {
+        REQUIRE(connection->Connect(URL("ws://127.0.0.1:27632")));
+    }
+
+    SECTION("User disconnects while connecting")
+    {
+        REQUIRE(connection->Connect(URL("ws://127.0.0.1:27632")));
+        connection->Disconnect();
+    }
+
+    SECTION("Handler of the disconnection connects again")
+    {
+        numExpectedDisconnects = 3;
+        REQUIRE(connection->Connect(URL("ws://127.0.0.1:27632")));
+        connection->Disconnect();
+    }
+
+    CHECK(WaitFor(context, [&] { return connection->IsDisconnected(); }));
+    CHECK(numDisconnects == numExpectedDisconnects);
+
+    // The next attempt must be possible.
+    CHECK(connection->Connect(URL("ws://127.0.0.1:27632")));
+    connection->Disconnect();
+    CHECK(WaitFor(context, [&] { return connection->IsDisconnected(); }));
 }

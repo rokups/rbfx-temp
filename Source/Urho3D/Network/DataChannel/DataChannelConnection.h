@@ -67,20 +67,22 @@ public:
     std::shared_ptr<rtc::PeerConnection> GetPeer() const { return peer_; }
     /// Initialize with a pre-connected WebSocket (for relay/custom signaling).
     /// Allows using external signaling servers instead of direct WebSocket connections.
+    /// Keep the WebSocket open until the connection opens. An earlier close aborts the connection attempt.
     void InitializeWithWebSocket(std::shared_ptr<rtc::WebSocket> ws, DataChannelServer* server = nullptr);
 
 protected:
     void InitializeFromSocket(DataChannelServer* server, std::shared_ptr<rtc::WebSocket> websocket);
     void OnDataChannelConnected(int index);
-    void OnDataChannelDisconnected(int index, bool notifyCallbacks = true);
-    /// Close a connection that did not open. There are no channel callbacks to wait for.
+    void OnDataChannelDisconnected(int index);
+    /// Close a connection immediately. Do not wait for channel callbacks.
     void AbortConnect();
+    /// Return whether all data channels exist and are open.
+    bool AreAllChannelsOpen() const;
 
     std::shared_ptr<rtc::WebSocket> websocket_;
     std::shared_ptr<rtc::PeerConnection> peer_;
     std::shared_ptr<rtc::DataChannel> dataChannels_[4];
     VectorBuffer buffer_;
-    bool websocketWasOpened_{};
 
     StringVector iceServers_;
     unsigned portRangeBegin_ = 1024;
