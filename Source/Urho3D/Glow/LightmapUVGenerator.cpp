@@ -93,6 +93,25 @@ bool GenerateLightmapUV(ModelView& modelView, const LightmapUVGenerationSettings
         ea::vector<unsigned> newIndices;
         newIndices.assign(mesh.indexArray, mesh.indexArray + mesh.indexCount);
 
+        // Vertices are split and reordered, so the morphs need the new vertex indices
+        for (auto& [morphIndex, morphVector] : geometryLodView.morphs_)
+        {
+            ea::unordered_map<unsigned, ModelVertexMorph> oldMorphs;
+            for (const ModelVertexMorph& vertexMorph : morphVector)
+                oldMorphs.emplace(vertexMorph.index_, vertexMorph);
+
+            morphVector.clear();
+            for (unsigned vertexIndex = 0; vertexIndex < mesh.vertexCount; ++vertexIndex)
+            {
+                const auto iter = oldMorphs.find(mesh.vertexArray[vertexIndex].xref);
+                if (iter == oldMorphs.end())
+                    continue;
+
+                morphVector.push_back(iter->second);
+                morphVector.back().index_ = vertexIndex;
+            }
+        }
+
         geometryLodView.vertices_ = ea::move(newVertices);
         geometryLodView.indices_ = ea::move(newIndices);
         geometryLodView.vertexFormat_.uv_[settings.uvChannel_] = TYPE_VECTOR2;

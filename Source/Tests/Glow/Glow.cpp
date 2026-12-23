@@ -11,6 +11,7 @@
 
 #include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
+#include <Urho3D/Glow/LightmapUVGenerator.h>
 #include <Urho3D/Graphics/Material.h>
 #include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Glow/LightTracer.h>
@@ -190,6 +191,36 @@ TEST_CASE("Soft shadow of a directional light follows the light rotation")
     const float lit = BakeTexel(*CreateScene(scene, {occluder}), Vector3::ZERO, light).x_;
     CHECK(lit > 0.3f);
     CHECK(lit < 0.7f);
+}
+
+TEST_CASE("Lightmap UV generation keeps the morphs on their vertices")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    GeometryView geometry;
+    geometry.lods_.resize(2);
+    for (GeometryLODView& view : geometry.lods_)
+    {
+        view.primitiveType_ = TRIANGLE_LIST;
+        view.vertexFormat_ = Tests::GetVertexFormat();
+        Tests::AppendQuad(view, Vector3::ZERO, Quaternion::IDENTITY, Vector2::ONE, Color::WHITE);
+        Tests::AppendQuad(view, Vector3::ONE * 5.0f, Quaternion{90.0f, Vector3::UP}, Vector2::ONE * 3.0f, Color::WHITE);
+        // The delta is equal to the position, so it identifies the vertex
+        for (unsigned index : {1u, 6u})
+            view.morphs_[0].push_back(ModelVertexMorph{index, view.vertices_[index].position_.ToVector3()});
+    }
+
+    auto modelView = MakeShared<ModelView>(context);
+    modelView->SetGeometries({geometry});
+    REQUIRE(GenerateLightmapUV(*modelView, {}));
+
+    for (const GeometryLODView& view : modelView->GetGeometries()[0].lods_)
+    {
+        const ModelVertexMorphVector& morphs = view.morphs_.at(0);
+        CHECK(morphs.size() >= 2);
+        for (const ModelVertexMorph& morph : morphs)
+            CHECK(view.vertices_[morph.index_].position_.ToVector3() == morph.positionDelta_);
+    }
 }
 
 #endif
