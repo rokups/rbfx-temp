@@ -4,7 +4,9 @@
 #include "../CommonUtils.h"
 
 #include <Urho3D/Graphics/Animation.h>
+#include <Urho3D/Graphics/Material.h>
 #include <Urho3D/Graphics/Model.h>
+#include <Urho3D/RenderPipeline/ShaderConsts.h>
 #include <Urho3D/Graphics/ModelView.h>
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
@@ -568,4 +570,27 @@ TEST_CASE("glTF importer merges an animation with sparse accessors")
     // The importer mirrors X to convert glTF to left-handed space.
     CHECK(track->keyFrames_[0].value_.GetVector3().Equals(Vector3::ZERO));
     CHECK(track->keyFrames_[1].value_.GetVector3().Equals(Vector3{-1.0f, 0.0f, 0.0f}));
+}
+
+TEST_CASE("glTF importer keeps occlusion out of a material without occlusion")
+{
+    static const ea::string image = R"({"uri":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg=="})";
+    ea::string gltf = MakeTriangleGLTF(R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"})",
+        R"({"attributes":{"POSITION":0},"material":0},{"attributes":{"POSITION":0},"material":1})");
+    gltf.pop_back();
+    gltf += R"(,"images":[)" + image + "," + image + R"(],"textures":[{"source":0},{"source":1}],)"
+        R"("materials":[)"
+        R"({"name":"Plain","pbrMetallicRoughness":{"metallicRoughnessTexture":{"index":0}}},)"
+        R"({"name":"Occluded","pbrMetallicRoughness":{"metallicRoughnessTexture":{"index":0}},)"
+        R"("occlusionTexture":{"index":1}}]})";
+
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    const auto importer = ImportGLTF(context, gltf, GetTestSettings());
+
+    auto plain = cache->GetExistingResource<Material>("Test/Materials/Plain_Lit.xml");
+    auto occluded = cache->GetExistingResource<Material>("Test/Materials/Occluded_Lit.xml");
+    REQUIRE(plain);
+    REQUIRE(occluded);
+    CHECK(plain->GetTexture(ShaderResources::Properties) != occluded->GetTexture(ShaderResources::Properties));
 }

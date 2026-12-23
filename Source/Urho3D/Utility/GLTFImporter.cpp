@@ -2169,35 +2169,11 @@ public:
             throw RuntimeException("Invalid occlusion texture #{} is referenced", occlusionTextureIndex);
 
         const auto key = ea::make_pair(metallicRoughnessTextureIndex, occlusionTextureIndex);
-        const auto partialKeyA = ea::make_pair(metallicRoughnessTextureIndex, -1);
-        const auto partialKeyB = ea::make_pair(-1, occlusionTextureIndex);
 
-        // Try to find exact match
-        auto iter = texturesMRO_.find(key);
+        // Reuse only an exact match. A partial match belongs to a material that must not change.
+        const auto iter = texturesMRO_.find(key);
         if (iter != texturesMRO_.end())
             return iter->second.fakeTexture_;
-
-        // Try to re-purpose partial match A
-        iter = texturesMRO_.find(partialKeyA);
-        if (iter != texturesMRO_.end())
-        {
-            assert(occlusionTextureIndex != -1);
-            const ImportedRMOTexture result = iter->second;
-            texturesMRO_.erase(iter);
-            texturesMRO_.emplace(key, result);
-            return result.fakeTexture_;
-        }
-
-        // Try to re-purpose partial match B
-        iter = texturesMRO_.find(partialKeyB);
-        if (iter != texturesMRO_.end())
-        {
-            assert(metallicRoughnessTextureIndex != -1);
-            const ImportedRMOTexture result = iter->second;
-            texturesMRO_.erase(iter);
-            texturesMRO_.emplace(key, result);
-            return result.fakeTexture_;
-        }
 
         // Create new texture
         const ImportedTexture& referenceTexture = metallicRoughnessTextureIndex >= 0
