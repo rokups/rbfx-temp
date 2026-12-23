@@ -63,6 +63,7 @@ void SceneSelection::Update()
     ea::erase_if(components_, [](Component* component) { return component == nullptr; });
     ea::erase_if(nodesAndScenes_, [](Node* node) { return node == nullptr; });
     ea::erase_if(nodes_, [](Node* node) { return node == nullptr; });
+    ea::erase_if(objects_, [](Object* object) { return object == nullptr; });
 
     // No need to check nodes_ because it is a subset of nodesAndScenes_
     if (components_.size() != componentsSize || nodesAndScenes_.size() != numNodes)
@@ -175,11 +176,12 @@ void SceneSelection::ConvertToNodes()
 
     for (Component* component : components_)
     {
-        if (Node* node = component->GetNode())
+        if (Node* node = component ? component->GetNode() : nullptr)
             InsertNode(node, true);
     }
-    UpdateEffectiveNodes();
     components_.clear();
+    ea::erase_if(objects_, [](Object* object) { return !object || dynamic_cast<Component*>(object); });
+    UpdateEffectiveNodes();
 
     NotifyChanged();
 }

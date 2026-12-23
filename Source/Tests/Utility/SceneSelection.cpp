@@ -46,3 +46,19 @@ TEST_CASE("Scene selection adds many objects with one notification")
     CHECK(batch.GetNodes() == single.GetNodes());
     CHECK(batch.GetEffectiveNodesAndScenes() == single.GetEffectiveNodesAndScenes());
 }
+
+TEST_CASE("Scene selection drops the components after conversion to nodes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Node");
+    Component* component = node->CreateComponent<Light>();
+
+    SceneSelection selection;
+    selection.SetSelected(component, true);
+    selection.ConvertToNodes();
+
+    CHECK_FALSE(selection.IsSelected(static_cast<Object*>(component)));
+    CHECK(selection.IsSelected(static_cast<Object*>(node)));
+    CHECK(selection.GetActiveObject() == node);
+}
