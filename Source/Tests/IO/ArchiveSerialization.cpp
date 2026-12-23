@@ -657,3 +657,18 @@ TEST_CASE("Text archive keeps the precision of floats")
     CHECK(result[1] == value[1]);
     CHECK(result[2] == value[2]);
 }
+
+TEST_CASE("Unknown unsigned enum value is saved as a number")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    static ea::string_view names[] = {"Zero", "One"};
+
+    JSONValue root;
+    {
+        JSONOutputArchive archive{context, root};
+        unsigned value = 1234567;
+        const auto block = archive.OpenUnorderedBlock("root");
+        SerializeEnum<unsigned, unsigned>(archive, "value", value, names);
+    }
+    CHECK(root["value"].GetString() == "1234567");
+}

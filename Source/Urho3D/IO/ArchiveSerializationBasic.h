@@ -161,11 +161,11 @@ template <> struct EnumStringSafeCaster<unsigned>
 {
     ea::span<ea::string_view> enumConstants_{};
 
-    ea::string_view ToArchive(Archive& archive, const char* name, const unsigned& value) const
+    ea::string ToArchive(Archive& archive, const char* name, const unsigned& value) const
     {
         if (value >= enumConstants_.size())
             return ea::to_string(value);
-        return enumConstants_[value];
+        return ea::string{enumConstants_[value]};
     }
 
     unsigned FromArchive(Archive& archive, const char* name, const ea::string& value) const
