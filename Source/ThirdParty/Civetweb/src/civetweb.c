@@ -16253,6 +16253,18 @@ conn->lua_websocket_state = NULL;
 
 
 void
+mg_abort_connection(struct mg_connection *conn) {
+    /* rbfx: unblock a client thread that waits for data */
+    if (conn != NULL) {
+        /* A client connection owns its context. mg_poll checks the flag, also
+         * if the system does not report the shutdown. */
+        conn->phys_ctx->stop_flag = 1;
+        shutdown(conn->client.sock, SHUTDOWN_BOTH);
+    }
+}
+
+
+void
 mg_close_connection(struct mg_connection *conn) {
 #if defined(USE_WEBSOCKET)
     struct mg_context *client_ctx = NULL;

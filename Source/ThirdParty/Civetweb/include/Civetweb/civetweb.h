@@ -1138,6 +1138,11 @@ mg_download(const char *host,
 CIVETWEB_API void mg_close_connection(struct mg_connection *conn);
 
 
+/* rbfx: Shut down the socket of a connection from a different thread. A blocked read returns.
+   The owner of the connection must still call mg_close_connection(). */
+CIVETWEB_API void mg_abort_connection(struct mg_connection *conn);
+
+
 #if defined(MG_LEGACY_INTERFACE) /* 2016-05-14 */
 /* File upload functionality. Each uploaded file gets saved into a temporary
    file and MG_UPLOAD event is sent.

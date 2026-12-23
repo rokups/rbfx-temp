@@ -14,6 +14,8 @@
 #include "Urho3D/IO/VectorBuffer.h"
 #include "Urho3D/Network/URL.h"
 
+struct mg_connection;
+
 namespace Urho3D
 {
 
@@ -74,6 +76,11 @@ public:
     int GetStatusCode() const;
 
 private:
+#ifndef URHO3D_PLATFORM_WEB
+    /// Close the connection and remove it from the destructor's reach.
+    void CloseConnection(mg_connection* connection);
+#endif
+
     /// URL.
     URL url_;
     /// Verb.
@@ -94,6 +101,12 @@ private:
     unsigned readPosition_ = 0;
     /// HTTP response status code, e.g. 200(OK) or 404(NOT_FOUND).
     int statusCode_ = 0;
+#ifndef URHO3D_PLATFORM_WEB
+    /// Connection of the worker thread. Guarded by the mutex.
+    mg_connection* connection_ = nullptr;
+    /// Set by the destructor. Guarded by the mutex.
+    bool isAborted_ = false;
+#endif
 #ifdef URHO3D_PLATFORM_WEB
     /// HTTP request handle.
     void* requestHandle_ = nullptr;

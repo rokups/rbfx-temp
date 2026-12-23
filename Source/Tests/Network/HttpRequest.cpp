@@ -56,4 +56,39 @@ TEST_CASE("HttpRequest sends the query and reads the response in parts")
     CHECK(ea::string(data) == "abcdef");
 }
 
+TEST_CASE("HttpRequest is destroyed while the server is silent")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const int listener = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t addressSize = sizeof(address);
+    REQUIRE(bind(listener, reinterpret_cast<sockaddr*>(&address), addressSize) == 0);
+    REQUIRE(listen(listener, 1) == 0);
+    REQUIRE(getsockname(listener, reinterpret_cast<sockaddr*>(&address), &addressSize) == 0);
+
+    std::thread server([&]
+    {
+        const int client = accept(listener, nullptr, nullptr);
+        const ea::string response = "HTTP/1.0 200 OK\r\n\r\nabc";
+        send(client, response.data(), response.size(), 0);
+        // Keep the connection open until the client closes it.
+        char buffer[1024];
+        while (recv(client, buffer, sizeof(buffer), 0) > 0)
+            ;
+        close(client);
+    });
+
+    auto httpRequest = MakeShared<HttpRequest>(Format("http://127.0.0.1:{}/", ntohs(address.sin_port)));
+    for (unsigned i = 0; i < 1000 && httpRequest->GetState() != HTTP_OPEN; ++i)
+        Time::Sleep(5);
+    CHECK(httpRequest->GetState() == HTTP_OPEN);
+
+    httpRequest = nullptr;
+    server.join();
+    close(listener);
+}
+
 #endif

@@ -14,6 +14,10 @@
 #include <emscripten/fetch.h>
 #else
 #include <Civetweb/civetweb.h>
+#ifndef _WIN32
+#include <pthread.h>
+#include <signal.h>
+#endif
 #endif
 
 #include "Urho3D/DebugNew.h"
@@ -216,6 +220,14 @@ HttpRequest::~HttpRequest()
         emscripten_fetch_close(fetch);
         requestHandle_ = nullptr;
     }
+#else
+    {
+        // The worker thread can wait for the server without a timeout.
+        MutexLock lock(mutex_);
+        isAborted_ = true;
+        if (connection_)
+            mg_abort_connection(connection_);
+    }
 #endif
     Stop();
 }
@@ -224,6 +236,14 @@ void HttpRequest::ThreadFunction()
 {
 #ifndef URHO3D_PLATFORM_WEB
     URHO3D_PROFILE_THREAD("HttpRequest Thread");
+
+#ifndef _WIN32
+    // The destructor shuts down the socket. A write to it, for example "close_notify" of TLS, must not kill the process.
+    sigset_t blockedSignals;
+    sigemptyset(&blockedSignals);
+    sigaddset(&blockedSignals, SIGPIPE);
+    pthread_sigmask(SIG_BLOCK, &blockedSignals, nullptr);
+#endif
 
     char errorBuffer[ERROR_BUFFER_SIZE];
     char readBuffer[READ_BUFFER_SIZE];
@@ -254,6 +274,16 @@ void HttpRequest::ThreadFunction()
 
     if (connection)
     {
+        {
+            MutexLock lock(mutex_);
+            if (isAborted_)
+            {
+                mg_close_connection(connection);
+                return;
+            }
+            connection_ = connection;
+        }
+
         if (!postData_.empty())
             headersStr += Format("Content-Length: {}\r\n", postData_.length());
 
@@ -266,7 +296,7 @@ void HttpRequest::ThreadFunction()
 
         if (mg_get_response(connection, errorBuffer, sizeof(errorBuffer), -1) < 0)
         {
-            mg_close_connection(connection);
+            CloseConnection(connection);
             connection = nullptr;
         }
     }
@@ -302,13 +332,24 @@ void HttpRequest::ThreadFunction()
         statusCode_ = response->status_code;
     }
     // Close the connection
-    mg_close_connection(connection);
+    CloseConnection(connection);
     {
         MutexLock lock(mutex_);
         state_ = HTTP_CLOSED;
     }
 #endif  // URHO3D_PLATFORM_WEB
 }
+
+#ifndef URHO3D_PLATFORM_WEB
+void HttpRequest::CloseConnection(mg_connection* connection)
+{
+    {
+        MutexLock lock(mutex_);
+        connection_ = nullptr;
+    }
+    mg_close_connection(connection);
+}
+#endif
 
 unsigned HttpRequest::Read(void* dest, unsigned size)
 {
