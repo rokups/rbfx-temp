@@ -182,6 +182,7 @@ void ShadowSplitProcessor::FinalizeShadow(const ShadowMapRegion& shadowMap, unsi
 
     const auto shadowMapWidth = static_cast<float>(shadowMap_.rect_.Width());
     const LightType lightType = light_->GetLightType();
+    shadowMapPadding_ = ea::min(4u, 1 + pcfKernelSize / 2);
 
     if (lightType == LIGHT_DIRECTIONAL)
     {
@@ -195,7 +196,6 @@ void ShadowSplitProcessor::FinalizeShadow(const ShadowMapRegion& shadowMap, unsi
         AdjustDirectionalLightCamera(shadowBox, shadowMapWidth);
     }
 
-    shadowMapPadding_ = ea::min(4u, 1 + pcfKernelSize / 2);
     const float effectiveShadowMapWidth = shadowMapWidth - 2.0f * shadowMapPadding_;
     shadowCamera_->SetZoom(effectiveShadowMapWidth / shadowMapWidth);
 
@@ -291,7 +291,7 @@ void ShadowSplitProcessor::AdjustDirectionalLightCamera(const BoundingBox& light
     {
         const Vector3 lightSpacePosition(lightRotation.Inverse() * shadowCameraNode_->GetWorldPosition());
         // Take into account that shadow map border will not be used
-        const float invActualSize = 1.0f / (shadowMapSize - 2.0f);
+        const float invActualSize = 1.0f / (shadowMapSize - 2.0f * shadowMapPadding_);
         const Vector2 texelSize(viewSize.x_ * invActualSize, viewSize.y_ * invActualSize);
         const Vector3 snap(-fmodf(lightSpacePosition.x_, texelSize.x_), -fmodf(lightSpacePosition.y_, texelSize.y_), 0.0f);
         shadowCameraNode_->Translate(lightRotation * snap, TS_WORLD);
