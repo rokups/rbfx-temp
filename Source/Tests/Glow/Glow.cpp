@@ -8,6 +8,8 @@
 
 #include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
+#include <Urho3D/Glow/LightTracer.h>
+#include <Urho3D/Glow/RaytracerScene.h>
 #include <Urho3D/Graphics/Octree.h>
 #include <Urho3D/Graphics/StaticModel.h>
 #include <Urho3D/Scene/Scene.h>
@@ -70,6 +72,26 @@ TEST_CASE("Light baker collector skips a static model without a model")
         CHECK(collector.GetGeometriesInBoundingBox(chunk, everything).empty());
     }
     collector.UnlockScene();
+}
+
+TEST_CASE("Light tracer skips geometry that the raytracer scene does not have")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto raytracerScene = CreateRaytracingScene(context, {}, 1, nullptr);
+    const ea::vector<unsigned> mapping{M_MAX_UNSIGNED, M_MAX_UNSIGNED};
+
+    LightmapChartGeometryBuffer geometryBuffer = CreateFlatChart();
+    ea::fill(geometryBuffer.lightMasks_.begin(), geometryBuffer.lightMasks_.end(), M_MAX_UNSIGNED);
+    PreprocessGeometryBuffer(geometryBuffer, *raytracerScene, mapping, {});
+
+    BakedLight light;
+    light.lightMask_ = M_MAX_UNSIGNED;
+    light.lightMode_ = LM_BAKED;
+    light.color_ = Color::WHITE;
+    light.direction_ = Vector3::FORWARD;
+    LightmapChartBakedDirect bakedDirect{16};
+    BakeDirectLightForCharts(bakedDirect, geometryBuffer, *raytracerScene, mapping, light, {});
+    CHECK(bakedDirect.directLight_[0] == Vector3::ZERO);
 }
 
 #endif

@@ -121,35 +121,27 @@ ea::vector<unsigned> CreateGeometryMapping(
     const GeometryIDToObjectMappingVector& idToObject, const ea::vector<RaytracerGeometry>& raytracerGeometries)
 {
     ea::vector<RaytracerGeometry> raytracerGeometriesSorted = raytracerGeometries;
-    bool matching = idToObject.size() <= raytracerGeometriesSorted.size() + 1;
-    if (matching)
+    ea::sort(raytracerGeometriesSorted.begin(), raytracerGeometriesSorted.end(), CompareRaytracerGeometryByObject);
+
+    // Objects that the raytracer cannot load stay unmapped
+    ea::vector<unsigned> geometryBufferToRaytracerGeometry;
+    geometryBufferToRaytracerGeometry.resize(idToObject.size(), M_MAX_UNSIGNED);
+    bool matching = true;
+    for (unsigned i = 1; i < idToObject.size(); ++i)
     {
-        ea::sort(raytracerGeometriesSorted.begin(), raytracerGeometriesSorted.end(), CompareRaytracerGeometryByObject);
-        for (unsigned i = 1; i < idToObject.size(); ++i)
-        {
-            const RaytracerGeometry& raytracerGeometry = raytracerGeometriesSorted[i - 1];
-            const GeometryIDToObjectMapping& mapping = idToObject[i];
-            if (raytracerGeometry.objectIndex_ != mapping.objectIndex_
-                || raytracerGeometry.geometryIndex_ != mapping.geometryIndex_
-                || raytracerGeometry.lodIndex_ != mapping.lodIndex_)
-            {
-                matching = false;
-                break;
-            }
-        }
+        const GeometryIDToObjectMapping& mapping = idToObject[i];
+        const RaytracerGeometry key{mapping.objectIndex_, mapping.geometryIndex_, mapping.lodIndex_};
+        const auto iter = ea::lower_bound(raytracerGeometriesSorted.begin(), raytracerGeometriesSorted.end(), key,
+            CompareRaytracerGeometryByObject);
+        if (iter != raytracerGeometriesSorted.end() && !CompareRaytracerGeometryByObject(key, *iter))
+            geometryBufferToRaytracerGeometry[i] = iter->raytracerGeometryId_;
+        else
+            matching = false;
     }
 
     if (!matching)
     {
         URHO3D_LOGERROR("Cannot match raytracer geometries with lightmap G-Buffer");
-    }
-
-    ea::vector<unsigned> geometryBufferToRaytracerGeometry;
-    geometryBufferToRaytracerGeometry.resize(idToObject.size(), M_MAX_UNSIGNED);
-    if (matching)
-    {
-        for (unsigned i = 1; i < idToObject.size(); ++i)
-            geometryBufferToRaytracerGeometry[i] = raytracerGeometriesSorted[i - 1].raytracerGeometryId_;
     }
 
     return geometryBufferToRaytracerGeometry;

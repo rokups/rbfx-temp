@@ -423,6 +423,8 @@ struct ChartDirectTracingKernel
 
         // Initialize per-element data in ray context
         const unsigned raytracerGeometryId = (*geometryBufferToRaytracer_)[geometryId];
+        if (raytracerGeometryId == M_MAX_UNSIGNED)
+            return false;
         rayContext.currentGeometry_ = &(*raytracerGeometries_)[raytracerGeometryId];
 
         // Initialize current geometry data
@@ -685,6 +687,9 @@ struct ChartIndirectTracingKernel
 
         // Fallback to light probes if has LODs
         const unsigned raytracerGeometryId = (*geometryBufferToRaytracer_)[geometryId];
+        if (raytracerGeometryId == M_MAX_UNSIGNED)
+            return false;
+
         const RaytracerGeometry& raytracerGeometry = (*raytracerGeometries_)[raytracerGeometryId];
 
         if (raytracerGeometry.numLods_ > 1)
@@ -940,7 +945,7 @@ void PreprocessGeometryBuffer(LightmapChartGeometryBuffer& geometryBuffer,
         for (unsigned i = fromIndex; i < toIndex; ++i)
         {
             const unsigned geometryId = geometryBuffer.geometryIds_[i];
-            if (!geometryId)
+            if (!geometryId || geometryBufferToRaytracer[geometryId] == M_MAX_UNSIGNED)
                 continue;
 
             rayContext.currentGeometry_ = &raytracerGeometries[geometryBufferToRaytracer[geometryId]];
