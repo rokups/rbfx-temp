@@ -1,0 +1,15 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/Math/Ray.h>
+#include <Urho3D/Math/Sphere.h>
+
+TEST_CASE("Ray does not hit a sphere behind the origin")
+{
+    const Ray ray{Vector3::ZERO, Vector3::FORWARD};
+    CHECK(ray.HitDistance(Sphere{{0.0f, 0.0f, -10.0f}, 1.0f}) == M_INFINITY);
+    CHECK(ray.HitDistance(Sphere{{0.0f, 0.0f, 10.0f}, 1.0f}) == Catch::Approx(9.0f));
+}

@@ -204,10 +204,8 @@ float Ray::HitDistance(const Sphere& sphere) const
     // Get the nearer solution
     float dSqrt = sqrtf(d);
     float dist = (-b - dSqrt) / (2.0f * a);
-    if (dist >= 0.0f)
-        return dist;
-    else
-        return (-b + dSqrt) / (2.0f * a);
+    // The origin is outside, so a negative nearer solution means the sphere is behind
+    return dist >= 0.0f ? dist : M_INFINITY;
 }
 
 float Ray::HitDistance(const Vector3& v0, const Vector3& v1, const Vector3& v2, Vector3* outNormal, Vector3* outBary) const
