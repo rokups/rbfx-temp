@@ -7,6 +7,7 @@
 
 #include "Urho3D/Container/Ptr.h"
 #include "Urho3D/Core/Mutex.h"
+#include "Urho3D/Core/Timer.h"
 #include "Urho3D/IO/File.h"
 #include "Urho3D/IO/FileIdentifier.h"
 #include "Urho3D/IO/ScanFlags.h"
@@ -239,7 +240,7 @@ private:
     /// How many milliseconds maximum per frame to spend on finishing background loaded resources.
     int finishBackgroundResourcesMs_;
     /// List of resources that will not be auto-reloaded if reloading event triggers.
-    ea::vector<ea::string> ignoreResourceAutoReload_;
+    ea::vector<ea::pair<ea::string, Timer>> ignoreResourceAutoReload_;
 
     /// Whether resource reloading is suspended.
     bool resourceReloadSuspended_{};

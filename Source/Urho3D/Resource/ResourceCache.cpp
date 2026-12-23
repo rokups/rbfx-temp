@@ -783,7 +783,11 @@ void ResourceCache::HandleFileChanged(StringHash eventType, VariantMap& eventDat
 {
     const auto& fileName = eventData[FileChanged::P_RESOURCENAME].GetString();
 
-    auto it = ignoreResourceAutoReload_.find(fileName);
+    // An entry without a file event expires, so it does not hide a later change. The limit is above the watcher delay.
+    ea::erase_if(ignoreResourceAutoReload_, [](auto& entry) { return entry.second.GetMSec(false) > 10000; });
+
+    const auto it = ea::find_if(ignoreResourceAutoReload_.begin(), ignoreResourceAutoReload_.end(),
+        [&](const auto& entry) { return entry.first == fileName; });
     if (it != ignoreResourceAutoReload_.end())
     {
         ignoreResourceAutoReload_.erase(it);
@@ -876,7 +880,7 @@ ea::string ResourceCache::PrintResources(const ea::string& typeName) const
 
 void ResourceCache::IgnoreResourceReload(const ea::string& name)
 {
-    ignoreResourceAutoReload_.emplace_back(name);
+    ignoreResourceAutoReload_.emplace_back(name, Timer{});
 }
 
 void ResourceCache::IgnoreResourceReload(const Resource* resource)
