@@ -129,8 +129,6 @@ bool TetrahedralMeshSurface::IsClosedSurface() const
 void TetrahedralMesh::Define(ea::span<const Vector3> positions)
 {
     BoundingBox boundingBox(positions.data(), positions.size());
-    const Vector3 size = boundingBox.Size();
-    const float maxSize = ea::max({ 1.0f, size.x_, size.y_, size.z_ });
     boundingBox.min_ -= Vector3::ONE;
     boundingBox.max_ += Vector3::ONE;
     InitializeSuperMesh(boundingBox);
