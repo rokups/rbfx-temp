@@ -519,3 +519,75 @@ TEST_CASE("Removed animation triggers stay removed after save")
     fs->Delete(fileName);
     fs->Delete(sidecarName);
 }
+
+TEST_CASE("Morph deltas of two vertex buffers are merged per vertex")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto makeVertexBuffer = [&](VertexElementSemantic semantic)
+    {
+        auto vertexBuffer = MakeShared<VertexBuffer>(context);
+        vertexBuffer->SetShadowed(true);
+        vertexBuffer->SetSize(3, {VertexElement{TYPE_VECTOR3, semantic}});
+        const Vector3 data[3]{};
+        vertexBuffer->Update(data);
+        return vertexBuffer;
+    };
+    const ea::vector<SharedPtr<VertexBuffer>> vertexBuffers{
+        makeVertexBuffer(SEM_POSITION), makeVertexBuffer(SEM_NORMAL)};
+
+    auto indexBuffer = MakeShared<IndexBuffer>(context);
+    indexBuffer->SetShadowed(true);
+    indexBuffer->SetSize(3, false);
+    const unsigned short indices[3]{0, 1, 2};
+    indexBuffer->Update(indices);
+
+    auto geometry = MakeShared<Geometry>(context);
+    geometry->SetNumVertexBuffers(2);
+    geometry->SetVertexBuffer(0, vertexBuffers[0]);
+    geometry->SetVertexBuffer(1, vertexBuffers[1]);
+    geometry->SetIndexBuffer(indexBuffer);
+    geometry->SetDrawRange(TRIANGLE_LIST, 0, 3, 0, 3);
+
+    const auto makeMorphBuffer = [](VertexMaskFlags elementMask)
+    {
+        VectorBuffer data;
+        for (unsigned i = 0; i < 3; ++i)
+        {
+            data.WriteUInt(i);
+            data.WriteVector3(Vector3::ONE);
+        }
+
+        VertexBufferMorph result;
+        result.elementMask_ = elementMask;
+        result.vertexCount_ = 3;
+        result.dataSize_ = data.GetSize();
+        result.morphData_ = ea::shared_array<unsigned char>(new unsigned char[data.GetSize()]);
+        ea::copy_n(data.GetData(), data.GetSize(), result.morphData_.get());
+        return result;
+    };
+    ModelMorph morph;
+    morph.name_ = "Morph";
+    morph.buffers_[0] = makeMorphBuffer(MASK_POSITION);
+    morph.buffers_[1] = makeMorphBuffer(MASK_NORMAL);
+
+    auto model = MakeShared<Model>(context);
+    model->SetVertexBuffers(vertexBuffers, {}, {});
+    model->SetIndexBuffers({indexBuffer});
+    model->SetNumGeometries(1);
+    model->SetGeometry(0, 0, geometry);
+    model->SetMorphs({morph});
+
+    auto modelView = MakeShared<ModelView>(context);
+    REQUIRE(modelView->ImportModel(model));
+
+    const auto& morphs = modelView->GetGeometries()[0].lods_[0].morphs_;
+    REQUIRE(morphs.size() == 1);
+    const ModelVertexMorphVector& deltas = morphs.begin()->second;
+    REQUIRE(deltas.size() == 3);
+    for (const ModelVertexMorph& delta : deltas)
+    {
+        CHECK(delta.positionDelta_ == Vector3::ONE);
+        CHECK(delta.normalDelta_ == Vector3::ONE);
+    }
+}

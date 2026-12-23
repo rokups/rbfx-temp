@@ -1232,11 +1232,11 @@ bool ModelView::ImportModel(const Model* model)
             // Cleanup morphs
             for (auto& [morphIndex, morphVector] : geometry.morphs_)
             {
-                static const auto isEqual = [](const ModelVertexMorph& lhs, const ModelVertexMorph& rhs)
+                static const auto isLess = [](const ModelVertexMorph& lhs, const ModelVertexMorph& rhs)
                 {
-                    return lhs.index_ == rhs.index_;
+                    return lhs.index_ < rhs.index_;
                 };
-                ea::stable_sort(morphVector.begin(), morphVector.end(), isEqual);
+                ea::stable_sort(morphVector.begin(), morphVector.end(), isLess);
 
                 ModelVertexMorphVector newMorphVector;
                 for (const ModelVertexMorph& vertexMorph : morphVector)
