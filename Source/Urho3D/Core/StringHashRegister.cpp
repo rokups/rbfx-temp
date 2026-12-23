@@ -41,7 +41,7 @@ StringHash StringHashRegister::RegisterString(const StringHash& hash, ea::string
     else if (ea::string_view(iter->second) != string)
     {
         URHO3D_LOGWARNINGF("StringHash collision detected! Both \"%s\" and \"%s\" have hash #%s",
-            string, iter->second.c_str(), hash.ToString().c_str());
+            ea::string(string).c_str(), iter->second.c_str(), hash.ToString().c_str());
     }
 
     if (mutex_)
