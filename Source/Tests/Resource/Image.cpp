@@ -210,4 +210,18 @@ TEST_CASE("ATI2 images are recognized and decompressed")
     }
 }
 
+TEST_CASE("Converted DDS image reports its memory use")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    VectorBuffer buffer = MakeDDS(2, 2, 1, false);
+    // Swap the red and blue masks, so that the loader converts the pixels
+    auto& ddsd = *reinterpret_cast<DDSurfaceDesc2*>(buffer.GetModifiableData() + 4);
+    ea::swap(ddsd.ddpfPixelFormat_.dwRBitMask_, ddsd.ddpfPixelFormat_.dwBBitMask_);
+    MemoryBuffer source(buffer.GetBuffer());
+    Image image(context);
+    REQUIRE(image.Load(source));
+    CHECK(image.GetMemoryUse() == 2 * 2 * 4);
+}
+
 } // namespace Tests
