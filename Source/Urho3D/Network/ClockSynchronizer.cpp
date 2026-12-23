@@ -56,7 +56,7 @@ void FilteredUint::Filter()
     for (int offset : offsets_)
         varianceAccum += (offset - meanOffset) * (offset - meanOffset);
 
-    const double deviation = std::sqrt(varianceAccum) / (offsets_.size() - 1);
+    const double deviation = std::sqrt(varianceAccum / (offsets_.size() - 1));
 
     double averageAccum = 0.0;
     unsigned averageCount = 0;

@@ -205,3 +205,13 @@ TEST_CASE("System clock is perfectly synchronized on good connection")
     REQUIRE(*minPingOnClient >= 180);
     REQUIRE(*maxPingOnClient <= 200);
 }
+
+TEST_CASE("FilteredUint keeps values within one standard deviation")
+{
+    FilteredUint filtered(10);
+    for (unsigned i = 0; i < 10; ++i)
+        filtered.AddValue(i % 2 == 0 ? 1000 : 1010);
+
+    CHECK(filtered.GetAverageValue() == 1005);
+    CHECK(filtered.GetMaxValue() == 1010);
+}
