@@ -41,3 +41,9 @@ TEST_CASE("Polyhedron clip of a box corner adds a triangle cap")
     polyhedron.Clip(Plane{-Vector3::ONE.Normalized(), Vector3::ONE * 0.8f});
     CHECK(polyhedron.faces_.size() == 7);
 }
+
+TEST_CASE("Transform of an undefined bounding box keeps it undefined")
+{
+    const BoundingBox box = BoundingBox{}.Transformed(Matrix3x4{Vector3::ONE, Quaternion::IDENTITY, 2.0f});
+    CHECK_FALSE(box.Defined());
+}
