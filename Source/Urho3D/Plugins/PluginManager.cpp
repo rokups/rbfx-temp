@@ -672,9 +672,8 @@ StringVector PluginManager::ScanAvailableModules()
 
     for (const ea::string& file : files)
     {
-        // Native plugins will rename main file and append version after base name.
         const ea::string baseName = PathToName(file);
-        if (baseName.empty() || IsDigit(static_cast<unsigned int>(baseName.back())))
+        if (baseName.empty())
             continue;
 
         DynamicLibraryInfo& info = pluginInfoCache_[file];
