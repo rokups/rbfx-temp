@@ -395,7 +395,7 @@ void DefaultRenderPipelineView::Render()
         if (depthPrePass_)
         {
             sceneProcessor_->RenderSceneBatches(
-                "DepthPrePass", camera, depthPrePass_->GetBaseBatches(), {}, frameParameters_);
+                "DepthPrePass", camera, depthPrePass_->GetBaseBatches(), {}, {}, frameParameters_);
         }
     }
 
