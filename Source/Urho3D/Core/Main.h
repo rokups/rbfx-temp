@@ -7,6 +7,8 @@
 
 #include "Urho3D/Core/ProcessUtils.h"
 
+#include <cstdlib>
+
 #if UWP
 #include <wrl.h>
 #endif
@@ -48,7 +50,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE prevInstance, PSTR cmdLine, in
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE prevInstance, PSTR cmdLine, int showCmd) \
 { \
     Urho3D::ParseArguments(GetCommandLineW()); \
-    int exitCode; \
+    int exitCode = EXIT_FAILURE; \
     __try \
     { \
         exitCode = function; \
