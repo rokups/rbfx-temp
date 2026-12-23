@@ -9,6 +9,7 @@
 #include <Urho3D/Graphics/IndexBuffer.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/ModelView.h>
+#include <Urho3D/IO/FileSystem.h>
 
 TEST_CASE("Simple model is constructed and desconstructed")
 {
@@ -468,4 +469,53 @@ TEST_CASE("Mirrored geometry keeps a consistent tangent space")
     const ModelVertex& mirrored = geometries[0].lods_[0].vertices_[0];
     CHECK(mirrored.tangent_ == Vector4{-1.0f, 0.0f, 0.0f, -1.0f});
     CHECK(mirrored.binormal_ == Vector4{-1.0f, 1.0f, 0.0f, 0.0f});
+}
+
+TEST_CASE("Removed animation triggers stay removed after save")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string fileName = fs->GetTemporaryDir() + "rbfx-test-triggers.ani";
+    const ea::string sidecarName = ReplaceExtension(fileName, ".xml");
+
+    const auto load = [&]
+    {
+        auto result = MakeShared<Animation>(context);
+        result->SetName(fileName);
+        CHECK(result->LoadFile(fileName));
+        return result;
+    };
+
+    auto animation = MakeShared<Animation>(context);
+    animation->SetLength(1.0f);
+    animation->AddTrigger(0.5f, false, 42);
+    REQUIRE(animation->SaveFile(fileName));
+
+    auto loaded = load();
+    REQUIRE(loaded->GetTriggers().size() == 1);
+    loaded->RemoveAllTriggers();
+    REQUIRE(loaded->SaveFile(fileName));
+
+    CHECK(load()->GetTriggers().empty());
+
+    // ResetToDefault before the save
+    REQUIRE(animation->SaveFile(fileName));
+    loaded = load();
+    loaded->ResetToDefault();
+    REQUIRE(loaded->SaveFile(fileName));
+    CHECK(load()->GetTriggers().empty());
+
+    // Save to a second path first
+    const ea::string otherName = fs->GetTemporaryDir() + "rbfx-test-triggers-other.ani";
+    REQUIRE(animation->SaveFile(fileName));
+    loaded = load();
+    loaded->RemoveAllTriggers();
+    REQUIRE(loaded->SaveFile(otherName));
+    REQUIRE(loaded->SaveFile(fileName));
+    CHECK(load()->GetTriggers().empty());
+
+    fs->Delete(otherName);
+    fs->Delete(ReplaceExtension(otherName, ".xml"));
+    fs->Delete(fileName);
+    fs->Delete(sidecarName);
 }

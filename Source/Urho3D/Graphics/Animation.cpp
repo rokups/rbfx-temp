@@ -200,6 +200,8 @@ void Animation::LoadVariantTracksFromXML(const XMLElement& source)
 bool Animation::BeginLoad(Deserializer& source)
 {
     ResetToDefault();
+    // Not in ResetToDefault: a save after it must still rewrite the file
+    hasSidecarData_ = false;
 
     auto* cache = GetSubsystem<ResourceCache>();
     unsigned memoryUse = sizeof(Animation);
@@ -323,6 +325,7 @@ bool Animation::BeginLoad(Deserializer& source)
         LoadVariantTracksFromXML(rootElem);
         LoadTriggersFromXML(rootElem);
         SetMetadata(CreateMetadataFromXML(rootElem));
+        hasSidecarData_ = !triggers_.empty() || HasMetadata();
 
         memoryUse += triggers_.size() * sizeof(AnimationTriggerPoint);
         SetMemoryUse(memoryUse);
@@ -407,8 +410,10 @@ bool Animation::Save(Serializer& dest) const
         }
     }
 
-    // If triggers have been defined, write an XML file for them
-    if (!triggers_.empty() || HasMetadata())
+    // If triggers have been defined, write an XML file for them.
+    // Also rewrite the file that had them, or the next load restores the removed data.
+    const bool hasData = !triggers_.empty() || HasMetadata();
+    if (hasData || hasSidecarData_)
     {
         auto vfs = GetSubsystem<VirtualFileSystem>();
         const ea::string xmlName = ReplaceExtension(dest.GetName(), ".xml");
@@ -427,6 +432,7 @@ bool Animation::Save(Serializer& dest) const
             SaveMetadataToXML(rootElem);
 
             xml->Save(*destXmlFile);
+            hasSidecarData_ = true;
         }
         else
             URHO3D_LOGWARNING("Can not save animation trigger data when not saving into a file");
@@ -554,6 +560,7 @@ SharedPtr<Animation> Animation::Clone(const ea::string& cloneName) const
     ret->variantTracks_ = variantTracks_;
     ret->triggers_ = triggers_;
     ret->SetMetadata(GetMetadata());
+    ret->hasSidecarData_ = hasSidecarData_;
     ret->SetMemoryUse(GetMemoryUse());
 
     return ret;

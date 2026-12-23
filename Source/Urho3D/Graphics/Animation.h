@@ -153,6 +153,8 @@ private:
     ea::unordered_map<StringHash, VariantAnimationTrack> variantTracks_;
     /// Animation trigger points.
     ea::vector<AnimationTriggerPoint> triggers_;
+    /// Whether the XML file next to the animation has triggers or metadata of this animation.
+    mutable bool hasSidecarData_{};
 };
 
 }
