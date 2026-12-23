@@ -149,7 +149,7 @@ bool Geometry::SetDrawRange(PrimitiveType type, unsigned indexStart, unsigned in
     vertexStart_ = vertexStart;
     vertexCount_ = vertexCount;
 
-    RecalculatePipelineStateHash();
+    MarkPipelineStateHashDirty();
     return true;
 }
 

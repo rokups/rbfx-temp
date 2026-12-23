@@ -19,3 +19,16 @@ TEST_CASE("Geometry depends on the current index buffer")
     buffer->SetSize(3, true);
     CHECK(geometry->GetPipelineStateHash() != oldHash);
 }
+
+TEST_CASE("Geometry vertex draw range changes the pipeline state hash with the primitive type")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto geometry = MakeShared<Geometry>(context);
+    REQUIRE(geometry->SetDrawRange(TRIANGLE_LIST, 0, 0, 0, 6));
+    const unsigned oldHash = geometry->GetPipelineStateHash();
+
+    REQUIRE(geometry->SetDrawRange(TRIANGLE_LIST, 0, 0, 0, 3));
+    CHECK(geometry->GetPipelineStateHash() == oldHash);
+    REQUIRE(geometry->SetDrawRange(LINE_LIST, 0, 0, 0, 6));
+    CHECK(geometry->GetPipelineStateHash() != oldHash);
+}
