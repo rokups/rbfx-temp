@@ -72,3 +72,14 @@ TEST_CASE("ListView hides a new child below a collapsed ancestor")
     list->Expand(0, true);
     CHECK(child->IsVisible());
 }
+
+TEST_CASE("Tree ListView accepts a child added to the container directly")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 0, true);
+
+    list->GetContentElement()->CreateChild<Text>();
+    list->GetContentElement()->UpdateLayout();
+
+    CHECK(list->GetNumItems() == 1);
+}

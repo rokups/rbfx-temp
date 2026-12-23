@@ -90,6 +90,9 @@ public:
         {
             const IntVector2& position = children_[i]->GetPosition();
             auto* overlay = overlayContainer_->GetChildStaticCast<CheckBox>(i);
+            // A child added through UIElement, not through InsertItem, has no overlay
+            if (!overlay)
+                continue;
             bool visible = children_[i]->IsVisible() && GetItemHierarchyParent(children_[i]);
             overlay->SetVisible(visible);
             if (visible)
