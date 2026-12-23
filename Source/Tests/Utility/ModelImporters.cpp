@@ -521,3 +521,51 @@ TEST_CASE("glTF importer closes a line loop to the first index")
     REQUIRE(indices.size() == 4);
     CHECK(indices.back() == indices.front());
 }
+
+TEST_CASE("glTF importer merges an animation with sparse accessors")
+{
+    // The buffer has the key times 0 and 1, the sparse index 1 and the sparse value (1, 0, 0).
+    static const ea::string animation = R"({"asset":{"version":"2.0"},)"
+        R"("buffers":[{"byteLength":24,"uri":"data:application/octet-stream;base64,AAAAAAAAgD8BAAAAAACAPwAAAAAAAAAA"}],)"
+        R"("bufferViews":[{"buffer":0,"byteLength":8},{"buffer":0,"byteOffset":8,"byteLength":2},)"
+        R"({"buffer":0,"byteOffset":12,"byteLength":12}],)"
+        R"("accessors":[{"bufferView":0,"componentType":5126,"count":2,"type":"SCALAR","min":[0],"max":[1]},)"
+        R"({"componentType":5126,"count":2,"type":"VEC3","sparse":{"count":1,)"
+        R"("indices":{"bufferView":1,"componentType":5123},"values":{"bufferView":2}}}],)"
+        R"("nodes":[{"name":"Bone"}],)"
+        R"("animations":[{"samplers":[{"input":0,"output":1}],)"
+        R"("channels":[{"sampler":0,"target":{"node":0,"path":"translation"}}]}]})";
+
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    ea::string primary = MakeTriangleGLTF(
+        R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"})", R"({"attributes":{"POSITION":0}})");
+    primary.replace(R"([{"mesh":0}],"scenes":[{"nodes":[0]}])",
+        R"([{"mesh":0},{"name":"Bone"}],"scenes":[{"nodes":[0,1]}])");
+
+    const ea::string primaryFile = fs->GetTemporaryDir() + "rbfx-test-gltf-primary.gltf";
+    const ea::string animationFile = fs->GetTemporaryDir() + "rbfx-test-gltf-animation.gltf";
+    for (const auto& [fileName, text] : {ea::make_pair(primaryFile, primary), ea::make_pair(animationFile, animation)})
+    {
+        File file{context, fileName, FILE_WRITE};
+        REQUIRE(file.Write(text.data(), text.size()) == text.size());
+    }
+
+    auto importer = MakeShared<GLTFImporter>(context, GetTestSettings());
+    REQUIRE(importer->LoadFile(primaryFile));
+    REQUIRE(importer->MergeFile(animationFile, "Move"));
+    REQUIRE(importer->Process("", "Test/", nullptr));
+    fs->Delete(primaryFile);
+    fs->Delete(animationFile);
+
+    auto result = cache->GetExistingResource<Animation>("Test/Animations/Move.ani");
+    REQUIRE(result);
+    const VariantAnimationTrack* track = FindVariantTrack(*result, "Position");
+    REQUIRE(track);
+    REQUIRE(track->keyFrames_.size() == 2);
+    // The importer mirrors X to convert glTF to left-handed space.
+    CHECK(track->keyFrames_[0].value_.GetVector3().Equals(Vector3::ZERO));
+    CHECK(track->keyFrames_[1].value_.GetVector3().Equals(Vector3{-1.0f, 0.0f, 0.0f}));
+}

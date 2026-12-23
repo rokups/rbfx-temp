@@ -334,7 +334,16 @@ void MergeModels(tg::Model& outputModel, tg::Model&& inputModel, ea::optional<ea
     for (std::vector<tinygltf::Accessor>::size_type i = startAccessorIndex; i < outputModel.accessors.size(); ++i)
     {
         tg::Accessor& accessor = outputModel.accessors[i];
-        accessor.bufferView += startBufferViewIndex;
+        // -1 means that there is no buffer view, keep it
+        if (accessor.bufferView >= 0)
+            accessor.bufferView += startBufferViewIndex;
+        if (accessor.sparse.isSparse)
+        {
+            if (accessor.sparse.indices.bufferView >= 0)
+                accessor.sparse.indices.bufferView += startBufferViewIndex;
+            if (accessor.sparse.values.bufferView >= 0)
+                accessor.sparse.values.bufferView += startBufferViewIndex;
+        }
     }
 
     // Consume and patch animations
