@@ -195,7 +195,7 @@ public:
     ~ServerReplicator() override;
 
     void AddConnection(ReplicatedPeerPtr connection);
-    void RemoveConnection(ReplicatedPeerPtr connection);
+    void RemoveConnection(ReplicatedPeer* connection);
     bool ProcessMessage(ReplicatedPeer* connection, NetworkMessageId messageId, MemoryBuffer& messageData);
     void ProcessSceneUpdate(StringHash eventType);
     void ReportInputLoss(ReplicatedPeer* connection, float percentLoss);

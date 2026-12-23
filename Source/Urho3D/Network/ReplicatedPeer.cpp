@@ -37,6 +37,7 @@ ReplicatedPeer::ReplicatedPeer(NetworkConnection* connection, const ReplicatedPe
 
 ReplicatedPeer::~ReplicatedPeer()
 {
+    SetReplicationManager(nullptr);
     URHO3D_LOGINFO("Replicated peer #{} is destroyed", GetObjectID());
 }
 
@@ -47,8 +48,9 @@ void ReplicatedPeer::SetReplicationManager(ReplicationManager* replicationManage
     if (replicationManager_ == replicationManager)
         return;
 
-    // Remove active connection from the old replication manager
-    if (replicationManager_ && connection_->IsConnected())
+    // Remove active connection from the old replication manager.
+    // Do not touch the connection of a detached peer, the connection can be destroyed already.
+    if (isAttached_)
         OnDisconnected();
 
     replicationManager_ = replicationManager;
@@ -104,6 +106,7 @@ void ReplicatedPeer::OnConnected()
     if (!replicationManager_)
         return;
 
+    isAttached_ = true;
     if (replicationManager_->IsServer())
     {
         URHO3D_LOGINFO("Replicated peer #{} is attached to server-side scene", GetObjectID());
@@ -120,10 +123,12 @@ void ReplicatedPeer::OnDisconnected()
 {
     URHO3D_ASSERT(connection_);
 
+    isAttached_ = false;
     if (!replicationManager_)
         return;
 
-    replicationManager_->DropConnection(AsSharedPtr());
+    // Do not make a shared pointer here. This also runs while the connection is destroyed.
+    replicationManager_->DropConnection(this);
     URHO3D_LOGINFO("Replicated peer #{} is detached from the scene", GetObjectID());
 }
 

@@ -10,6 +10,7 @@
 #include <Urho3D/Graphics/StaticModel.h>
 #include <Urho3D/Network/Network.h>
 #include <Urho3D/Network/NetworkEvents.h>
+#include <Urho3D/Network/ReplicatedPeer.h>
 #include <Urho3D/Physics/PhysicsEvents.h>
 #include <Urho3D/Physics/PhysicsWorld.h>
 #include <Urho3D/Scene/PrefabResource.h>
@@ -21,6 +22,9 @@
 #include <Urho3D/Replica/NetworkValue.h>
 #include <Urho3D/Replica/ReplicatedParent.h>
 #include <Urho3D/Replica/ReplicatedTransform.h>
+#include <Urho3D/Replica/ServerReplicator.h>
+
+#include <EASTL/unique_ptr.h>
 
 namespace
 {
@@ -535,4 +539,30 @@ TEST_CASE("Ownership is consistent on server and on clients")
     REQUIRE(serverReplicator->GetNetworkObjectOwnedByConnection(sim.GetServerToClientConnection(clientScenes[1])) == nullptr);
     REQUIRE(serverReplicator->GetNetworkObjectOwnedByConnection(sim.GetServerToClientConnection(clientScenes[2])) == nullptr);
 
+}
+
+TEST_CASE("Destroyed replicated peer leaves the server replicator")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto replicationManager = scene->CreateComponent<ReplicationManager>();
+    replicationManager->StartServer();
+
+    auto connection = MakeShared<Tests::ManualConnection>(context, 0);
+    auto peer = ea::make_unique<ReplicatedPeer>(connection);
+    peer->SetReplicationManager(replicationManager);
+    ServerReplicator* replicator = replicationManager->GetServerReplicator();
+    REQUIRE(replicator->GetDebugInfo().contains("Connection #"));
+    peer = nullptr;
+
+    // The replicator must not use the destroyed peer in the next updates.
+    Tests::RunFrame(context, 1.0f);
+    CHECK_FALSE(replicator->GetDebugInfo().contains("Connection #"));
+
+    // An explicit removal before the destruction is valid.
+    peer = ea::make_unique<ReplicatedPeer>(connection);
+    peer->SetReplicationManager(replicationManager);
+    replicator->RemoveConnection(peer.get());
+    peer = nullptr;
+    CHECK_FALSE(replicator->GetDebugInfo().contains("Connection #"));
 }

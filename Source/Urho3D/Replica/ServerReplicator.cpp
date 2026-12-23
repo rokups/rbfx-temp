@@ -708,15 +708,12 @@ void ServerReplicator::AddConnection(ReplicatedPeerPtr connection)
     URHO3D_LOGINFO("Connection {} is added", connection->ToString());
 }
 
-void ServerReplicator::RemoveConnection(ReplicatedPeerPtr connection)
+void ServerReplicator::RemoveConnection(ReplicatedPeer* connection)
 {
-    if (!connections_.contains(connection))
-    {
-        URHO3D_ASSERTLOG(0, "Connection {} is not added", connection->ToString());
+    // A peer that was removed by hand removes itself again when it is destroyed.
+    if (!connections_.erase(connection))
         return;
-    }
 
-    connections_.erase(connection);
     URHO3D_LOGINFO("Connection {} is removed", connection->ToString());
 }
 

@@ -94,6 +94,8 @@ private:
     Listener listener_;
     IDFamily<ReplicatedPeer> idFamily_{};
     WeakPtr<ReplicationManager> replicationManager_;
+    /// Whether the replication manager knows this peer.
+    bool isAttached_{};
 };
 
 }; // namespace Urho3D

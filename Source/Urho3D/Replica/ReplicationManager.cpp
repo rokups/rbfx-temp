@@ -409,11 +409,11 @@ bool ReplicationManager::ProcessMessage(
     return false;
 }
 
-void ReplicationManager::DropConnection(ReplicatedPeerPtr connection)
+void ReplicationManager::DropConnection(ReplicatedPeer* connection)
 {
     if (server_)
         server_->RemoveConnection(connection);
-    else if (client_ && client_->peer_ == connection)
+    else if (client_ && client_->peer_.Get() == connection)
         StartStandalone();
 }
 

@@ -90,7 +90,7 @@ public:
     /// Process network message either as client or as server.
     bool ProcessMessage(ReplicatedPeer* connection, NetworkMessageId messageId, MemoryBuffer& messageData);
     /// Process connection dropped. Removes client connection for server, converts scene to standalone for client.
-    void DropConnection(ReplicatedPeerPtr connection);
+    void DropConnection(ReplicatedPeer* connection);
 
     /// Attributes.
     /// @{
