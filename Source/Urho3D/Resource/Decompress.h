@@ -20,9 +20,11 @@ URHO3D_API void DecompressImagePVRTC(unsigned char* rgba, const void* blocks, in
 
 /// Returns whether flipping is implemented for texture format.
 URHO3D_API bool IsFlipBlockImplemented(TextureFormat format);
-/// Flip a compressed block vertically.
-URHO3D_API void FlipBlockVertical(unsigned char* dest, const unsigned char* src, TextureFormat format);
-/// Flip a compressed block horizontally.
-URHO3D_API void FlipBlockHorizontal(unsigned char* dest, const unsigned char* src, TextureFormat format);
+/// Flip a compressed block vertically. `height` is the number of rows that hold image pixels.
+URHO3D_API void FlipBlockVertical(
+    unsigned char* dest, const unsigned char* src, TextureFormat format, unsigned height = 4);
+/// Flip a compressed block horizontally. `width` is the number of columns that hold image pixels.
+URHO3D_API void FlipBlockHorizontal(
+    unsigned char* dest, const unsigned char* src, TextureFormat format, unsigned width = 4);
 
 }

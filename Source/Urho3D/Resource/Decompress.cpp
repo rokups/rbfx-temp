@@ -799,56 +799,56 @@ bool IsFlipBlockImplemented(TextureFormat format)
     }
 }
 
-void FlipBlockVertical(unsigned char* dest, const unsigned char* src, TextureFormat format)
+/// Mirror a bit field of 4x4 pixels. Only the first `size` rows or columns hold pixels of the image.
+static void FlipBits(
+    unsigned char* dest, const unsigned char* src, unsigned bitsPerPixel, unsigned size, bool isVertical)
+{
+    const unsigned numBytes = 16 * bitsPerPixel / 8;
+    unsigned long long source = 0;
+    for (unsigned i = 0; i < numBytes; ++i)
+        source |= static_cast<unsigned long long>(src[i]) << (8 * i);
+
+    const unsigned long long mask = (1ull << bitsPerPixel) - 1;
+    unsigned long long result = 0;
+    for (unsigned y = 0; y < 4; ++y)
+    {
+        for (unsigned x = 0; x < 4; ++x)
+        {
+            const unsigned sourceX = !isVertical && x < size ? size - 1 - x : x;
+            const unsigned sourceY = isVertical && y < size ? size - 1 - y : y;
+            result |= ((source >> ((sourceY * 4 + sourceX) * bitsPerPixel)) & mask) << ((y * 4 + x) * bitsPerPixel);
+        }
+    }
+
+    for (unsigned i = 0; i < numBytes; ++i)
+        dest[i] = static_cast<unsigned char>(result >> (8 * i));
+}
+
+static void FlipBlock(
+    unsigned char* dest, const unsigned char* src, TextureFormat format, unsigned size, bool isVertical)
 {
     switch (format)
     {
     case TextureFormat::TEX_FORMAT_RGBA8_UNORM:
-        for (unsigned i = 0; i < 4; ++i)
-            dest[i] = src[i];
+        memcpy(dest, src, 4);
         break;
 
     case TextureFormat::TEX_FORMAT_BC1_UNORM:
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            dest[i] = src[i];
-            dest[i + 4] = src[7 - i];
-        }
+        memcpy(dest, src, 4);
+        FlipBits(dest + 4, src + 4, 2, size, isVertical);
         break;
 
     case TextureFormat::TEX_FORMAT_BC2_UNORM:
-        for (unsigned i = 0; i < 8; i += 2)
-        {
-            dest[i] = src[6 - i];
-            dest[i + 1] = src[6 - i + 1];
-        }
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            dest[i + 8] = src[i + 8];
-            dest[i + 12] = src[15 - i];
-        }
+        FlipBits(dest, src, 4, size, isVertical);
+        memcpy(dest + 8, src + 8, 4);
+        FlipBits(dest + 12, src + 12, 2, size, isVertical);
         break;
 
     case TextureFormat::TEX_FORMAT_BC3_UNORM:
-        dest[0] = src[0];
-        dest[1] = src[1];
-        {
-            unsigned a1 = src[2] | ((unsigned)src[3] << 8) | ((unsigned)src[4] << 16);
-            unsigned a2 = src[5] | ((unsigned)src[6] << 8) | ((unsigned)src[7] << 16);
-            unsigned b1 = ((a1 & 0x000fff) << 12) | (a1 & 0xfff000) >> 12;
-            unsigned b2 = ((a2 & 0x000fff) << 12) | (a2 & 0xfff000) >> 12;
-            dest[2] = (unsigned char)(b2 & 0xff);
-            dest[3] = (unsigned char)((b2 >> 8) & 0xff);
-            dest[4] = (unsigned char)((b2 >> 16) & 0xff);
-            dest[5] = (unsigned char)(b1 & 0xff);
-            dest[6] = (unsigned char)((b1 >> 8) & 0xff);
-            dest[7] = (unsigned char)((b1 >> 16) & 0xff);
-        }
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            dest[i + 8] = src[i + 8];
-            dest[i + 12] = src[15 - i];
-        }
+        memcpy(dest, src, 2);
+        FlipBits(dest + 2, src + 2, 3, size, isVertical);
+        memcpy(dest + 8, src + 8, 4);
+        FlipBits(dest + 12, src + 12, 2, size, isVertical);
         break;
 
     default:
@@ -857,74 +857,14 @@ void FlipBlockVertical(unsigned char* dest, const unsigned char* src, TextureFor
     }
 }
 
-static unsigned char FlipDXT1Horizontal(unsigned char src)
+void FlipBlockVertical(unsigned char* dest, const unsigned char* src, TextureFormat format, unsigned height)
 {
-    return (unsigned char)(((src & 0x3) << 6) | ((src & 0xc) << 2) | ((src & 0x30) >> 2) | ((src & 0xc0) >> 6));
+    FlipBlock(dest, src, format, height, true);
 }
 
-static unsigned FlipDXT5AlphaHorizontal(unsigned src)
+void FlipBlockHorizontal(unsigned char* dest, const unsigned char* src, TextureFormat format, unsigned width)
 {
-    // Works on 2 lines at a time
-    return ((src & 0x7) << 9) | ((src & 0x38) << 3) | ((src & 0x1c0) >> 3) | ((src & 0xe00) >> 9) |
-           ((src & 0x7000) << 9) | ((src & 0x38000) << 3) | ((src & 0x1c0000) >> 3) | ((src & 0xe00000) >> 9);
-}
-
-void FlipBlockHorizontal(unsigned char* dest, const unsigned char* src, TextureFormat format)
-{
-    switch (format)
-    {
-    case TextureFormat::TEX_FORMAT_RGBA8_UNORM:
-        for (unsigned i = 0; i < 4; ++i)
-            dest[i] = src[i];
-        break;
-
-    case TextureFormat::TEX_FORMAT_BC1_UNORM:
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            dest[i] = src[i];
-            dest[i + 4] = FlipDXT1Horizontal(src[i + 4]);
-        }
-        break;
-
-    case TextureFormat::TEX_FORMAT_BC2_UNORM:
-        for (unsigned i = 0; i < 8; i += 2)
-        {
-            dest[i] = (unsigned char)(((src[i + 1] & 0xf0) >> 4) | ((src[i + 1] & 0xf) << 4));
-            dest[i + 1] = (unsigned char)(((src[i] & 0xf0) >> 4) | ((src[i] & 0xf) << 4));
-        }
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            dest[i + 8] = src[i + 8];
-            dest[i + 12] = FlipDXT1Horizontal(src[i + 12]);
-        }
-        break;
-
-    case TextureFormat::TEX_FORMAT_BC3_UNORM:
-        dest[0] = src[0];
-        dest[1] = src[1];
-        {
-            unsigned a1 = src[2] | ((unsigned)src[3] << 8) | ((unsigned)src[4] << 16);
-            unsigned a2 = src[5] | ((unsigned)src[6] << 8) | ((unsigned)src[7] << 16);
-            unsigned b1 = FlipDXT5AlphaHorizontal(a1);
-            unsigned b2 = FlipDXT5AlphaHorizontal(a2);
-            dest[2] = (unsigned char)(b1 & 0xff);
-            dest[3] = (unsigned char)((b1 >> 8) & 0xff);
-            dest[4] = (unsigned char)((b1 >> 16) & 0xff);
-            dest[5] = (unsigned char)(b2 & 0xff);
-            dest[6] = (unsigned char)((b2 >> 8) & 0xff);
-            dest[7] = (unsigned char)((b2 >> 16) & 0xff);
-        }
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            dest[i + 8] = src[i + 8];
-            dest[i + 12] = FlipDXT1Horizontal(src[i + 12]);
-        }
-        break;
-
-    default:
-        // ETC1 & PVRTC not yet implemented
-        break;
-    }
+    FlipBlock(dest, src, format, width, false);
 }
 
 static void ReadBigEndian4byteWord(uint32_t* pBlock, const unsigned char *s)

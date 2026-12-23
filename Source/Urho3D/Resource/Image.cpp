@@ -1005,16 +1005,13 @@ bool Image::FlipHorizontal()
                 return false;
             }
 
-            // Bug: Small blocks cannot be flipped in current implementation.
-            if (level.width_ < formatAttribs.BlockWidth)
-                continue;
-
             const unsigned numRows = (level.height_ + formatAttribs.BlockHeight - 1) / formatAttribs.BlockHeight;
             const unsigned numBlocksInRow = (level.width_ + formatAttribs.BlockWidth - 1) / formatAttribs.BlockWidth;
             const unsigned rowSize = numBlocksInRow * blockSize;
+            const unsigned blockWidth = ea::min<unsigned>(level.width_, formatAttribs.BlockWidth);
             for (unsigned y = 0; y < numRows; ++y)
             {
-                for (unsigned x = 0; x < numBlocksInRow / 2; ++x)
+                for (unsigned x = 0; x < (numBlocksInRow + 1) / 2; ++x)
                 {
                     unsigned char* first = level.data_ + y * rowSize + (numBlocksInRow - x - 1) * blockSize;
                     unsigned char* second = level.data_ + y * rowSize + x * blockSize;
@@ -1022,8 +1019,8 @@ bool Image::FlipHorizontal()
                         ea::swap_ranges(first, first + blockSize, second);
                     else
                     {
-                        FlipBlockHorizontal(tempBlock1.data(), first, compressedFormat_);
-                        FlipBlockHorizontal(tempBlock2.data(), second, compressedFormat_);
+                        FlipBlockHorizontal(tempBlock1.data(), first, compressedFormat_, blockWidth);
+                        FlipBlockHorizontal(tempBlock2.data(), second, compressedFormat_, blockWidth);
                         ea::copy(tempBlock1.begin(), tempBlock1.end(), second);
                         ea::copy(tempBlock2.begin(), tempBlock2.end(), first);
                     }
@@ -1081,14 +1078,11 @@ bool Image::FlipVertical()
                 return false;
             }
 
-            // Bug: Small blocks cannot be flipped in current implementation.
-            if (level.height_ < formatAttribs.BlockHeight)
-                continue;
-
             const unsigned numRows = (level.height_ + formatAttribs.BlockHeight - 1) / formatAttribs.BlockHeight;
             const unsigned numBlocksInRow = (level.width_ + formatAttribs.BlockWidth - 1) / formatAttribs.BlockWidth;
             const unsigned rowSize = numBlocksInRow * blockSize;
-            for (unsigned y = 0; y < numRows / 2; ++y)
+            const unsigned blockHeight = ea::min<unsigned>(level.height_, formatAttribs.BlockHeight);
+            for (unsigned y = 0; y < (numRows + 1) / 2; ++y)
             {
                 unsigned char* first = level.data_ + y * rowSize;
                 unsigned char* second = level.data_ + (numRows - y - 1) * rowSize;
@@ -1101,9 +1095,13 @@ bool Image::FlipVertical()
                 {
                     for (unsigned x = 0; x < numBlocksInRow; ++x)
                     {
-                        FlipBlockVertical(tempBlock.data(), data + x * blockSize, compressedFormat_);
+                        FlipBlockVertical(tempBlock.data(), data + x * blockSize, compressedFormat_, blockHeight);
                         ea::copy(tempBlock.begin(), tempBlock.end(), data + x * blockSize);
                     }
+
+                    // The middle row of blocks is flipped only once
+                    if (first == second)
+                        break;
                 }
             }
         }

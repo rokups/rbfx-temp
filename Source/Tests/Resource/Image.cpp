@@ -356,3 +356,48 @@ TEST_CASE("Direction is projected on the face of the largest axis")
 }
 
 } // namespace Tests
+
+namespace Tests
+{
+
+TEST_CASE("Small mips of DXT images are flipped")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    for (const char format : {'1', '3', '5'})
+    {
+        // Levels 8x4, 4x2, 2x1 and 1x1
+        DDSurfaceDesc2 ddsd{};
+        ddsd.dwSize_ = sizeof(ddsd);
+        ddsd.dwWidth_ = 8;
+        ddsd.dwHeight_ = 4;
+        ddsd.dwMipMapCount_ = 4;
+        ddsd.ddpfPixelFormat_.dwSize_ = sizeof(ddsd.ddpfPixelFormat_);
+        ddsd.ddpfPixelFormat_.dwFourCC_ = MakeFourCC('D', 'X', 'T', format);
+
+        VectorBuffer buffer;
+        buffer.WriteFileID("DDS ");
+        buffer.Write(&ddsd, sizeof(ddsd));
+        const unsigned blockSize = format == '1' ? 8 : 16;
+        for (unsigned i = 0; i < 5 * blockSize; ++i)
+            buffer.WriteUByte(static_cast<unsigned char>(i * 89 + 31));
+        buffer.Seek(0);
+
+        Image image(context);
+        REQUIRE(image.Load(buffer));
+        for (const bool isVertical : {false, true})
+        {
+            ea::vector<SharedPtr<Image>> original;
+            for (unsigned i = 0; i < 4; ++i)
+                original.push_back(image.GetDecompressedImageLevel(i));
+            REQUIRE((isVertical ? image.FlipVertical() : image.FlipHorizontal()));
+            for (unsigned i = 0; i < 4; ++i)
+            {
+                const auto flipped = image.GetDecompressedImageLevel(i);
+                REQUIRE((isVertical ? original[i]->FlipVertical() : original[i]->FlipHorizontal()));
+                CHECK(CompareImages(*flipped, *original[i], true) == 0.0f);
+            }
+        }
+    }
+}
+
+} // namespace Tests
