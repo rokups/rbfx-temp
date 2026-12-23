@@ -438,7 +438,8 @@ void PrefabReference::CommitChanges()
     newResource->GetMutableScenePrefab() = prefab_->GetScenePrefab();
     newResource->GetMutableNodePrefab() = newNodePrefab;
     newResource->NormalizeIds();
-    newResource->SaveFile(prefab_->GetAbsoluteFileName());
+    if (!newResource->SaveFile(prefab_->GetAbsoluteFileName()))
+        URHO3D_LOGERROR("Cannot save prefab '{}', the changes are lost", prefab_->GetName());
 }
 
 void PrefabReference::OnSetEnabled()
