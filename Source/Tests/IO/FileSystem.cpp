@@ -164,3 +164,22 @@ TEST_CASE("RemoveDir removes hidden subfolders")
     CHECK(fs->RemoveDir(root, true));
     CHECK_FALSE(fs->DirExists(root));
 }
+
+#ifndef _WIN32
+TEST_CASE("GetCurrentDir supports long paths")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string root = fs->GetTemporaryDir() + "rbfx-test-long-cwd/";
+    const ea::string longDir = root + ea::string(200, 'a') + "/" + ea::string(200, 'b') + "/";
+    REQUIRE(fs->CreateDirsRecursive(longDir));
+
+    const auto previousDir = std::filesystem::current_path();
+    std::filesystem::current_path(longDir.c_str());
+    const ea::string currentDir = fs->GetCurrentDir();
+    std::filesystem::current_path(previousDir);
+
+    CHECK(currentDir.ends_with(ea::string(200, 'b') + "/"));
+    fs->RemoveDir(root, true);
+}
+#endif

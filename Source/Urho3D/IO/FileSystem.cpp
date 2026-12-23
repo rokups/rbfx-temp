@@ -798,10 +798,11 @@ ea::string FileSystem::GetCurrentDir() const
     GetCurrentDirectoryW(MAX_PATH, path);
     return AddTrailingSlash(WideToMultiByte(path));
 #else
-    char path[MAX_PATH];
-    path[0] = 0;
-    getcwd(path, MAX_PATH);
-    return AddTrailingSlash(ea::string(path));
+    // getcwd allocates a buffer of the necessary size
+    char* path = getcwd(nullptr, 0);
+    const ea::string result = path ? AddTrailingSlash(ea::string(path)) : EMPTY_STRING;
+    free(path);
+    return result;
 #endif
 }
 
@@ -1716,7 +1717,7 @@ ea::string FileSystem::FindResourcePrefixPath() const
 
     for (ea::string result : {GetCurrentDir(), GetProgramDir()})
     {
-        while (!isFileSystemRoot(result))
+        while (!result.empty() && !isFileSystemRoot(result))
         {
             if (DirExists(result + "CoreData"))
                 return result;
