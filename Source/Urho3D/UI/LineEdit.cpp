@@ -205,7 +205,7 @@ void LineEdit::OnKey(Key key, MouseButtonFlags buttons, QualifierFlags qualifier
             if (text_->GetSelectionLength())
                 GetSubsystem<UI>()->SetClipboardText(SubstringUTF8(line_, start, length));
 
-            if (key == KEY_X && editable_)
+            if (key == KEY_X && editable_ && length > 0)
             {
                 if (start + length < LengthUTF8(line_))
                     line_ = SubstringUTF8(line_, 0, start) + SubstringUTF8(line_, start + length);

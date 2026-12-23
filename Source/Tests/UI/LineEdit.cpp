@@ -59,3 +59,14 @@ TEST_CASE("Full LineEdit accepts typing over a selection")
 
     CHECK(edit->GetText() == "x");
 }
+
+TEST_CASE("LineEdit cut without a selection does nothing")
+{
+    auto edit = CreateLineEdit("abc");
+    edit->SetCursorPosition(2);
+
+    Press(edit, KEY_X, QUAL_CTRL);
+
+    CHECK(edit->GetText() == "abc");
+    CHECK(edit->GetCursorPosition() == 2);
+}
