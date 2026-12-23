@@ -602,9 +602,12 @@ void LineEdit::UpdateCursor()
     cursor_->SetPosition(text_->GetPosition() + IntVector2(x, 0));
     cursor_->SetSize(cursor_->GetWidth(), text_->GetRowHeight());
 
-    IntVector2 screenPosition = ElementToScreen(cursor_->GetPosition());
-    SDL_Rect rect = {screenPosition.x_, screenPosition.y_, cursor_->GetSize().x_, cursor_->GetSize().y_};
-    SDL_SetTextInputRect(&rect);
+    if (HasFocus())
+    {
+        IntVector2 screenPosition = ElementToScreen(cursor_->GetPosition());
+        SDL_Rect rect = {screenPosition.x_, screenPosition.y_, cursor_->GetSize().x_, cursor_->GetSize().y_};
+        SDL_SetTextInputRect(&rect);
+    }
 
     // Scroll if necessary
     int sx = -GetChildOffset().x_;
