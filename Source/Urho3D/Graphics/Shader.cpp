@@ -60,31 +60,6 @@ Iter FindNth(Iter begin, Iter end, const Value& value, unsigned count)
     return iter;
 }
 
-void CommentOutFunction(ea::string& code, const ea::string& signature)
-{
-    unsigned startPos = code.find(signature);
-    unsigned braceLevel = 0;
-    if (startPos == ea::string::npos)
-        return;
-
-    code.insert(startPos, "/*");
-
-    for (unsigned i = startPos + 2 + signature.length(); i < code.length(); ++i)
-    {
-        if (code[i] == '{')
-            ++braceLevel;
-        else if (code[i] == '}')
-        {
-            --braceLevel;
-            if (braceLevel == 0)
-            {
-                code.insert(i + 1, "*/");
-                return;
-            }
-        }
-    }
-}
-
 ea::string FormatLineDirective(bool isGLSL, const ea::string& fileName, unsigned fileIndex, unsigned line)
 {
     if (isGLSL)
