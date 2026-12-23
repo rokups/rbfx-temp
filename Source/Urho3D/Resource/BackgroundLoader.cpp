@@ -67,6 +67,8 @@ void BackgroundLoader::ThreadFunction()
             AbstractFilePtr file = owner_->GetFile(resource->GetName(), item.sendEventOnFailure_);
             if (file)
             {
+                // Only this thread uses the resource until the load state is success or failure
+                resource->SetAbsoluteFileName(file->GetAbsoluteName());
                 resource->SetAsyncLoadState(ASYNC_LOADING);
                 success = resource->BeginLoad(*file);
             }

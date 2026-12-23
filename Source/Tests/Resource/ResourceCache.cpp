@@ -4,11 +4,15 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
+#include <Urho3D/IO/MountedDirectory.h>
 #include <Urho3D/IO/MountedExternalMemory.h>
 #include <Urho3D/Core/CoreEvents.h>
 #include <Urho3D/Core/Timer.h>
 #include <Urho3D/IO/VirtualFileSystem.h>
 #include <Urho3D/Resource/ResourceCache.h>
+#include <Urho3D/Resource/XMLFile.h>
 
 namespace Tests
 {
@@ -95,6 +99,27 @@ TEST_CASE("ResourceCache loads resources from memory")
     xmlFile = resourceCache->GetResource<XMLFile>("memory://path/to/file.xml");
     REQUIRE(xmlFile);
     CHECK(xmlFile->GetRoot().GetName() == "something_else");
+}
+
+TEST_CASE("Background loaded resource has an absolute file name")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto resourceCache = context->GetSubsystem<ResourceCache>();
+    const auto fileSystem = context->GetSubsystem<FileSystem>();
+    const TemporaryDir dir{context, fileSystem->GetTemporaryDir() + "rbfx-tests-background"};
+    auto mountPoint = MakeShared<MountedDirectory>(context, dir.GetPath(), "temp");
+    const MountPointGuard mountPointGuard(mountPoint);
+
+    File file(context, dir.GetPath() + "file.xml", FILE_WRITE);
+    file.WriteString("<material/>");
+    file.Close();
+
+    resourceCache->BackgroundLoadResource<XMLFile>("temp://file.xml");
+    const auto xmlFile = resourceCache->GetResource<XMLFile>("temp://file.xml");
+    REQUIRE(xmlFile);
+    CHECK(xmlFile->GetAbsoluteFileName() == dir.GetPath() + "file.xml");
+
+    resourceCache->ReleaseResource<XMLFile>("temp://file.xml", true);
 }
 
 } // namespace Tests
