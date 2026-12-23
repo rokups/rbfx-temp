@@ -154,4 +154,17 @@ TEST_CASE("ResourceCache memory use is above 4 GB and follows the resources")
     resourceCache->ReleaseResources(type, true);
 }
 
+TEST_CASE("XML files with cyclic inheritance fail to load")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto resourceCache = context->GetSubsystem<ResourceCache>();
+    auto mountPoint = MakeShared<MountedExternalMemory>(context, "memory");
+    const MountPointGuard mountPointGuard(mountPoint);
+    mountPoint->LinkMemory("cycle/a.xml", "<root inherit=\"memory://cycle/b.xml\"/>");
+    mountPoint->LinkMemory("cycle/b.xml", "<root inherit=\"memory://cycle/a.xml\"/>");
+
+    CHECK_FALSE(resourceCache->GetResource<XMLFile>("memory://cycle/a.xml"));
+    CHECK_FALSE(resourceCache->GetTempResource<XMLFile>("memory://cycle/a.xml"));
+}
+
 } // namespace Tests

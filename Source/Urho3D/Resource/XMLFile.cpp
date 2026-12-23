@@ -84,11 +84,22 @@ bool XMLFile::BeginLoad(Deserializer& source)
     if (!inherit.empty())
     {
         // The existence of this attribute indicates this is an RFC 5261 patch file
+        // A file that inherits itself, directly or through other files, loads without end.
+        // The load of the inherited file is nested on the same thread.
+        static thread_local ea::vector<ea::string> inheritStack;
+        if (inheritStack.contains(inherit))
+        {
+            URHO3D_LOGERRORF("Cyclic inheritance of XML file: %s", inherit.c_str());
+            return false;
+        }
+        inheritStack.push_back(inherit);
+
         auto* cache = GetSubsystem<ResourceCache>();
         // If being async loaded, GetResource() is not safe, so use GetTempResource() instead
         SharedPtr<XMLFile> inheritedXMLFile(
             GetAsyncLoadState() == ASYNC_DONE ? SharedPtr<XMLFile>(cache->GetResource<XMLFile>(inherit)) :
                 cache->GetTempResource<XMLFile>(inherit));
+        inheritStack.pop_back();
         if (!inheritedXMLFile)
         {
             URHO3D_LOGERRORF("Could not find inherited XML file: %s", inherit.c_str());
