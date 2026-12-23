@@ -51,3 +51,31 @@ TEST_CASE("ParticleEmitter ignores damaged particle data")
     emitter->SetAttribute("Particles", VariantVector{M_MAX_INT});
     CHECK(emitter->GetNumParticles() == MAX_SERIALIZED_BILLBOARDS);
 }
+
+TEST_CASE("ParticleEmitter skips the frames that a long time step passes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto effect = MakeShared<ParticleEffect>(context);
+    effect->SetUpdateInvisible(true);
+    effect->SetMinEmissionRate(100.0f);
+    effect->SetMaxEmissionRate(100.0f);
+    effect->SetMinTimeToLive(10.0f);
+    effect->SetMaxTimeToLive(10.0f);
+    effect->SetColorFrames({{Color::RED, 0.0f}, {Color::GREEN, 0.01f}, {Color::BLUE, 0.02f}});
+    effect->SetTextureFrames({});
+    effect->AddTextureTime(Rect::ZERO, 0.0f);
+    effect->AddTextureTime(Rect::ZERO, 0.01f);
+    effect->AddTextureTime(Rect::POSITIVE, 0.02f);
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    auto emitter = scene->CreateChild()->CreateComponent<ParticleEmitter>();
+    emitter->SetEffect(effect);
+
+    Tests::RunFrame(context, 0.1f, 0.1f);
+
+    Billboard* billboard = emitter->GetBillboard(0);
+    REQUIRE(billboard->enabled_);
+    CHECK(billboard->color_ == Color::BLUE);
+    CHECK(billboard->uv_ == Rect::POSITIVE);
+}

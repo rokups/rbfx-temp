@@ -212,11 +212,8 @@ void ParticleEmitter::Update(const FrameInfo& frame)
             const ea::vector<ColorFrame>& colorFrames_ = effect_->GetColorFrames();
             if (index < colorFrames_.size())
             {
-                if (index < colorFrames_.size() - 1)
-                {
-                    if (particle.timer_ >= colorFrames_[index + 1].time_)
-                        ++index;
-                }
+                while (index < colorFrames_.size() - 1 && particle.timer_ >= colorFrames_[index + 1].time_)
+                    ++index;
                 if (index < colorFrames_.size() - 1)
                     billboard.color_ = colorFrames_[index].Interpolate(colorFrames_[index + 1], particle.timer_);
                 else
@@ -226,13 +223,10 @@ void ParticleEmitter::Update(const FrameInfo& frame)
             // Texture animation
             unsigned& texIndex = particle.texIndex_;
             const ea::vector<TextureFrame>& textureFrames_ = effect_->GetTextureFrames();
-            if (textureFrames_.size() && texIndex < textureFrames_.size() - 1)
+            while (texIndex + 1 < textureFrames_.size() && particle.timer_ >= textureFrames_[texIndex + 1].time_)
             {
-                if (particle.timer_ >= textureFrames_[texIndex + 1].time_)
-                {
-                    billboard.uv_ = textureFrames_[texIndex + 1].uv_;
-                    ++texIndex;
-                }
+                billboard.uv_ = textureFrames_[texIndex + 1].uv_;
+                ++texIndex;
             }
         }
     }
