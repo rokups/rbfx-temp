@@ -302,7 +302,8 @@ SharedPtr<Animation> RetargetAnimationsTransformer::RetargetAnimation(const Reta
         const auto ikSolver = targetNode->CreateComponent<IKSolver>();
         ikSolver->SetSolveFromOriginal(false);
 
-        const float frameRate = targetAnimation->GetMetadata(AnimationMetadata::FrameRate).GetFloat();
+        const float animationFrameRate = targetAnimation->GetMetadata(AnimationMetadata::FrameRate).GetFloat();
+        const float frameRate = animationFrameRate > 0.0f ? animationFrameRate : 30.0f;
         const unsigned numChains = task.ikChains_.size();
 
         ea::vector<IKChainData> chains;
