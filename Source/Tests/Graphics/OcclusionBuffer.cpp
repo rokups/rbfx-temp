@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Core/WorkQueue.h>
 #include <Urho3D/Graphics/Camera.h>
 #include <Urho3D/Graphics/OcclusionBuffer.h>
 #include <Urho3D/Scene/Scene.h>
@@ -60,5 +61,18 @@ TEST_CASE("Occlusion batch keeps its cull mode")
 
         CHECK_FALSE(buffer->IsVisible({Vector3(-2.5f, -0.5f, 10.0f), Vector3(-1.5f, 0.5f, 11.0f)}));
         CHECK(buffer->IsVisible({Vector3(1.5f, -0.5f, 10.0f), Vector3(2.5f, 0.5f, 11.0f)}));
+    }
+}
+
+TEST_CASE("Occlusion buffer applies the threaded setting at the same size")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto buffer = MakeShared<OcclusionBuffer>(context);
+    const bool multithreaded = context->GetSubsystem<WorkQueue>()->IsMultithreaded();
+
+    for (const bool threaded : {false, true, false})
+    {
+        REQUIRE(buffer->SetSize(256, 128, threaded));
+        CHECK(buffer->IsThreaded() == (threaded && multithreaded));
     }
 }

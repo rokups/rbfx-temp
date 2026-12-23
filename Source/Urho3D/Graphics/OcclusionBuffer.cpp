@@ -46,7 +46,8 @@ bool OcclusionBuffer::SetSize(int width, int height, bool threaded)
     if (height & 1u)
         ++height;
 
-    if (width == width_ && height == height_)
+    const unsigned numThreadBuffers = threaded ? GetSubsystem<WorkQueue>()->GetNumProcessingThreads() : 1;
+    if (width == width_ && height == height_ && buffers_.size() == numThreadBuffers)
         return true;
 
     if (width <= 0 || height <= 0)
@@ -62,7 +63,6 @@ bool OcclusionBuffer::SetSize(int width, int height, bool threaded)
     height_ = height;
 
     // Build work buffers for threading
-    unsigned numThreadBuffers = threaded ? GetSubsystem<WorkQueue>()->GetNumProcessingThreads() : 1;
     buffers_.resize(numThreadBuffers);
     for (unsigned i = 0; i < numThreadBuffers; ++i)
     {
