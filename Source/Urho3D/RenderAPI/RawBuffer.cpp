@@ -253,7 +253,8 @@ void RawBuffer::UpdateRange(const void* data, unsigned offset, unsigned size)
         }
         else if (internalUsage_ == Diligent::USAGE_IMMUTABLE)
         {
-            CreateGPU(data);
+            // The new buffer needs all the bytes, data can be a part of them
+            CreateGPU(shadowData_.get());
         }
         else
         {
