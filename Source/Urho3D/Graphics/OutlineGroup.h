@@ -39,7 +39,7 @@ public:
     const VariantVector& GetDrawablesAttr() const;
     /// @}
 
-    /// Return cached artificial material with only resources and shader parameters set.
+    /// Return cached copy of the reference material with outline parameters. Main thread only.
     Material* GetOutlineMaterial(Material* referenceMaterial);
 
     /// Manage collection.
@@ -56,16 +56,12 @@ public:
     /// @}
 
 private:
-    struct MaterialKey
+    struct CachedMaterial
     {
-        unsigned parametersHash_{};
-        unsigned resourcesHash_{};
-
-        MaterialKey() = default;
-        explicit MaterialKey(const Material& material);
-
-        bool operator==(const MaterialKey& rhs) const;
-        unsigned ToHash() const;
+        /// Detects a new material at the address of a deleted one.
+        WeakPtr<Material> reference_;
+        unsigned referenceHash_{};
+        SharedPtr<Material> material_;
     };
 
     Color color_{Color::WHITE};
@@ -77,8 +73,8 @@ private:
     bool drawablesDirty_{};
     mutable VariantVector drawablesAttr_;
 
-    /// Cache of materials.
-    ea::unordered_map<MaterialKey, SharedPtr<Material>> materials_;
+    /// Cache of materials, keyed by reference material.
+    ea::unordered_map<Material*, CachedMaterial> materials_;
 };
 
 }

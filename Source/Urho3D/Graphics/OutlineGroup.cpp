@@ -14,41 +14,6 @@
 namespace Urho3D
 {
 
-OutlineGroup::MaterialKey::MaterialKey(const Material& material)
-{
-    for (const auto& [nameHash, nameValue] : material.GetShaderParameters())
-    {
-        if (nameHash != ShaderConsts::Material_MatDiffColor)
-        {
-            unsigned hash = 0;
-            CombineHash(hash, nameHash.Value());
-            CombineHash(hash, nameValue.value_.ToHash());
-            parametersHash_ += hash;
-        }
-    }
-
-    for (const auto& [nameHash, texture] : material.GetTextures())
-    {
-        unsigned hash = 0;
-        CombineHash(hash, nameHash.Value());
-        CombineHash(hash, MakeHash(texture.value_.Get()));
-        resourcesHash_ += hash;
-    }
-}
-
-bool OutlineGroup::MaterialKey::operator==(const MaterialKey& rhs) const
-{
-    return parametersHash_ == rhs.parametersHash_ && resourcesHash_ == rhs.resourcesHash_;
-}
-
-unsigned OutlineGroup::MaterialKey::ToHash() const
-{
-    unsigned hash = 0;
-    CombineHash(hash, parametersHash_);
-    CombineHash(hash, resourcesHash_);
-    return hash;
-}
-
 OutlineGroup::OutlineGroup(Context* context)
     : BaseClassName(context)
 {
@@ -93,8 +58,8 @@ void OutlineGroup::SetColor(const Color& color)
     {
         color_ = color;
 
-        for (const auto& [_, material] : materials_)
-            material->SetShaderParameter(ShaderConsts::Custom_OutlineColor, color_.ToVector4(), true);
+        for (const auto& [_, cached] : materials_)
+            cached.material_->SetShaderParameter(ShaderConsts::Custom_OutlineColor, color_.ToVector4(), true);
     }
 }
 
@@ -104,8 +69,8 @@ void OutlineGroup::SetRenderOrder(unsigned renderOrder)
     {
         renderOrder_ = renderOrder;
 
-        for (const auto& [_, material] : materials_)
-            material->SetRenderOrder(renderOrder_);
+        for (const auto& [_, cached] : materials_)
+            cached.material_->SetRenderOrder(renderOrder_);
     }
 }
 
@@ -149,21 +114,31 @@ bool OutlineGroup::RemoveDrawable(Drawable* drawable)
 
 Material* OutlineGroup::GetOutlineMaterial(Material* referenceMaterial)
 {
-    const MaterialKey key{*referenceMaterial};
-    if (auto iter = materials_.find(key); iter != materials_.end())
-        return iter->second.Get();
-
-    auto material = MakeShared<Material>(context_);
-    for (const auto& [_, nameValue] : referenceMaterial->GetShaderParameters())
-        material->SetShaderParameter(nameValue.name_, nameValue.value_);
+    unsigned hash = referenceMaterial->GetShaderParameterHash();
+    CombineHash(hash, referenceMaterial->GetPipelineStateHash());
     for (const auto& [_, texture] : referenceMaterial->GetTextures())
-        material->SetTexture(texture.name_, texture.value_);
+        CombineHash(hash, MakeHash(texture.value_.Get()));
 
-    material->SetShaderParameter(ShaderConsts::Custom_OutlineColor, color_.ToVector4(), true);
-    material->SetRenderOrder(renderOrder_);
+    auto iter = materials_.find(referenceMaterial);
+    if (iter == materials_.end())
+    {
+        ea::erase_if(materials_, [](const auto& item) { return item.second.reference_.Expired(); });
+        iter = materials_.emplace(referenceMaterial, CachedMaterial{}).first;
+    }
 
-    materials_[key] = material;
-    return material;
+    CachedMaterial& cached = iter->second;
+    if (cached.reference_.Get() != referenceMaterial || cached.referenceHash_ != hash)
+    {
+        if (!cached.material_)
+            cached.material_ = MakeShared<Material>(context_);
+        cached.reference_ = referenceMaterial;
+        cached.referenceHash_ = hash;
+
+        cached.material_->CopyFrom(referenceMaterial);
+        cached.material_->SetShaderParameter(ShaderConsts::Custom_OutlineColor, color_.ToVector4(), true);
+        cached.material_->SetRenderOrder(renderOrder_);
+    }
+    return cached.material_;
 }
 
 }
