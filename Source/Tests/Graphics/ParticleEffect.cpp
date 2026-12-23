@@ -19,3 +19,19 @@ TEST_CASE("ParticleEffect limits the emission rate of a file")
     CHECK(effect->GetMinEmissionRate() > 0.0f);
     CHECK(effect->GetMaxEmissionRate() > 0.0f);
 }
+
+TEST_CASE("ParticleEffect ignores the removal of a frame that does not exist")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto effect = MakeShared<ParticleEffect>(context);
+    effect->SetNumColorFrames(0);
+
+    effect->RemoveColorFrame(0);
+    effect->RemoveTextureFrame(0);
+    CHECK(effect->GetNumColorFrames() == 0);
+    CHECK(effect->GetNumTextureFrames() == 0);
+
+    effect->SetNumColorFrames(2);
+    effect->RemoveColorFrame(5);
+    CHECK(effect->GetNumColorFrames() == 2);
+}

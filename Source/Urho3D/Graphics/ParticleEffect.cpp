@@ -609,15 +609,8 @@ void ParticleEffect::AddColorFrame(const ColorFrame& colorFrame)
 
 void ParticleEffect::RemoveColorFrame(unsigned index)
 {
-    unsigned s = colorFrames_.size();
-
-    for (unsigned i = index; i < s - 1; i++)
-    {
-        colorFrames_[i].color_ = colorFrames_[i + 1].color_;
-        colorFrames_[i].time_ = colorFrames_[i + 1].time_;
-    }
-
-    colorFrames_.resize(s - 1);
+    if (index < colorFrames_.size())
+        colorFrames_.erase_at(index);
 }
 
 void ParticleEffect::SetColorFrames(const ea::vector<ColorFrame>& colorFrames)
@@ -684,15 +677,8 @@ void ParticleEffect::AddTextureFrame(const TextureFrame& textureFrame)
 
 void ParticleEffect::RemoveTextureFrame(unsigned index)
 {
-    unsigned s = textureFrames_.size();
-
-    for (unsigned i = index; i < s - 1; i++)
-    {
-        textureFrames_[i].uv_ = textureFrames_[i + 1].uv_;
-        textureFrames_[i].time_ = textureFrames_[i + 1].time_;
-    }
-
-    textureFrames_.resize(s - 1);
+    if (index < textureFrames_.size())
+        textureFrames_.erase_at(index);
 }
 
 void ParticleEffect::SetTextureFrames(const ea::vector<TextureFrame>& textureFrames)
