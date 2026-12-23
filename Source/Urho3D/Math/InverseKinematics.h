@@ -201,7 +201,7 @@ public:
 
 private:
     void SolveIteration(const Vector3& target, const IKSettings& settings, bool backward);
-    bool TrySolve(const Vector3& target, const IKSettings& settings);
+    void TrySolve(const Vector3& target, const IKSettings& settings);
 };
 
 /// Solve error function f(x) for minimum value using bisection method.

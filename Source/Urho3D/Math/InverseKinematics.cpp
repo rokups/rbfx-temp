@@ -540,7 +540,7 @@ void IKFabrikChain::Solve(const Vector3& target, const IKSettings& settings)
     UpdateSegmentRotations(settings);
 }
 
-bool IKFabrikChain::TrySolve(const Vector3& target, const IKSettings& settings)
+void IKFabrikChain::TrySolve(const Vector3& target, const IKSettings& settings)
 {
     const IKNode& targetNode = *segments_.back().endNode_;
     ea::optional<float> previousError;
@@ -552,13 +552,12 @@ bool IKFabrikChain::TrySolve(const Vector3& target, const IKSettings& settings)
 
         const float error = (targetNode.position_ - target).Length();
         if (previousError && error >= *previousError)
-            return false;
+            return;
         previousError = error;
 
         if ((targetNode.position_ - target).Length() < settings.tolerance_)
             break;
     }
-    return true;
 }
 
 void IKFabrikChain::SolveIteration(const Vector3& target, const IKSettings& settings, bool backward)
