@@ -64,7 +64,8 @@ struct OpenXRTweaks
 {
     StringVector vulkanInstanceExtensions_;
     StringVector vulkanDeviceExtensions_;
-    unsigned adapterId_{};
+    /// Render adapter for XR. EP_RENDER_ADAPTER_ID applies when this has no value.
+    ea::optional<unsigned> adapterId_;
     ea::optional<ea::string> orientation_;
 };
 

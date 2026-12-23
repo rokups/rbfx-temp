@@ -487,7 +487,8 @@ bool Engine::Initialize(const StringVariantMap& applicationParameters, const Str
 
             graphicsSettings.vulkan_.instanceExtensions_ = tweaks.vulkanInstanceExtensions_;
             graphicsSettings.vulkan_.deviceExtensions_ = tweaks.vulkanDeviceExtensions_;
-            graphicsSettings.adapterId_ = tweaks.adapterId_;
+            if (tweaks.adapterId_)
+                graphicsSettings.adapterId_ = tweaks.adapterId_;
 
             windowSettings.vSync_ = false;
             if (tweaks.orientation_)
