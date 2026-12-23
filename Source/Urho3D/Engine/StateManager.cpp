@@ -110,6 +110,13 @@ void ApplicationState::Deactivate()
     // Subscribe HandleUpdate() method for processing update events
     UnsubscribeFromEvent(E_UPDATE);
 
+    // InitMouseMode() subscribes these events only on web.
+    if (GetPlatform() == PlatformId::Web)
+    {
+        UnsubscribeFromEvent(E_MOUSEBUTTONDOWN);
+        UnsubscribeFromEvent(E_MOUSEMODECHANGED);
+    }
+
     auto* ui = GetSubsystem<UI>();
     if (ui)
     {
