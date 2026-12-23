@@ -333,6 +333,8 @@ void CubemapRenderer::EnsurePipelineStates(unsigned numLevels)
     if (cachedPipelineStates_ && cachedPipelineStates_->numLevels_ == numLevels)
         return;
 
+    cachedPipelineStates_ = ea::nullopt;
+
     auto graphics = GetSubsystem<Graphics>();
     auto pipelineStateCache = GetSubsystem<PipelineStateCache>();
 
