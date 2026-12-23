@@ -53,9 +53,8 @@ void OutlineScenePass::SetOutlineGroups(Scene* scene, bool drawDebugOutlines)
     if (!drawDebugOutlines)
         ea::erase_if(outlineGroups_, [](const OutlineGroup* group) { return group->IsDebug(); });
 
-    const bool hasDrawables = ea::any_of(outlineGroups_.begin(), outlineGroups_.end(),
-        [](const OutlineGroup* group) { return group->HasDrawables(); });
-    SetEnabled(hasDrawables);
+    ea::erase_if(outlineGroups_, [](const OutlineGroup* group) { return !group->HasDrawables(); });
+    SetEnabled(!outlineGroups_.empty());
 }
 
 DrawableProcessorPass::AddBatchResult OutlineScenePass::AddCustomBatch(
@@ -64,7 +63,6 @@ DrawableProcessorPass::AddBatchResult OutlineScenePass::AddCustomBatch(
     if (outlineGroups_.empty())
         return {};
 
-    // TODO: Check if all groups are empty
     bool batchAdded = false;
     for (OutlineGroup* outlineGroup : outlineGroups_)
     {

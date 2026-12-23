@@ -96,6 +96,13 @@ const VariantVector& OutlineGroup::GetDrawablesAttr() const
     return drawablesAttr_;
 }
 
+bool OutlineGroup::HasDrawables() const
+{
+    // The outline pass calls this each frame, so expired drawables do not accumulate
+    ea::erase_if(drawables_, [](const WeakPtr<Drawable>& drawable) { return drawable.Expired(); });
+    return !drawables_.empty();
+}
+
 void OutlineGroup::ClearDrawables()
 {
     drawables_.clear();

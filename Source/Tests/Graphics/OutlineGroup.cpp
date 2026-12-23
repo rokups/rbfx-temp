@@ -96,3 +96,17 @@ TEST_CASE("Outline group prefab drops drawables outside of the prefab")
     CHECK(instanceGroup->GetDrawablesAttr().size() == 1);
     CHECK(instanceGroup->ContainsDrawable(internal(instance)));
 }
+
+TEST_CASE("Outline group forgets destroyed drawables")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto group = scene->CreateComponent<OutlineGroup>();
+
+    auto drawable = scene->CreateChild()->CreateComponent<StaticModel>();
+    group->AddDrawable(drawable);
+    CHECK(group->HasDrawables());
+
+    drawable->GetNode()->Remove();
+    CHECK_FALSE(group->HasDrawables());
+}
