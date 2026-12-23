@@ -323,7 +323,6 @@ void StereoRenderPipelineView::SetSettings(const RenderPipelineSettings& setting
     settings_.AdjustToSupported(context_);
     settings_.PropagateImpliedSettings();
 
-    settingsHash_ = settings_.CalculatePipelineStateHash();
     settingsDirty_ = true;
 }
 
@@ -493,7 +492,7 @@ void StereoRenderPipelineView::Update(const FrameInfo& frameInfo)
 
     // Invalidate pipeline states if necessary
     const unsigned pipelineStateHash = settings_.CalculatePipelineStateHash();
-    if (settingsHash_ != pipelineStateHash)
+    if (oldPipelineStateHash_ != pipelineStateHash)
     {
         oldPipelineStateHash_ = pipelineStateHash;
         OnPipelineStatesInvalidated(this);

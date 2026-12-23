@@ -79,7 +79,6 @@ protected:
     SharedPtr<RenderBuffer> outlineBuffer_;
     SharedPtr<OutlineScenePass> outlineScenePass_;
 
-    unsigned settingsHash_{};
     unsigned oldPipelineStateHash_{};
     bool settingsDirty_{};
 };
