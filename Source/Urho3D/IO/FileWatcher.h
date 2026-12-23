@@ -71,6 +71,11 @@ public:
     float GetDelay() const { return delay_; }
 
 private:
+#ifdef __linux__
+    /// Watch the directory and, if requested, its subdirectories. The name is relative to the watched path.
+    bool AddWatches(const ea::string& dirName);
+#endif
+
     struct TimedFileChange
     {
         /// File change information.

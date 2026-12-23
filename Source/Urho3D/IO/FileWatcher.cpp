@@ -100,44 +100,17 @@ bool FileWatcher::StartWatching(const ea::string& pathName, bool watchSubDirs)
         return false;
     }
 #elif defined(__linux__)
-    int flags = IN_CREATE | IN_DELETE | IN_MODIFY | IN_ATTRIB | IN_MOVED_FROM | IN_MOVED_TO;
-    int handle = inotify_add_watch(watchHandle_, pathName.c_str(), (unsigned)flags);
+    path_ = AddTrailingSlash(pathName);
+    watchSubDirs_ = watchSubDirs;
 
-    if (handle < 0)
+    if (!AddWatches(EMPTY_STRING))
     {
         URHO3D_LOGERROR("Failed to start watching path " + pathName);
+        path_.clear();
         return false;
     }
     else
     {
-        // Store the root path here when reconstructed with inotify later
-        dirHandle_[handle] = "";
-        path_ = AddTrailingSlash(pathName);
-        watchSubDirs_ = watchSubDirs;
-
-        if (watchSubDirs_)
-        {
-            ea::vector<ea::string> subDirs;
-            fileSystem_->ScanDir(subDirs, pathName, "*", SCAN_DIRS | SCAN_RECURSIVE);
-
-            for (unsigned i = 0; i < subDirs.size(); ++i)
-            {
-                ea::string subDirFullPath = AddTrailingSlash(path_ + subDirs[i]);
-
-                // Don't watch ./ or ../ sub-directories
-                if (!subDirFullPath.ends_with("./"))
-                {
-                    handle = inotify_add_watch(watchHandle_, subDirFullPath.c_str(), (unsigned)flags);
-                    if (handle < 0)
-                        URHO3D_LOGERROR("Failed to start watching subdirectory path " + subDirFullPath);
-                    else
-                    {
-                        // Store sub-directory to reconstruct later from inotify
-                        dirHandle_[handle] = AddTrailingSlash(subDirs[i]);
-                    }
-                }
-            }
-        }
         Run();
 
         URHO3D_LOGDEBUG("Started watching path " + pathName);
@@ -175,6 +148,41 @@ bool FileWatcher::StartWatching(const ea::string& pathName, bool watchSubDirs)
 #endif
 }
 
+#ifdef __linux__
+bool FileWatcher::AddWatches(const ea::string& dirName)
+{
+    const unsigned flags = IN_CREATE | IN_DELETE | IN_MODIFY | IN_ATTRIB | IN_MOVED_FROM | IN_MOVED_TO;
+    const int handle = inotify_add_watch(watchHandle_, (path_ + dirName).c_str(), flags);
+    if (handle < 0)
+        return false;
+
+    // Store the directory to reconstruct the path later from inotify
+    dirHandle_[handle] = dirName;
+
+    if (watchSubDirs_)
+    {
+        ea::vector<ea::string> subDirs;
+        fileSystem_->ScanDir(subDirs, path_ + dirName, "*", SCAN_DIRS | SCAN_RECURSIVE);
+
+        for (const ea::string& subDir : subDirs)
+        {
+            const ea::string subDirName = AddTrailingSlash(dirName + subDir);
+
+            // Don't watch ./ or ../ sub-directories
+            if (subDirName.ends_with("./"))
+                continue;
+
+            const int subHandle = inotify_add_watch(watchHandle_, (path_ + subDirName).c_str(), flags);
+            if (subHandle < 0)
+                URHO3D_LOGERROR("Failed to start watching subdirectory path " + path_ + subDirName);
+            else
+                dirHandle_[subHandle] = subDirName;
+        }
+    }
+    return true;
+}
+#endif
+
 void FileWatcher::StopWatching()
 {
     if (handle_)
@@ -192,8 +200,8 @@ void FileWatcher::StopWatching()
             fileSystem_->Delete(dummyFileName);
 #endif
 
-#if defined(__APPLE__) && !defined(IOS) && !defined(TVOS)
-        // Our implementation of file watcher requires the thread to be stopped first before closing the watcher
+#ifndef _WIN32
+        // The thread uses the watcher, so it has to be stopped first before closing it
         Stop();
 #endif
 
@@ -207,7 +215,7 @@ void FileWatcher::StopWatching()
         CloseFileWatcher(watcher_);
 #endif
 
-#ifndef __APPLE__
+#ifdef _WIN32
         Stop();
 #endif
 
@@ -311,6 +319,20 @@ void FileWatcher::ThreadFunction()
             {
                 ea::string fileName = dirHandle_[event->wd] + event->name;
 
+                // Watch new directory. Report its files unless it is renamed within the watched tree.
+                if (watchSubDirs_ && (event->mask & IN_ISDIR) && (event->mask & (IN_CREATE | IN_MOVED_TO)))
+                {
+                    const ea::string dirName = AddTrailingSlash(fileName);
+                    if (AddWatches(dirName)
+                        && ((event->mask & IN_CREATE) || renames[event->cookie].oldFileName_.empty()))
+                    {
+                        ea::vector<ea::string> files;
+                        fileSystem_->ScanDir(files, path_ + dirName, "*", SCAN_FILES | SCAN_RECURSIVE);
+                        for (const ea::string& file : files)
+                            AddChange({FILECHANGE_ADDED, dirName + file, EMPTY_STRING});
+                    }
+                }
+
                 if ((event->mask & IN_CREATE) == IN_CREATE)
                     AddChange({FILECHANGE_ADDED, fileName, EMPTY_STRING});
                 else if ((event->mask & IN_DELETE) == IN_DELETE)
@@ -334,6 +356,13 @@ void FileWatcher::ThreadFunction()
             }
 
             i += sizeof(inotify_event) + event->len;
+        }
+
+        // A file moved in from outside has no source
+        for (const auto& [cookie, change] : renames)
+        {
+            if (cookie != 0 && change.oldFileName_.empty() && !change.fileName_.empty())
+                AddChange({FILECHANGE_ADDED, change.fileName_, EMPTY_STRING});
         }
     }
 #elif defined(__APPLE__) && !defined(IOS) && !defined(TVOS)
