@@ -580,7 +580,7 @@ Variant Serializable::GetAttributeDefault(unsigned index) const
         return Variant::EMPTY;
     }
 
-    AttributeInfo attr = attributes->at(index);
+    const AttributeInfo& attr = attributes->at(index);
     Variant defaultValue = GetInstanceDefault(attr.name_);
     return defaultValue.IsEmpty() ? attr.defaultValue_ : defaultValue;
 }
