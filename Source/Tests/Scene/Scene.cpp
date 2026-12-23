@@ -6,6 +6,8 @@
 #include "../SceneUtils.h"
 
 #include <Urho3D/Graphics/StaticModel.h>
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/XMLFile.h>
@@ -124,5 +126,30 @@ TEST_CASE("Scene LoadJSON from SceneResource")
 
     auto scene = MakeShared<Scene>(context);
     REQUIRE(scene->Load(buffer));
+    CHECK(scene->GetChild("Child"));
+}
+
+TEST_CASE("Scene async load from SceneResource")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto resource = MakeShared<SceneResource>(context);
+    resource->GetScene()->CreateChild("Child");
+
+    const auto format = GENERATE(InternalResourceFormat::Xml, InternalResourceFormat::Json);
+    const ea::string fileName = context->GetSubsystem<FileSystem>()->GetTemporaryDir() + "rbfx_test_async.scene";
+    {
+        auto file = MakeShared<File>(context, fileName, FILE_WRITE);
+        REQUIRE(resource->Save(*file, format));
+    }
+
+    auto scene = MakeShared<Scene>(context);
+    auto file = MakeShared<File>(context, fileName);
+    if (format == InternalResourceFormat::Xml)
+        REQUIRE(scene->LoadAsyncXML(file));
+    else
+        REQUIRE(scene->LoadAsyncJSON(file));
+    scene->Update(0.1f);
+
+    CHECK_FALSE(scene->IsAsyncLoading());
     CHECK(scene->GetChild("Child"));
 }

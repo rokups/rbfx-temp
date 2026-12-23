@@ -283,10 +283,18 @@ bool Scene::LoadXML(const XMLElement& source)
 
     if (source.GetName() == SceneResource::GetXmlRootName())
     {
-        XMLInputArchive archive{context_, source, source.GetFile()};
-        ArchiveBlock block = archive.OpenUnorderedBlock(SceneResource::GetXmlRootName());
-        SerializeInBlock(archive, false, PrefabSaveFlag::None, PrefabLoadFlag::None);
-        return true;
+        try
+        {
+            XMLInputArchive archive{context_, source, source.GetFile()};
+            ArchiveBlock block = archive.OpenUnorderedBlock(SceneResource::GetXmlRootName());
+            SerializeInBlock(archive, false, PrefabSaveFlag::None, PrefabLoadFlag::None);
+            return true;
+        }
+        catch (const ArchiveException& e)
+        {
+            URHO3D_LOGERROR("Cannot load Scene from XML: {}", e.what());
+            return false;
+        }
     }
     else
     {
@@ -604,6 +612,22 @@ bool Scene::LoadAsyncXML(AbstractFilePtr file, LoadMode mode)
     if (!xml->Load(*file))
         return false;
 
+    if (xml->GetRoot().GetName() == SceneResource::GetXmlRootName())
+    {
+        if (mode == LOAD_RESOURCES_ONLY)
+        {
+            URHO3D_LOGERROR(file->GetName() + ": resource preload does not support the new scene format");
+            return false;
+        }
+
+        Clear();
+        if (!LoadXML(xml->GetRoot()))
+            return false;
+
+        DeferAsyncFinish(file, mode);
+        return true;
+    }
+
     if (mode > LOAD_RESOURCES_ONLY)
     {
         URHO3D_LOGINFO("Loading scene from " + file->GetName());
@@ -673,6 +697,22 @@ bool Scene::LoadAsyncJSON(AbstractFilePtr file, LoadMode mode)
     if (!json->Load(*file))
         return false;
 
+    if (IsNewJsonFormat(json->GetRoot()))
+    {
+        if (mode == LOAD_RESOURCES_ONLY)
+        {
+            URHO3D_LOGERROR(file->GetName() + ": resource preload does not support the new scene format");
+            return false;
+        }
+
+        Clear();
+        if (!LoadJSON(json->GetRoot()))
+            return false;
+
+        DeferAsyncFinish(file, mode);
+        return true;
+    }
+
     if (mode > LOAD_RESOURCES_ONLY)
     {
         URHO3D_LOGINFO("Loading scene from " + file->GetName());
@@ -722,6 +762,14 @@ bool Scene::LoadAsyncJSON(AbstractFilePtr file, LoadMode mode)
     }
 
     return true;
+}
+
+void Scene::DeferAsyncFinish(AbstractFilePtr file, LoadMode mode)
+{
+    asyncLoading_ = true;
+    asyncProgress_.file_ = file;
+    asyncProgress_.mode_ = mode;
+    asyncProgress_.loadedNodes_ = asyncProgress_.totalNodes_ = asyncProgress_.loadedResources_ = asyncProgress_.totalResources_ = 0;
 }
 
 void Scene::StopAsyncLoading()

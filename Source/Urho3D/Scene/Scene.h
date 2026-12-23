@@ -302,6 +302,8 @@ private:
     void UpdateAsyncLoading();
     /// Finish asynchronous loading.
     void FinishAsyncLoading();
+    /// Report the end of asynchronous loading on the next update, for content that is loaded synchronously.
+    void DeferAsyncFinish(AbstractFilePtr file, LoadMode mode);
     /// Finish loading. Sets the scene filename and checksum.
     void FinishLoading(Deserializer* source);
     /// Finish saving. Sets the scene filename and checksum.
