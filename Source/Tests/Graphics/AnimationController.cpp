@@ -128,3 +128,27 @@ TEST_CASE("AnimationState does not apply outdated model tracks")
     state->CalculateModelTracks(output);
     CHECK(output[0].localToParent_.position_ == Vector3::ZERO);
 }
+
+TEST_CASE("AnimationController stops animations when the empty list is assigned")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto scene = MakeShared<Scene>(context);
+    auto node = scene->CreateChild();
+    auto child = node->CreateChild("Child");
+    auto controller = node->CreateComponent<AnimationController>();
+
+    auto animation = MakeShared<Animation>(context);
+    animation->SetLength(1.0f);
+    AnimationTrack* track = animation->CreateTrack("Child");
+    track->channelMask_ = CHANNEL_POSITION;
+    track->AddKeyFrame({0.0f, Vector3::ONE});
+
+    controller->PlayNew(AnimationParameters{animation}.Looped());
+    Tests::RunFrame(context, 0.1f);
+
+    controller->SetAttribute("Animations", VariantVector{});
+    child->SetPosition(Vector3::ZERO);
+    Tests::RunFrame(context, 0.1f);
+    CHECK(child->GetPosition() == Vector3::ZERO);
+}

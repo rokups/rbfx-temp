@@ -958,6 +958,7 @@ void AnimationController::SetAnimationsAttr(const VariantVector& value)
 {
     animations_.clear();
     revisionDirty_ = true;
+    animationStatesDirty_ = true;
     if (value.empty() || value[0].GetType() != VAR_INT)
         return;
 
