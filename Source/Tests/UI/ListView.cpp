@@ -1,0 +1,48 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/UI/ListView.h>
+#include <Urho3D/UI/Text.h>
+#include <Urho3D/UI/UIEvents.h>
+
+namespace
+{
+
+SharedPtr<ListView> CreateList(Context* context, unsigned numItems, bool hierarchy = false)
+{
+    auto list = MakeShared<ListView>(context);
+    list->SetHighlightMode(HM_ALWAYS);
+    list->SetMultiselect(true);
+    list->SetHierarchyMode(hierarchy);
+    for (unsigned i = 0; i < numItems; ++i)
+        list->AddItem(new Text(context));
+    return list;
+}
+
+UIElement* AddChildItem(ListView* list, UIElement* parent)
+{
+    auto item = MakeShared<Text>(list->GetContext());
+    list->InsertItem(M_MAX_UNSIGNED, item, parent);
+    return item;
+}
+
+} // namespace
+
+TEST_CASE("ListView keeps the selection when a tree item with children is removed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 1, true);
+    UIElement* parent = list->GetItem(0);
+    AddChildItem(list, parent);
+    AddChildItem(list, parent);
+    list->AddItem(new Text(context));
+    list->SetSelections({1, 3});
+
+    list->RemoveItem(parent);
+
+    CHECK(list->GetNumItems() == 1);
+    CHECK(list->GetSelections() == ea::vector<unsigned>{0});
+}
