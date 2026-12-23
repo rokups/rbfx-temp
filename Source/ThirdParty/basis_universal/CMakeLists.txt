@@ -78,3 +78,13 @@ if (DESKTOP AND (URHO3D_TOOLS OR URHO3D_EDITOR))
     set_target_properties(basisu_encoder PROPERTIES POSITION_INDEPENDENT_CODE ON)
     install_third_party_libs(basisu_encoder)
 endif ()
+
+return_if_not_tool(basisu)
+
+set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME Tools)
+
+add_executable(basisu basisu_tool.cpp basisu_text_image.cpp)
+target_link_libraries(basisu basisu_encoder)
+set_target_properties(basisu PROPERTIES FOLDER Tools)
+
+install_third_party_tools(basisu)
