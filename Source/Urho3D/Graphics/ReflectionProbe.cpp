@@ -722,6 +722,8 @@ void ReflectionProbe::UpdateCubemapRenderer()
             dynamicProbeRenderer_ = MakeShared<CubemapRenderer>(scene);
             dynamicProbeRenderer_->OnCubemapRendered.Subscribe(this, &ReflectionProbe::OnDynamicCubemapRendered);
             mixedProbeTexture_ = nullptr;
+            // Not texture_: SetTexture does not update the data of a dynamic probe
+            UpdateProbeTextureData(nullptr);
         }
         break;
     case ReflectionProbeType::Mixed:
