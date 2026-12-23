@@ -214,6 +214,8 @@ AnimationParameters AnimationParameters::FromVariantSpan(Context* context, ea::s
     const ea::string animationName = variants[index++].GetResourceRef().name_;
     result.animation_ = context->GetSubsystem<ResourceCache>()->GetResource<Animation>(animationName);
     result.animationName_ = result.animation_ ? result.animation_->GetNameHash() : StringHash::Empty;
+    if (!result.animation_)
+        result.missingAnimationName_ = animationName;
 
     result.looped_ = variants[index++].GetBool();
     result.removeOnCompletion_ = variants[index++].GetBool();
@@ -243,7 +245,7 @@ void AnimationParameters::ToVariantSpan(ea::span<Variant> variants) const
 {
     unsigned index = 0;
 
-    variants[index++] = ResourceRef{Animation::GetTypeStatic(), animation_ ? animation_->GetName() : EMPTY_STRING};
+    variants[index++] = ResourceRef{Animation::GetTypeStatic(), animation_ ? animation_->GetName() : missingAnimationName_};
 
     variants[index++] = looped_;
     variants[index++] = removeOnCompletion_;

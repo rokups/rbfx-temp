@@ -10,6 +10,7 @@
 #include <Urho3D/Graphics/AnimationController.h>
 #include <Urho3D/Graphics/Camera.h>
 #include <Urho3D/Graphics/Octree.h>
+#include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/UI/Text3D.h>
 
@@ -855,4 +856,36 @@ TEST_CASE("Animation fade-in survives a zero time step")
     animationController->Stop(animation, 0.3f);
     animationController->Update(0.3f);
     REQUIRE(animationController->GetNumAnimations() == 0);
+}
+
+TEST_CASE("Reference to a missing animation survives save and load")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    const ea::string name = "@Tests/AnimationController/Missing.ani";
+
+    VariantVector value(1 + AnimationParameters::NumVariants);
+    {
+        auto animation = CreateTestTranslateXAnimation(context);
+        animation->SetName(name);
+        value[0] = 1u;
+        const ea::span<Variant> span{value};
+        AnimationParameters{animation}.Time(0.5f).ToVariantSpan(span.subspan(1));
+    }
+
+    auto scene = MakeShared<Scene>(context);
+    auto controller = scene->CreateChild("Node")->CreateComponent<AnimationController>();
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        controller->SetAttribute("Animations", value);
+        REQUIRE(controller->GetAttribute("Animations").GetVariantVector() == value);
+    }
+
+    auto animation = CreateTestTranslateXAnimation(context);
+    animation->SetName(name);
+    cache->AddManualResource(animation);
+    controller->SetAttribute("Animations", value);
+    REQUIRE(controller->GetAnimationParameters(0).GetAnimation() == animation);
+    REQUIRE(controller->GetAnimationParameters(0).GetTime() == 0.5f);
+    cache->ReleaseResource(name, true);
 }

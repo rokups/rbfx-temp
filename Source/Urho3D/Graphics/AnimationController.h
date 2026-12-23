@@ -116,6 +116,8 @@ private:
     /// Animation can be replicated over network only if is exists as named Resource on all machines.
     Animation* animation_{};
     StringHash animationName_;
+    /// Name of the Animation that cannot be loaded. It is kept so that save does not lose the reference.
+    ea::string missingAnimationName_;
     WrappedScalar<float> time_{0.0f, 0.0f, M_LARGE_VALUE};
 };
 
