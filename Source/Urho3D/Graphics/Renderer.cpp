@@ -164,97 +164,6 @@ static const unsigned short spotLightIndexData[] =
     7, 6, 5
 };
 
-static const char* geometryVSVariations[] =
-{
-    "",
-    "SKINNED ",
-    "INSTANCED ",
-    "BILLBOARD ",
-    "DIRBILLBOARD ",
-    "TRAILFACECAM ",
-    "TRAILBONE "
-};
-
-static const char* lightVSVariations[] =
-{
-    "PERPIXEL DIRLIGHT ",
-    "PERPIXEL SPOTLIGHT ",
-    "PERPIXEL POINTLIGHT ",
-    "PERPIXEL DIRLIGHT SHADOW ",
-    "PERPIXEL SPOTLIGHT SHADOW ",
-    "PERPIXEL POINTLIGHT SHADOW ",
-    "PERPIXEL DIRLIGHT SHADOW NORMALOFFSET ",
-    "PERPIXEL SPOTLIGHT SHADOW NORMALOFFSET ",
-    "PERPIXEL POINTLIGHT SHADOW NORMALOFFSET "
-};
-
-static const char* vertexLightVSVariations[] =
-{
-    "",
-    "NUMVERTEXLIGHTS=1 ",
-    "NUMVERTEXLIGHTS=2 ",
-    "NUMVERTEXLIGHTS=3 ",
-    "NUMVERTEXLIGHTS=4 ",
-};
-
-static const char* deferredLightVSVariations[] =
-{
-    "",
-    "DIRLIGHT ",
-    "ORTHO ",
-    "DIRLIGHT ORTHO "
-};
-
-static const char* lightPSVariations[] =
-{
-    "PERPIXEL DIRLIGHT ",
-    "PERPIXEL SPOTLIGHT ",
-    "PERPIXEL POINTLIGHT ",
-    "PERPIXEL POINTLIGHT CUBEMASK ",
-    "PERPIXEL DIRLIGHT SPECULAR ",
-    "PERPIXEL SPOTLIGHT SPECULAR ",
-    "PERPIXEL POINTLIGHT SPECULAR ",
-    "PERPIXEL POINTLIGHT CUBEMASK SPECULAR ",
-    "PERPIXEL DIRLIGHT SHADOW ",
-    "PERPIXEL SPOTLIGHT SHADOW ",
-    "PERPIXEL POINTLIGHT SHADOW ",
-    "PERPIXEL POINTLIGHT CUBEMASK SHADOW ",
-    "PERPIXEL DIRLIGHT SPECULAR SHADOW ",
-    "PERPIXEL SPOTLIGHT SPECULAR SHADOW ",
-    "PERPIXEL POINTLIGHT SPECULAR SHADOW ",
-    "PERPIXEL POINTLIGHT CUBEMASK SPECULAR SHADOW ",
-    "PERPIXEL DIRLIGHT SHADOW NORMALOFFSET ",
-    "PERPIXEL SPOTLIGHT SHADOW NORMALOFFSET ",
-    "PERPIXEL POINTLIGHT SHADOW NORMALOFFSET ",
-    "PERPIXEL POINTLIGHT CUBEMASK SHADOW NORMALOFFSET ",
-    "PERPIXEL DIRLIGHT SPECULAR SHADOW NORMALOFFSET ",
-    "PERPIXEL SPOTLIGHT SPECULAR SHADOW NORMALOFFSET ",
-    "PERPIXEL POINTLIGHT SPECULAR SHADOW NORMALOFFSET ",
-    "PERPIXEL POINTLIGHT CUBEMASK SPECULAR SHADOW NORMALOFFSET "
-};
-
-static const char* heightFogVariations[] =
-{
-    "",
-    "HEIGHTFOG "
-};
-
-static const unsigned MAX_BUFFER_AGE = 1000;
-
-static const int MAX_EXTRA_INSTANCING_BUFFER_ELEMENTS = 4;
-
-inline ea::vector<VertexElement> CreateInstancingBufferElements(unsigned numExtraElements)
-{
-    static const unsigned NUM_INSTANCEMATRIX_ELEMENTS = 3;
-    static const unsigned NUM_SHADERPARAMETER_ELEMENTS = 7;
-    static const unsigned FIRST_UNUSED_TEXCOORD = 4;
-
-    ea::vector<VertexElement> elements;
-    for (unsigned i = 0; i < NUM_INSTANCEMATRIX_ELEMENTS + NUM_SHADERPARAMETER_ELEMENTS + numExtraElements; ++i)
-        elements.push_back(VertexElement(TYPE_VECTOR4, SEM_TEXCOORD, FIRST_UNUSED_TEXCOORD + i, true));
-    return elements;
-}
-
 Renderer::Renderer(Context* context) :
     Object(context),
     defaultZone_(MakeShared<Zone>(context))
@@ -643,17 +552,6 @@ void Renderer::Initialize()
     SubscribeToEvent(E_ENDFRAME, [this] { frameStats_ = FrameStatistics(); });
 
     URHO3D_LOGINFO("Initialized renderer");
-}
-
-void Renderer::ReleaseMaterialShaders()
-{
-    auto* cache = GetSubsystem<ResourceCache>();
-    ea::vector<Material*> materials;
-
-    cache->GetResources<Material>(materials);
-
-    for (unsigned i = 0; i < materials.size(); ++i)
-        materials[i]->ReleaseShaders();
 }
 
 void Renderer::ReloadTextures()

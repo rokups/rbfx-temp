@@ -300,8 +300,6 @@ public:
 private:
     /// Initialize when screen mode initially set.
     void Initialize();
-    /// Release shaders used in materials.
-    void ReleaseMaterialShaders();
     /// Reload textures.
     void ReloadTextures();
     /// Create light volume geometries.
@@ -344,8 +342,6 @@ private:
     ea::vector<WeakPtr<RenderPipelineView> > renderPipelineViews_;
     /// Octrees that have been updated during the frame.
     ea::hash_set<WeakPtr<Octree>> updatedOctrees_;
-    /// Techniques for which missing shader error has been displayed.
-    ea::hash_set<Technique*> shaderErrorDisplayed_;
     /// Frame info for rendering.
     FrameInfo frame_;
     /// Texture anisotropy level.
