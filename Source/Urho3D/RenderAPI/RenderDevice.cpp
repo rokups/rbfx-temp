@@ -931,10 +931,14 @@ void RenderDevice::InitializeDevice()
         createInfo.D3D11ValidationFlags = Diligent::D3D11_VALIDATION_FLAG_VERIFY_COMMITTED_RESOURCE_RELEVANCE;
 
         factoryD3D11_->CreateDeviceAndContextsD3D11(createInfo, &renderDevice_, &deviceContext_);
+        if (!renderDevice_)
+            throw RuntimeException("Could not create D3D11 device");
 
         Diligent::RefCntAutoPtr<Diligent::ISwapChain> nativeSwapChain;
         factoryD3D11_->CreateSwapChainD3D11(
             renderDevice_, deviceContext_, swapChainDesc, fullscreenDesc, nativeWindow, &nativeSwapChain);
+        if (!nativeSwapChain)
+            throw RuntimeException("Could not create D3D11 swap chain");
         InitializeMultiSampleSwapChain(nativeSwapChain);
 
         renderDeviceD3D11_ =
@@ -956,10 +960,14 @@ void RenderDevice::InitializeDevice()
         createInfo.AdapterId = FindBestAdapter(factory_, createInfo.GraphicsAPIVersion, deviceSettings_.adapterId_);
 
         factoryD3D12_->CreateDeviceAndContextsD3D12(createInfo, &renderDevice_, &deviceContext_);
+        if (!renderDevice_)
+            throw RuntimeException("Could not create D3D12 device");
 
         Diligent::RefCntAutoPtr<Diligent::ISwapChain> nativeSwapChain;
         factoryD3D12_->CreateSwapChainD3D12(
             renderDevice_, deviceContext_, swapChainDesc, fullscreenDesc, nativeWindow, &nativeSwapChain);
+        if (!nativeSwapChain)
+            throw RuntimeException("Could not create D3D12 swap chain");
         InitializeMultiSampleSwapChain(nativeSwapChain);
 
         renderDeviceD3D12_ =
@@ -996,9 +1004,13 @@ void RenderDevice::InitializeDevice()
         createInfo.AdapterId = FindBestAdapter(factory_, createInfo.GraphicsAPIVersion, deviceSettings_.adapterId_);
 
         factoryVulkan_->CreateDeviceAndContextsVk(createInfo, &renderDevice_, &deviceContext_);
+        if (!renderDevice_)
+            throw RuntimeException("Could not create Vulkan device");
 
         Diligent::RefCntAutoPtr<Diligent::ISwapChain> nativeSwapChain;
         factoryVulkan_->CreateSwapChainVk(renderDevice_, deviceContext_, swapChainDesc, nativeWindow, &nativeSwapChain);
+        if (!nativeSwapChain)
+            throw RuntimeException("Could not create Vulkan swap chain");
         InitializeMultiSampleSwapChain(nativeSwapChain);
 
         renderDeviceVulkan_ =
@@ -1016,6 +1028,8 @@ void RenderDevice::InitializeDevice()
         createInfo.AdapterId = FindBestAdapter(factory_, createInfo.GraphicsAPIVersion, deviceSettings_.adapterId_);
 
         factoryOpenGL_->AttachToActiveGLContext(createInfo, &renderDevice_, &deviceContext_);
+        if (!renderDevice_)
+            throw RuntimeException("Could not create OpenGL device");
 
         renderDeviceGL_ =
             Diligent::RefCntAutoPtr<Diligent::IRenderDeviceGL>(renderDevice_, Diligent::IID_RenderDeviceGL);
