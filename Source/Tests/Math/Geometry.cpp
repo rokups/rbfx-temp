@@ -47,3 +47,9 @@ TEST_CASE("Transform of an undefined bounding box keeps it undefined")
     const BoundingBox box = BoundingBox{}.Transformed(Matrix3x4{Vector3::ONE, Quaternion::IDENTITY, 2.0f});
     CHECK_FALSE(box.Defined());
 }
+
+TEST_CASE("Empty IntRect has no points")
+{
+    for (const IntRect& rect : {IntRect{0, 0, 0, 5}, IntRect{0, 0, 5, 0}, IntRect{2, 2, 0, 0}})
+        CHECK(begin(rect) == end(rect));
+}

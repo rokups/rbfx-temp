@@ -533,7 +533,11 @@ private:
 };
 
 /// Return begin iterator of IntRect.
-inline IntRectIterator begin(const IntRect& rect) { return IntRectIterator(rect, rect.Min()); }
+inline IntRectIterator begin(const IntRect& rect)
+{
+    const bool isEmpty = rect.Width() <= 0 || rect.Height() <= 0;
+    return IntRectIterator(rect, isEmpty ? IntVector2(rect.left_, rect.bottom_) : rect.Min());
+}
 
 /// Return end iterator of IntRect.
 inline IntRectIterator end(const IntRect& rect) { return IntRectIterator(rect, IntVector2(rect.left_, rect.bottom_)); }
