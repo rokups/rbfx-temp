@@ -89,7 +89,7 @@ static void CallbackFunction(ConstFSEventStreamRef streamRef, void* clientCallBa
 {
     @synchronized(changes_)
     {
-        [changes_ appendFormat:@"%c%@\n", kind, fileName];
+        [changes_ appendFormat:@"%c%@\n", '0' + kind, fileName];
     }
 }
 

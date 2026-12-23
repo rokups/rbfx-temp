@@ -377,7 +377,7 @@ void FileWatcher::ThreadFunction()
             FileChange change{};
             for (const ea::string& fileResult : fileChanges)
             {
-                change.kind_ = (FileChangeKind)fileResult[0];   // First byte is change kind.
+                change.kind_ = (FileChangeKind)(fileResult[0] - '0'); // First byte is change kind.
                 ea::string fileName = &fileResult.at(1);
                 if (change.kind_ == FILECHANGE_RENAMED)
                 {
