@@ -145,6 +145,10 @@ protected:
 private:
     /// Assign skeleton and animation bone node references as a postprocess. Called by ApplyAttributes.
     void AssignBoneNodes();
+    /// Create the scene node for a bone as a direct child of the owner node.
+    void CreateBoneNode(Bone& bone);
+    /// Send the event that the bone nodes are created.
+    void SendBoneHierarchyCreated();
     /// Finalize master model bone bounding boxes by merging from matching non-master bones.. Performed whenever any of the AnimatedModels in the same node changes its model.
     void FinalizeBoneBoundingBoxes();
     /// Remove (old) skeleton root bone.

@@ -659,16 +659,8 @@ void AnimatedModel::SetSkeleton(const Skeleton& skeleton, bool createBones)
         if (createBones)
         {
             ea::vector<Bone>& bones = skeleton_.GetModifiableBones();
-            for (auto i = bones.begin(); i != bones.end(); ++i)
-            {
-                // Create bones as local, as they are never to be directly synchronized over the network
-                Node* boneNode = node_->CreateChild(i->name_);
-                boneNode->AddListener(this);
-                boneNode->SetTransform(i->initialPosition_, i->initialRotation_, i->initialScale_);
-                // Copy the model component's temporary status
-                boneNode->SetTemporary(IsTemporary());
-                i->node_ = boneNode;
-            }
+            for (Bone& bone : bones)
+                CreateBoneNode(bone);
 
             for (unsigned i = 0; i < bones.size(); ++i)
             {
@@ -678,11 +670,7 @@ void AnimatedModel::SetSkeleton(const Skeleton& skeleton, bool createBones)
             }
         }
 
-        using namespace BoneHierarchyCreated;
-
-        VariantMap& eventData = GetEventDataMap();
-        eventData[P_NODE] = node_;
-        node_->SendEvent(E_BONEHIERARCHYCREATED, eventData);
+        SendBoneHierarchyCreated();
     }
     else
     {
@@ -845,6 +833,26 @@ void AnimatedModel::OnWorldBoundingBoxUpdate()
     }
 }
 
+void AnimatedModel::CreateBoneNode(Bone& bone)
+{
+    // Create bones as local, as they are never to be directly synchronized over the network
+    Node* boneNode = node_->CreateChild(bone.name_);
+    boneNode->AddListener(this);
+    boneNode->SetTransform(bone.initialPosition_, bone.initialRotation_, bone.initialScale_);
+    // Copy the model component's temporary status
+    boneNode->SetTemporary(IsTemporary());
+    bone.node_ = boneNode;
+}
+
+void AnimatedModel::SendBoneHierarchyCreated()
+{
+    using namespace BoneHierarchyCreated;
+
+    VariantMap& eventData = GetEventDataMap();
+    eventData[P_NODE] = node_;
+    node_->SendEvent(E_BONEHIERARCHYCREATED, eventData);
+}
+
 void AnimatedModel::AssignBoneNodes()
 {
     assignBonesPending_ = false;
@@ -853,25 +861,56 @@ void AnimatedModel::AssignBoneNodes()
         return;
 
     // Find the bone nodes from the node hierarchy and add listeners
+    ea::vector<Bone>& bones = skeleton_.GetModifiableBones();
+    ea::vector<bool> isNewBone(bones.size());
     bool allBonesFound = true;
-    for (Bone& bone : skeleton_.GetModifiableBones())
+    for (unsigned i = 0; i < bones.size(); ++i)
     {
-        if (Node* boneNode = node_->GetChild(bone.name_, true))
+        if (Node* boneNode = node_->GetChild(bones[i].name_, true))
         {
             boneNode->AddListener(this);
-            bone.node_ = boneNode;
+            bones[i].node_ = boneNode;
         }
         else
         {
+            isNewBone[i] = true;
             allBonesFound = false;
-            break;
         }
     }
 
-    // If no bones found, this may be a prefab where the bone information was left out.
-    // In that case reassign the skeleton now if possible
-    if (!allBonesFound && model_)
-        SetSkeleton(model_->GetSkeleton(), true);
+    // Bones are missing in a prefab without bone information, or if the model got new bones.
+    // Create only these: the existing nodes can have attachments. Non-master models do not create bones.
+    if (!allBonesFound && isMaster_)
+    {
+        for (unsigned i = 0; i < bones.size(); ++i)
+        {
+            if (isNewBone[i])
+                CreateBoneNode(bones[i]);
+        }
+
+        const auto getParentNode = [&](unsigned i)
+        {
+            const unsigned parentIndex = bones[i].parentIndex_;
+            return parentIndex != i && parentIndex < bones.size() ? bones[parentIndex].node_.Get() : node_;
+        };
+
+        // Detach the wrongly placed bones first: a bone cannot go below its own descendant
+        for (unsigned i = 0; i < bones.size(); ++i)
+        {
+            if (bones[i].node_->GetParent() != getParentNode(i))
+                node_->AddChild(bones[i].node_);
+        }
+
+        for (unsigned i = 0; i < bones.size(); ++i)
+        {
+            getParentNode(i)->AddChild(bones[i].node_);
+            // The stored transforms belong to the old hierarchy
+            bones[i].node_->SetTransform(
+                bones[i].initialPosition_, bones[i].initialRotation_, bones[i].initialScale_);
+        }
+
+        SendBoneHierarchyCreated();
+    }
 
     // Notify AnimationStateSource so it can reconnect to new bone nodes
     if (animationStateSource_)

@@ -942,3 +942,101 @@ TEST_CASE("AnimatedModel created after the controller is animated")
 
     REQUIRE(Abs(node->GetChild("Quad 2", true)->GetPosition().x_) > 0.5f);
 }
+
+TEST_CASE("Bone added to a model keeps the bone nodes and their attachments")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    const ea::string name = "@Tests/AnimationController/NewBone.mdl";
+    auto model = CreateTestSkinnedModel(context);
+    model->SetName(name);
+    cache->AddManualResource(model);
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    auto node = scene->CreateChild("Node");
+    node->CreateComponent<AnimatedModel>()->SetModel(model);
+    node->GetChild("Quad 2", true)->CreateChild("Weapon");
+
+    // Insert a new bone between "Quad 1" and "Quad 2"
+    Skeleton& skeleton = model->GetSkeleton();
+    Bone newBone = *skeleton.GetBone("Quad 2");
+    newBone.name_ = "New";
+    newBone.nameHash_ = newBone.name_;
+    skeleton.GetBone("Quad 2")->parentIndex_ = skeleton.GetNumBones();
+    skeleton.GetModifiableBones().push_back(newBone);
+
+    Tests::SerializeAndDeserializeScene(scene);
+
+    auto weapon = scene->GetChild("Weapon", true);
+    REQUIRE(weapon);
+    REQUIRE(weapon->GetParent()->GetName() == "Quad 2");
+    REQUIRE(weapon->GetParent()->GetParent()->GetName() == "New");
+    REQUIRE(weapon->GetParent()->GetParent()->GetParent()->GetName() == "Quad 1");
+    cache->ReleaseResource(name, true);
+}
+
+namespace
+{
+
+/// Replace the bones of the model. The first bone is the root. Each bone has its own height.
+void SetTestBones(Model* model, const ea::vector<ea::pair<ea::string, unsigned>>& namesAndParents)
+{
+    ea::vector<Bone>& bones = model->GetSkeleton().GetModifiableBones();
+    const Bone prototype = bones[0];
+    bones.clear();
+    for (const auto& [name, parentIndex] : namesAndParents)
+    {
+        Bone& bone = bones.emplace_back(prototype);
+        bone.name_ = name;
+        bone.nameHash_ = name;
+        bone.parentIndex_ = parentIndex;
+        bone.initialPosition_ = {0.0f, static_cast<float>(bones.size()), 0.0f};
+    }
+}
+
+} // namespace
+
+TEST_CASE("Bones follow the new hierarchy when a model is changed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    const ea::string name = "@Tests/AnimationController/ChangedBones.mdl";
+    auto model = CreateTestSkinnedModel(context);
+    model->SetName(name);
+    cache->AddManualResource(model);
+    SetTestBones(model, {{"Spine", 0}, {"Neck", 0}, {"Head", 1}});
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    auto node = scene->CreateChild("Node");
+    node->CreateComponent<AnimatedModel>()->SetModel(model);
+    node->GetChild("Head", true)->CreateChild("Weapon");
+
+    SECTION("Middle bone is replaced by another bone")
+    {
+        SetTestBones(model, {{"Spine", 0}, {"Head", 0}, {"Tail", 0}});
+        Tests::SerializeAndDeserializeScene(scene);
+
+        auto head = scene->GetChild("Head", true);
+        REQUIRE(head->GetParent()->GetName() == "Spine");
+        REQUIRE(head->GetPosition().y_ == 2.0f);
+        REQUIRE(head->GetChild("Weapon"));
+    }
+
+    SECTION("Parent and child change places")
+    {
+        SetTestBones(model, {{"Spine", 0}, {"Neck", 2}, {"Head", 0}, {"Tail", 0}});
+        Tests::SerializeAndDeserializeScene(scene);
+
+        auto neck = scene->GetChild("Neck", true);
+        auto head = scene->GetChild("Head", true);
+        REQUIRE(head->GetParent()->GetName() == "Spine");
+        REQUIRE(head->GetPosition().y_ == 3.0f);
+        REQUIRE(neck->GetParent() == head);
+        REQUIRE(neck->GetPosition().y_ == 2.0f);
+        REQUIRE(head->GetChild("Weapon"));
+    }
+
+    cache->ReleaseResource(name, true);
+}
