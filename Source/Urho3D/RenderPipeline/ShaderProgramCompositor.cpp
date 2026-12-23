@@ -91,7 +91,7 @@ void ShaderProgramCompositor::ProcessUserBatch(ShaderProgramDesc& result, Drawab
         result.AddCommonShaderDefines("URHO3D_NUM_RENDER_TARGETS=0");
 
     if (light)
-        ApplyPixelLightPixelAndCommonDefines(result, light, hasShadow, material->GetSpecular());
+        ApplyPixelLightPixelAndCommonDefines(result, light, hasShadow);
 }
 
 void ShaderProgramCompositor::ProcessShadowBatch(ShaderProgramDesc& result,
@@ -111,7 +111,7 @@ void ShaderProgramCompositor::ProcessLightVolumeBatch(ShaderProgramDesc& result,
     SetupShaders(result, pass);
     ApplyCommonDefines(result, flags, pass);
     ApplyGeometryVertexDefines(result, flags, geometry, geometryType);
-    ApplyPixelLightPixelAndCommonDefines(result, light, hasShadow, true);
+    ApplyPixelLightPixelAndCommonDefines(result, light, hasShadow);
     ApplyDefinesForLightVolumePass(result);
 }
 
@@ -199,7 +199,7 @@ void ShaderProgramCompositor::ApplyGeometryVertexDefines(ShaderProgramDesc& resu
 }
 
 void ShaderProgramCompositor::ApplyPixelLightPixelAndCommonDefines(ShaderProgramDesc& result,
-    Light* light, bool hasShadow, bool materialHasSpecular) const
+    Light* light, bool hasShadow) const
 {
     if (light->GetShapeTexture())
         result.AddCommonShaderDefines("URHO3D_LIGHT_CUSTOM_SHAPE");

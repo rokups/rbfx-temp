@@ -94,7 +94,7 @@ private:
     void ApplyGeometryVertexDefines(ShaderProgramDesc& result,
         DrawableProcessorPassFlags flags, Geometry* geometry, GeometryType geometryType) const;
     void ApplyPixelLightPixelAndCommonDefines(ShaderProgramDesc& result,
-        Light* light, bool hasShadow, bool materialHasSpecular) const;
+        Light* light, bool hasShadow) const;
     void ApplyNormalTangentSpaceDefines(
         ShaderProgramDesc& result, GeometryType geometryType, VertexBuffer* vertexBuffer) const;
     /// @}
