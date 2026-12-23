@@ -93,3 +93,13 @@ TEST_CASE("Two-segment trigonometric chain is solved")
         CHECK(nodes[2].rotation_.Equals(Quaternion{-53.13f + 90, Vector3::FORWARD}, 0.001f));
     }
 }
+
+TEST_CASE("Two-bone IK is finite when the target is at the root")
+{
+    const auto [pos1, pos2] = IKTrigonometricChain::Solve(
+        Vector3::ZERO, 1.0f, 1.0f, Vector3::ZERO, Vector3::RIGHT, 0.0f, 180.0f);
+
+    CHECK(pos1.Length() == Catch::Approx(1.0f));
+    CHECK((pos2 - pos1).Length() == Catch::Approx(1.0f).margin(0.001f));
+    CHECK(pos2.Length() < 0.001f);
+}

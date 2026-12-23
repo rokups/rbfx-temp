@@ -196,10 +196,10 @@ ea::pair<Vector3, Vector3> IKTrigonometricChain::Solve(const Vector3& pos0, floa
 {
     const float minLen02 = Sqrt(len01 * len01 + len12 * len12 - 2 * len01 * len12 * Cos(minAngle));
     const float maxLen02 = Sqrt(len01 * len01 + len12 * len12 - 2 * len01 * len12 * Cos(maxAngle));
-    const float len02 = Clamp((target - pos0).Length(), minLen02, maxLen02);
-    const Vector3 newPos2 = (target - pos0).ReNormalized(len02, len02) + pos0;
+    const float len02 = Max(Clamp((target - pos0).Length(), minLen02, maxLen02), M_LARGE_EPSILON);
+    const Vector3 firstAxis = (target - pos0).NormalizedOrDefault(Vector3::DOWN);
+    const Vector3 newPos2 = pos0 + firstAxis * len02;
 
-    const Vector3 firstAxis = (newPos2 - pos0).NormalizedOrDefault(Vector3::DOWN);
     const Vector3 secondAxis = bendDirection.Orthogonalize(firstAxis);
 
     // This is angle between begin-to-middle and begin-to-end vectors.
