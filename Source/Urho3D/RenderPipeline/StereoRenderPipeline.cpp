@@ -199,7 +199,7 @@ public:
                     auto buff = eyeOcclusion_[i];
                     const IntVector2 bufferSize =
                         CalculateOcclusionBufferSize(settings_.occlusionBufferSize_, cameras[i]);
-                    buff->SetSize(bufferSize.x_, bufferSize.y_, settings_.threadedOcclusion_);
+                    buff->SetSize(bufferSize.x_, bufferSize.y_);
                     buff->SetView(frameInfo_.camera_);
                 }
 
@@ -249,44 +249,20 @@ protected:
             occlusionBuffer->SetMaxTriangles(settings_.maxOccluderTriangles_);
             occlusionBuffer->Clear();
 
-            if (!occlusionBuffer->IsThreaded())
+            // Draw occluders one by one and test the next occluder against already rasterized depth
+            for (unsigned i = 0; i < activeOccluders.size(); ++i)
             {
-                // If not threaded, draw occluders one by one and test the next occluder against already rasterized
-                // depth
-                for (unsigned i = 0; i < activeOccluders.size(); ++i)
-                {
-                    Drawable* occluder = activeOccluders[i].drawable_;
-                    if (i > 0)
-                    {
-                        // For subsequent occluders, do a test against the pixel-level occlusion buffer to see if
-                        // rendering is necessary
-                        if (!occlusionBuffer->IsVisible(occluder->GetWorldBoundingBox()))
-                            continue;
-                    }
+                Drawable* occluder = activeOccluders[i].drawable_;
+                if (i > 0 && !occlusionBuffer->IsVisible(occluder->GetWorldBoundingBox()))
+                    continue;
 
-                    // Check for running out of triangles
-                    bool success = occluder->DrawOcclusion(occlusionBuffer);
-                    // Draw triangles submitted by this occluder
-                    occlusionBuffer->DrawTriangles();
-                    if (!success)
-                        break;
-                }
-            }
-            else
-            {
-                // In threaded mode submit all triangles first, then render (cannot test in this case)
-                for (unsigned i = 0; i < activeOccluders.size(); ++i)
-                {
-                    // Check for running out of triangles
-                    if (!activeOccluders[i].drawable_->DrawOcclusion(occlusionBuffer))
-                        break;
-                }
-
+                // Check for running out of triangles
+                const bool success = occluder->DrawOcclusion(occlusionBuffer);
+                // Draw triangles submitted by this occluder
                 occlusionBuffer->DrawTriangles();
+                if (!success)
+                    break;
             }
-
-            // Finally build the depth mip levels
-            occlusionBuffer->BuildDepthHierarchy();
         }
     }
 

@@ -482,7 +482,6 @@ struct ShadowMapAllocatorSettings
 
 struct OcclusionBufferSettings
 {
-    bool threadedOcclusion_{};
     unsigned maxOccluderTriangles_{ 5000 };
     unsigned occlusionBufferSize_{ 256 };
     float occluderSizeThreshold_{ 0.025f };
@@ -501,8 +500,7 @@ struct OcclusionBufferSettings
 
     bool operator==(const OcclusionBufferSettings& rhs) const
     {
-        return threadedOcclusion_ == rhs.threadedOcclusion_
-            && maxOccluderTriangles_ == rhs.maxOccluderTriangles_
+        return maxOccluderTriangles_ == rhs.maxOccluderTriangles_
             && occlusionBufferSize_ == rhs.occlusionBufferSize_
             && occluderSizeThreshold_ == rhs.occluderSizeThreshold_;
     }

@@ -5,8 +5,6 @@
 
 #pragma once
 
-#include <EASTL/shared_array.h>
-
 #include "Urho3D/Core/Object.h"
 #include "Urho3D/Core/Timer.h"
 #include "Urho3D/Graphics/GraphicsDefs.h"
@@ -20,28 +18,6 @@ class Camera;
 class IndexBuffer;
 class IntRect;
 class VertexBuffer;
-struct Edge;
-struct Gradients;
-
-/// Occlusion hierarchy depth value.
-struct DepthValue
-{
-    /// Minimum value.
-    int min_;
-    /// Maximum value.
-    int max_;
-};
-
-/// Per-thread occlusion buffer data.
-struct OcclusionBufferData
-{
-    /// Full buffer data with safety padding.
-    ea::shared_array<int> dataWithSafety_;
-    /// Buffer data.
-    int* data_;
-    /// Use flag.
-    bool used_;
-};
 
 /// Stored occlusion render job.
 struct OcclusionBatch
@@ -62,12 +38,8 @@ struct OcclusionBatch
     unsigned drawCount_;
 };
 
-static const int OCCLUSION_MIN_SIZE = 8;
 static const int OCCLUSION_DEFAULT_MAX_TRIANGLES = 5000;
 static const float OCCLUSION_RELATIVE_BIAS = 0.00001f;
-static const int OCCLUSION_FIXED_BIAS = 16;
-static const float OCCLUSION_X_SCALE = 65536.0f;
-static const float OCCLUSION_Z_SCALE = 16777216.0f;
 
 /// Software renderer for occlusion.
 class URHO3D_API OcclusionBuffer : public Object
@@ -83,8 +55,8 @@ public:
     /// Register object with the engine.
     static void RegisterObject(Context* context);
 
-    /// Set occlusion buffer size and whether to reserve multiple buffers for threading optimization.
-    bool SetSize(int width, int height, bool threaded);
+    /// Set occlusion buffer size. The width must be a power of two.
+    bool SetSize(int width, int height);
     /// Set camera view to render from.
     void SetView(Camera* camera);
     /// Set maximum triangles to render.
@@ -100,15 +72,10 @@ public:
     /// Submit a triangle mesh to the buffer using indexed geometry. Return true if did not overflow the allowed triangle count.
     bool AddTriangles(const Matrix3x4& model, const void* vertexData, unsigned vertexSize, const void* indexData, unsigned indexSize,
         unsigned indexStart, unsigned indexCount);
-    /// Draw submitted batches. Uses worker threads if enabled during SetSize().
+    /// Draw submitted batches.
     void DrawTriangles();
-    /// Build reduced size mip levels.
-    void BuildDepthHierarchy();
     /// Reset last used timer.
     void ResetUseTimer();
-
-    /// Return highest level depth values.
-    int* GetBuffer() const { return buffers_.size() ? buffers_[0].data_ : nullptr; }
 
     /// Return view transform matrix.
     const Matrix3x4& GetView() const { return view_; }
@@ -131,16 +98,13 @@ public:
     /// Return culling mode.
     CullMode GetCullMode() const { return cullMode_; }
 
-    /// Return whether is using threads to speed up rendering.
-    bool IsThreaded() const { return buffers_.size() > 1; }
-
-    /// Test a bounding box for visibility. For best performance, build depth hierarchy first.
+    /// Test a bounding box for visibility. Safe to call from several threads between draws.
     bool IsVisible(const BoundingBox& worldSpaceBox) const;
     /// Return time since last use in milliseconds.
     unsigned GetUseTimer();
 
     /// Draw a batch. Called internally.
-    void DrawBatch(const OcclusionBatch& batch, unsigned threadIndex);
+    void DrawBatch(const OcclusionBatch& batch);
 
 private:
     /// Apply modelview transform to vertex.
@@ -154,20 +118,20 @@ private:
     /// Calculate viewport transform.
     void CalculateViewport();
     /// Draw a triangle.
-    void DrawTriangle(Vector4* vertices, unsigned threadIndex);
+    void DrawTriangle(Vector4* vertices);
     /// Clip vertices against a plane.
     void ClipVertices(const Vector4& plane, Vector4* vertices, bool* triangles, unsigned& numTriangles);
     /// Draw a clipped triangle.
-    void DrawTriangle2D(const Vector3* vertices, bool clockwise, unsigned threadIndex);
-    /// Clear a thread work buffer.
-    void ClearBuffer(unsigned threadIndex);
-    /// Merge thread work buffers into the first buffer.
-    void MergeBuffers();
+    void DrawTriangle2D(const Vector3* vertices);
 
-    /// Highest-level buffer data per thread.
-    ea::vector<OcclusionBufferData> buffers_;
-    /// Reduced size depth buffers.
-    ea::vector<ea::shared_array<DepthValue> > mipBuffers_;
+    /// Farthest depth of each block. It can only get closer until the next clear.
+    ea::vector<float> referenceDepth_;
+    /// Farthest depth of the pixels in the working mask of each block.
+    ea::vector<float> workingDepth_;
+    /// Pixels of each block that are covered by the working layer.
+    ea::vector<unsigned> workingMask_;
+    /// Number of blocks in a row.
+    int stride_{};
     /// Submitted render jobs.
     ea::vector<OcclusionBatch> batches_;
     /// Buffer width.
@@ -180,15 +144,13 @@ private:
     unsigned maxTriangles_{OCCLUSION_DEFAULT_MAX_TRIANGLES};
     /// Culling mode.
     CullMode cullMode_{CULL_CCW};
-    /// Depth hierarchy needs update flag.
-    bool depthHierarchyDirty_{true};
     /// Culling reverse flag.
     bool reverseCulling_{};
     /// View transform matrix.
     Matrix3x4 view_;
     /// Projection matrix.
     Matrix4 projection_;
-    /// Combined view and projection matrix.
+    /// Combined view and projection matrix, with W - Z in place of Z.
     Matrix4 viewProj_;
     /// Last used timer.
     Timer useTimer_;

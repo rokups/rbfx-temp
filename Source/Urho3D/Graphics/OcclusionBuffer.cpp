@@ -6,7 +6,6 @@
 #include "Urho3D/Precompiled.h"
 
 #include "Urho3D/Core/Context.h"
-#include "Urho3D/Core/WorkQueue.h"
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Graphics/Camera.h"
 #include "Urho3D/Graphics/OcclusionBuffer.h"
@@ -31,37 +30,18 @@ enum ClipMask : unsigned
 };
 URHO3D_FLAGSET(ClipMask, ClipMaskFlags);
 
-/// Write the depth ramp to [dest, end) where it is closer than the buffer. Do nothing if end < dest.
-static inline void DrawSpan(int* dest, int* end, int invZ, int step)
-{
-#if URHO3D_SIMD
-    if (end - dest >= 4)
-    {
-        using namespace Simd;
-        const hn::FixedTag<int32_t, 4> di;
-        // The ramp is calculated in unsigned to prevent signed overflow
-        const unsigned z0 = invZ;
-        const unsigned s = step;
-        auto ramp = hn::Dup128VecFromValues(di, invZ, int(z0 + s), int(z0 + 2 * s), int(z0 + 3 * s));
-        const auto increment = hn::Set(di, int(4 * s));
-        do
-        {
-            hn::StoreU(hn::Min(hn::LoadU(di, dest), ramp), di, dest);
-            ramp = hn::Add(ramp, increment);
-            dest += 4;
-        } while (end - dest >= 4);
-        invZ = hn::GetLane(ramp);
-    }
+/// Size of a block in pixels. Each block has one bit per pixel in a 32-bit mask.
+static const int BLOCK_WIDTH = 8;
+static const int BLOCK_HEIGHT = 4;
+/// The rasterizer works on a tile of 4x1 blocks at a time, or 4x2 blocks if there are 256-bit vectors.
+/// A vector has one lane for each row of pixels, or one lane for each block.
+#if HWY_MAX_BYTES >= 32
+static const int TILE_LANES = 8;
+#else
+static const int TILE_LANES = 4;
 #endif
-
-    while (dest < end)
-    {
-        if (invZ < *dest)
-            *dest = invZ;
-        invZ += step;
-        ++dest;
-    }
-}
+static const int TILE_WIDTH = 4 * BLOCK_WIDTH;
+static const int TILE_HEIGHT = TILE_LANES;
 
 OcclusionBuffer::OcclusionBuffer(Context* context) :
     Object(context)
@@ -75,11 +55,10 @@ void OcclusionBuffer::RegisterObject(Context* context)
     context->AddFactoryReflection<OcclusionBuffer>();
 }
 
-bool OcclusionBuffer::SetSize(int width, int height, bool threaded)
+bool OcclusionBuffer::SetSize(int width, int height)
 {
-    // Force the height to an even amount of pixels for better mip generation
-    if (height & 1u)
-        ++height;
+    // Force the height to full blocks. The coordinates are relative, so this only changes the size of a pixel.
+    height = (height + BLOCK_HEIGHT - 1) / BLOCK_HEIGHT * BLOCK_HEIGHT;
 
     if (width == width_ && height == height_)
         return true;
@@ -96,34 +75,15 @@ bool OcclusionBuffer::SetSize(int width, int height, bool threaded)
     width_ = width;
     height_ = height;
 
-    // Build work buffers for threading
-    unsigned numThreadBuffers = threaded ? GetSubsystem<WorkQueue>()->GetNumProcessingThreads() : 1;
-    buffers_.resize(numThreadBuffers);
-    for (unsigned i = 0; i < numThreadBuffers; ++i)
-    {
-        // Reserve extra memory in case 3D clipping is not exact
-        OcclusionBufferData& buffer = buffers_[i];
-        buffer.dataWithSafety_ = new int[width * (height + 2) + 2];
-        buffer.data_ = buffer.dataWithSafety_.get() + width + 1;
-        buffer.used_ = false;
-    }
+    // Whole tiles in both directions, and one more vector at the end, because the visibility test can read past the last block
+    stride_ = (width + TILE_WIDTH - 1) / TILE_WIDTH * 4;
+    const unsigned numBlocks = stride_ * ((height + TILE_HEIGHT - 1) / TILE_HEIGHT * TILE_HEIGHT / BLOCK_HEIGHT) + 4;
+    referenceDepth_.resize(numBlocks);
+    workingDepth_.resize(numBlocks);
+    workingMask_.resize(numBlocks);
+    Clear();
 
-    mipBuffers_.clear();
-
-    // Build buffers for mip levels
-    for (;;)
-    {
-        width = (width + 1) / 2;
-        height = (height + 1) / 2;
-
-        mipBuffers_.push_back(ea::shared_array<DepthValue>(new DepthValue[width * height]));
-
-        if (width <= OCCLUSION_MIN_SIZE && height <= OCCLUSION_MIN_SIZE)
-            break;
-    }
-
-    URHO3D_LOGDEBUG("Set occlusion buffer size " + ea::to_string(width_) + "x" + ea::to_string(height_) + " with " +
-             ea::to_string(mipBuffers_.size()) + " mip levels and " + ea::to_string(numThreadBuffers) + " thread buffers");
+    URHO3D_LOGDEBUG("Set occlusion buffer size " + ea::to_string(width_) + "x" + ea::to_string(height_));
 
     CalculateViewport();
     return true;
@@ -136,7 +96,16 @@ void OcclusionBuffer::SetView(Camera* camera)
 
     view_ = camera->GetView();
     projection_ = camera->GetProjection();
-    viewProj_ = projection_ * view_;
+
+    // Replace Z by W - Z: 1 at the near plane and 0 at the far plane after the division by W.
+    // This is linear on the screen for all cameras, and floats are more precise close to 0, where the distant objects are.
+    Matrix4 projection = projection_;
+    projection.m20_ = projection_.m30_ - projection_.m20_;
+    projection.m21_ = projection_.m31_ - projection_.m21_;
+    projection.m22_ = projection_.m32_ - projection_.m22_;
+    projection.m23_ = projection_.m33_ - projection_.m23_;
+    viewProj_ = projection * view_;
+
     nearClip_ = camera->GetNearClip();
     farClip_ = camera->GetFarClip();
     reverseCulling_ = camera->GetReverseCulling();
@@ -170,12 +139,9 @@ void OcclusionBuffer::Clear()
 {
     Reset();
 
-    // Only clear the main thread buffer. Rest are cleared on-demand when drawing the first batch
-    ClearBuffer(0);
-    for (unsigned i = 1; i < buffers_.size(); ++i)
-        buffers_[i].used_ = false;
-
-    depthHierarchyDirty_ = true;
+    ea::fill(referenceDepth_.begin(), referenceDepth_.end(), 0.0f);
+    ea::fill(workingDepth_.begin(), workingDepth_.end(), 0.0f);
+    ea::fill(workingMask_.begin(), workingMask_.end(), 0u);
 }
 
 bool OcclusionBuffer::AddTriangles(const Matrix3x4& model, const void* vertexData, unsigned vertexSize, unsigned vertexStart,
@@ -218,125 +184,12 @@ void OcclusionBuffer::DrawTriangles()
 {
     URHO3D_PROFILE("DrawOcclusionBatchWork");
 
-    if (buffers_.size() == 1)
+    if (!referenceDepth_.empty())
     {
-        // Not threaded
-        for (auto i = batches_.begin(); i != batches_.end(); ++i)
-            DrawBatch(*i, 0);
-
-        depthHierarchyDirty_ = true;
+        for (const OcclusionBatch& batch : batches_)
+            DrawBatch(batch);
     }
-    else if (buffers_.size() > 1)
-    {
-        // Threaded
-        auto* queue = GetSubsystem<WorkQueue>();
-        ForEachParallel(queue, batches_, [this](unsigned, const OcclusionBatch& batch)
-        {
-            DrawBatch(batch, WorkQueue::GetThreadIndex());
-        });
-
-        MergeBuffers();
-        depthHierarchyDirty_ = true;
-    }
-
     batches_.clear();
-}
-
-void OcclusionBuffer::BuildDepthHierarchy()
-{
-    if (buffers_.empty() || !depthHierarchyDirty_)
-        return;
-
-    URHO3D_PROFILE("BuildDepthHierarchy");
-
-    // Build the first mip level from the pixel-level data
-    int width = (width_ + 1) / 2;
-    int height = (height_ + 1) / 2;
-    if (mipBuffers_.size())
-    {
-        for (int y = 0; y < height; ++y)
-        {
-            int* src = buffers_[0].data_ + (y * 2) * width_;
-            DepthValue* dest = mipBuffers_[0].get() + y * width;
-            DepthValue* end = dest + width;
-
-            if (y * 2 + 1 < height_)
-            {
-                int* src2 = src + width_;
-                while (dest < end)
-                {
-                    int minUpper = Min(src[0], src[1]);
-                    int minLower = Min(src2[0], src2[1]);
-                    dest->min_ = Min(minUpper, minLower);
-                    int maxUpper = Max(src[0], src[1]);
-                    int maxLower = Max(src2[0], src2[1]);
-                    dest->max_ = Max(maxUpper, maxLower);
-
-                    src += 2;
-                    src2 += 2;
-                    ++dest;
-                }
-            }
-            else
-            {
-                while (dest < end)
-                {
-                    dest->min_ = Min(src[0], src[1]);
-                    dest->max_ = Max(src[0], src[1]);
-
-                    src += 2;
-                    ++dest;
-                }
-            }
-        }
-    }
-
-    // Build the rest of the mip levels
-    for (unsigned i = 1; i < mipBuffers_.size(); ++i)
-    {
-        int prevWidth = width;
-        int prevHeight = height;
-        width = (width + 1) / 2;
-        height = (height + 1) / 2;
-
-        for (int y = 0; y < height; ++y)
-        {
-            DepthValue* src = mipBuffers_[i - 1].get() + (y * 2) * prevWidth;
-            DepthValue* dest = mipBuffers_[i].get() + y * width;
-            DepthValue* end = dest + width;
-
-            if (y * 2 + 1 < prevHeight)
-            {
-                DepthValue* src2 = src + prevWidth;
-                while (dest < end)
-                {
-                    int minUpper = Min(src[0].min_, src[1].min_);
-                    int minLower = Min(src2[0].min_, src2[1].min_);
-                    dest->min_ = Min(minUpper, minLower);
-                    int maxUpper = Max(src[0].max_, src[1].max_);
-                    int maxLower = Max(src2[0].max_, src2[1].max_);
-                    dest->max_ = Max(maxUpper, maxLower);
-
-                    src += 2;
-                    src2 += 2;
-                    ++dest;
-                }
-            }
-            else
-            {
-                while (dest < end)
-                {
-                    dest->min_ = Min(src[0].min_, src[1].min_);
-                    dest->max_ = Max(src[0].max_, src[1].max_);
-
-                    src += 2;
-                    ++dest;
-                }
-            }
-        }
-    }
-
-    depthHierarchyDirty_ = false;
 }
 
 void OcclusionBuffer::ResetUseTimer()
@@ -346,159 +199,79 @@ void OcclusionBuffer::ResetUseTimer()
 
 bool OcclusionBuffer::IsVisible(const BoundingBox& worldSpaceBox) const
 {
-    if (buffers_.empty())
+    if (referenceDepth_.empty())
         return true;
 
-    // Transform corners to projection space
-    Vector4 vertices[8];
-    vertices[0] = ModelTransform(viewProj_, worldSpaceBox.min_);
-    vertices[1] = ModelTransform(viewProj_, Vector3(worldSpaceBox.max_.x_, worldSpaceBox.min_.y_, worldSpaceBox.min_.z_));
-    vertices[2] = ModelTransform(viewProj_, Vector3(worldSpaceBox.min_.x_, worldSpaceBox.max_.y_, worldSpaceBox.min_.z_));
-    vertices[3] = ModelTransform(viewProj_, Vector3(worldSpaceBox.max_.x_, worldSpaceBox.max_.y_, worldSpaceBox.min_.z_));
-    vertices[4] = ModelTransform(viewProj_, Vector3(worldSpaceBox.min_.x_, worldSpaceBox.min_.y_, worldSpaceBox.max_.z_));
-    vertices[5] = ModelTransform(viewProj_, Vector3(worldSpaceBox.max_.x_, worldSpaceBox.min_.y_, worldSpaceBox.max_.z_));
-    vertices[6] = ModelTransform(viewProj_, Vector3(worldSpaceBox.min_.x_, worldSpaceBox.max_.y_, worldSpaceBox.max_.z_));
-    vertices[7] = ModelTransform(viewProj_, worldSpaceBox.max_);
+    using namespace Simd;
+    const auto d = Float4Tag;
+    const Vector3& boxMin = worldSpaceBox.min_;
+    const Vector3& boxMax = worldSpaceBox.max_;
 
-    // Apply a far clip relative bias
-    for (auto& vertice : vertices)
-        vertice.z_ -= OCCLUSION_RELATIVE_BIAS;
-
-    // Transform to screen space. If any of the corners cross the near plane, assume visible
-    float minX, maxX, minY, maxY, minZ;
-
-    if (vertices[0].z_ <= 0.0f)
-        return true;
-
-    Vector3 projected = ViewportTransform(vertices[0]);
-    minX = maxX = projected.x_;
-    minY = maxY = projected.y_;
-    minZ = projected.z_;
-
-    // Project the rest
-    for (unsigned i = 1; i < 8; ++i)
+    // Transform the corners. Each vector has the 4 corners of one Z side of the box
+    const Float4 x = hn::Dup128VecFromValues(d, boxMin.x_, boxMax.x_, boxMin.x_, boxMax.x_);
+    const Float4 y = hn::Dup128VecFromValues(d, boxMin.y_, boxMin.y_, boxMax.y_, boxMax.y_);
+    const Float4 z0 = hn::Set(d, boxMin.z_);
+    const Float4 z1 = hn::Set(d, boxMax.z_);
+    const auto transformRow = [&](float mx, float my, float mz, float mw, Float4& row0, Float4& row1)
     {
-        if (vertices[i].z_ <= 0.0f)
-            return true;
+        const Float4 xyw = hn::MulAdd(hn::Set(d, mx), x, hn::MulAdd(hn::Set(d, my), y, hn::Set(d, mw)));
+        row0 = hn::MulAdd(hn::Set(d, mz), z0, xyw);
+        row1 = hn::MulAdd(hn::Set(d, mz), z1, xyw);
+    };
 
-        projected = ViewportTransform(vertices[i]);
+    // Move the box closer by a small bias. If any of the corners cross the near plane, assume visible
+    Float4 clipZ0, clipZ1, clipW0, clipW1;
+    transformRow(viewProj_.m20_, viewProj_.m21_, viewProj_.m22_, viewProj_.m23_, clipZ0, clipZ1);
+    transformRow(viewProj_.m30_, viewProj_.m31_, viewProj_.m32_, viewProj_.m33_, clipW0, clipW1);
+    const Float4 bias = hn::Set(d, OCCLUSION_RELATIVE_BIAS);
+    clipZ0 = hn::Add(clipZ0, bias);
+    clipZ1 = hn::Add(clipZ1, bias);
+    if (!hn::AllTrue(d, hn::And(hn::Lt(clipZ0, clipW0), hn::Lt(clipZ1, clipW1))))
+        return true;
 
-        if (projected.x_ < minX) minX = projected.x_;
-        if (projected.x_ > maxX) maxX = projected.x_;
-        if (projected.y_ < minY) minY = projected.y_;
-        if (projected.y_ > maxY) maxY = projected.y_;
-        if (projected.z_ < minZ) minZ = projected.z_;
-    }
+    // Transform to screen space
+    Float4 clipX0, clipX1, clipY0, clipY1;
+    transformRow(viewProj_.m00_, viewProj_.m01_, viewProj_.m02_, viewProj_.m03_, clipX0, clipX1);
+    transformRow(viewProj_.m10_, viewProj_.m11_, viewProj_.m12_, viewProj_.m13_, clipY0, clipY1);
+    const Float4 invW0 = hn::Div(hn::Set(d, 1.0f), clipW0);
+    const Float4 invW1 = hn::Div(hn::Set(d, 1.0f), clipW1);
 
-    // Expand the bounding box 1 pixel in each direction to be conservative and correct rasterization offset
-    IntRect rect((int)(minX - 1.5f), (int)(minY - 1.5f), RoundToInt(maxX), RoundToInt(maxY));
+    // Expand the rect 1 pixel in each direction, because a pixel is covered if only its center is covered.
+    // Limit the coordinates to a range that fits into an integer
+    const auto project = [&](const Float4& clip0, const Float4& clip1, float scale, float offset, int size, int& first, int& last)
+    {
+        const Float4 s = hn::Set(d, scale);
+        const Float4 o = hn::Set(d, offset);
+        const Float4 p0 = hn::MulAdd(hn::Mul(invW0, clip0), s, o);
+        const Float4 p1 = hn::MulAdd(hn::Mul(invW1, clip1), s, o);
+        first = FloorToInt(Clamp(hn::ReduceMin(d, hn::Min(p0, p1)) - 1.0f, 0.0f, size + 1.0f));
+        last = FloorToInt(Clamp(hn::ReduceMax(d, hn::Max(p0, p1)) + 1.0f, -1.0f, size - 1.0f));
+    };
+    int left, right, top, bottom;
+    project(clipX0, clipX1, scaleX_, offsetX_, width_, left, right);
+    project(clipY0, clipY1, scaleY_, offsetY_, height_, top, bottom);
 
     // If the rect is outside, let frustum culling handle
-    if (rect.right_ < 0 || rect.bottom_ < 0)
-        return true;
-    if (rect.left_ >= width_ || rect.top_ >= height_)
+    if (left > right || top > bottom)
         return true;
 
-    // Clipping of rect
-    if (rect.left_ < 0)
-        rect.left_ = 0;
-    if (rect.top_ < 0)
-        rect.top_ = 0;
-    if (rect.right_ >= width_)
-        rect.right_ = width_ - 1;
-    if (rect.bottom_ >= height_)
-        rect.bottom_ = height_ - 1;
-
-    // Convert depth to integer and apply final bias
-    int z = RoundToInt(minZ) - OCCLUSION_FIXED_BIAS;
-
-    if (!depthHierarchyDirty_)
+    // The box is hidden if its nearest depth is behind the farthest depth of each block
+    const Float4 nearest = hn::Max(hn::Max(hn::Mul(invW0, clipZ0), hn::Mul(invW1, clipZ1)), hn::Zero(d));
+    const Float4 depth = hn::Set(d, hn::ReduceMax(d, nearest));
+    const int firstColumn = left / BLOCK_WIDTH;
+    const int numColumns = right / BLOCK_WIDTH - firstColumn + 1;
+    const auto lastMask = hn::FirstN(d, (numColumns - 1) % 4 + 1);
+    for (int row = top / BLOCK_HEIGHT; row <= bottom / BLOCK_HEIGHT; ++row)
     {
-        // Start from lowest mip level and check if a conclusive result can be found
-        for (int i = mipBuffers_.size() - 1; i >= 0; --i)
+        const float* src = &referenceDepth_[row * stride_ + firstColumn];
+        int column = 0;
+        for (; column + 4 < numColumns; column += 4)
         {
-            int shift = i + 1;
-            int width = width_ >> shift;
-            int left = rect.left_ >> shift;
-            int right = rect.right_ >> shift;
-
-            DepthValue* buffer = mipBuffers_[i].get();
-            DepthValue* row = buffer + (rect.top_ >> shift) * width;
-            DepthValue* endRow = buffer + (rect.bottom_ >> shift) * width;
-            bool allOccluded = true;
-
-            while (row <= endRow)
-            {
-                DepthValue* src = row + left;
-                DepthValue* end = row + right;
-                while (src <= end)
-                {
-                    if (z <= src->min_)
-                        return true;
-                    if (z <= src->max_)
-                        allOccluded = false;
-                    ++src;
-                }
-                row += width;
-            }
-
-            if (allOccluded)
-                return false;
-        }
-    }
-
-    // If no conclusive result, finally check the pixel-level data
-    int* row = buffers_[0].data_ + rect.top_ * width_;
-    int* endRow = buffers_[0].data_ + rect.bottom_ * width_;
-
-#if URHO3D_SIMD
-    // Only rects of 4 or more pixels in width gain from SIMD
-    if (rect.right_ - rect.left_ >= 3 && row <= endRow)
-    {
-        using namespace Simd;
-        // Test one pixel first to keep the immediate exit cheap
-        if (z <= row[rect.left_])
-            return true;
-
-        const hn::FixedTag<int32_t, 4> di;
-        const auto depth = hn::Set(di, z);
-        for (; row <= endRow; row += width_)
-        {
-            const int* src = row + rect.left_;
-            const int* end = row + rect.right_;
-            for (; end - src >= 15; src += 16)
-            {
-                const auto m0 = hn::And(hn::Lt(hn::LoadU(di, src), depth), hn::Lt(hn::LoadU(di, src + 4), depth));
-                const auto m1 = hn::And(hn::Lt(hn::LoadU(di, src + 8), depth), hn::Lt(hn::LoadU(di, src + 12), depth));
-                if (!hn::AllTrue(di, hn::And(m0, m1)))
-                    return true;
-            }
-            for (; end - src >= 3; src += 4)
-            {
-                if (!hn::AllTrue(di, hn::Lt(hn::LoadU(di, src), depth)))
-                    return true;
-            }
-            for (; src <= end; ++src)
-            {
-                if (z <= *src)
-                    return true;
-            }
-        }
-        return false;
-    }
-#endif
-
-    while (row <= endRow)
-    {
-        int* src = row + rect.left_;
-        int* end = row + rect.right_;
-        while (src <= end)
-        {
-            if (z <= *src)
+            if (!hn::AllFalse(d, hn::Ge(depth, hn::LoadU(d, src + column))))
                 return true;
-            ++src;
         }
-        row += width_;
+        if (!hn::AllFalse(d, hn::And(lastMask, hn::Ge(depth, hn::LoadU(d, src + column)))))
+            return true;
     }
 
     return false;
@@ -510,15 +283,8 @@ unsigned OcclusionBuffer::GetUseTimer()
 }
 
 
-void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadIndex)
+void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch)
 {
-    // If buffer not yet used, clear it
-    if (threadIndex > 0 && !buffers_[threadIndex].used_)
-    {
-        ClearBuffer(threadIndex);
-        buffers_[threadIndex].used_ = true;
-    }
-
     Matrix4 modelViewProj = viewProj_ * batch.model_;
 
     // Theoretical max. amount of vertices if each of the 6 clipping planes doubles the triangle count
@@ -538,7 +304,7 @@ void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadInde
             vertices[0] = ModelTransform(modelViewProj, v0);
             vertices[1] = ModelTransform(modelViewProj, v1);
             vertices[2] = ModelTransform(modelViewProj, v2);
-            DrawTriangle(vertices, threadIndex);
+            DrawTriangle(vertices);
 
             index += 3;
         }
@@ -562,7 +328,7 @@ void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadInde
                 vertices[0] = ModelTransform(modelViewProj, v0);
                 vertices[1] = ModelTransform(modelViewProj, v1);
                 vertices[2] = ModelTransform(modelViewProj, v2);
-                DrawTriangle(vertices, threadIndex);
+                DrawTriangle(vertices);
 
                 indices += 3;
             }
@@ -581,7 +347,7 @@ void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadInde
                 vertices[0] = ModelTransform(modelViewProj, v0);
                 vertices[1] = ModelTransform(modelViewProj, v1);
                 vertices[2] = ModelTransform(modelViewProj, v2);
-                DrawTriangle(vertices, threadIndex);
+                DrawTriangle(vertices);
 
                 indices += 3;
             }
@@ -605,7 +371,7 @@ inline Vector3 OcclusionBuffer::ViewportTransform(const Vector4& vertex) const
     return Vector3(
         invW * vertex.x_ * scaleX_ + offsetX_,
         invW * vertex.y_ * scaleY_ + offsetY_,
-        invW * vertex.z_ * OCCLUSION_Z_SCALE
+        invW * vertex.z_
     );
 }
 
@@ -626,16 +392,15 @@ inline float OcclusionBuffer::SignedArea(const Vector3& v0, const Vector3& v1, c
 
 void OcclusionBuffer::CalculateViewport()
 {
-    // Add half pixel offset due to 3D frustum culling
     scaleX_ = 0.5f * width_;
     scaleY_ = -0.5f * height_;
-    offsetX_ = 0.5f * width_ + 0.5f;
-    offsetY_ = 0.5f * height_ + 0.5f;
+    offsetX_ = 0.5f * width_;
+    offsetY_ = 0.5f * height_;
     projOffsetScaleX_ = projection_.m00_ * scaleX_;
     projOffsetScaleY_ = projection_.m11_ * scaleY_;
 }
 
-void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
+void OcclusionBuffer::DrawTriangle(Vector4* vertices)
 {
     ClipMaskFlags clipMask{};
     ClipMaskFlags andClipMask{};
@@ -682,7 +447,7 @@ void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
         bool clockwise = SignedArea(projected[0], projected[1], projected[2]) < 0.0f;
         if (cullMode_ == CULL_NONE || (cullMode_ == CULL_CCW && clockwise) || (cullMode_ == CULL_CW && !clockwise))
         {
-            DrawTriangle2D(projected, clockwise, threadIndex);
+            DrawTriangle2D(projected);
             drawOk = true;
         }
     }
@@ -720,7 +485,7 @@ void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
                 bool clockwise = SignedArea(projected[0], projected[1], projected[2]) < 0.0f;
                 if (cullMode_ == CULL_NONE || (cullMode_ == CULL_CCW && clockwise) || (cullMode_ == CULL_CW && !clockwise))
                 {
-                    DrawTriangle2D(projected, clockwise, threadIndex);
+                    DrawTriangle2D(projected);
                     drawOk = true;
                 }
             }
@@ -801,276 +566,187 @@ void OcclusionBuffer::ClipVertices(const Vector4& plane, Vector4* vertices, bool
     }
 }
 
-// Code based on Chris Hecker's Perspective Texture Mapping series in the Game Developer magazine
-// Also available online at http://chrishecker.com/Miscellaneous_Technical_Articles
+// The rasterizer is based on "Masked Software Occlusion Culling" by Hasselgren, Andersson and Akenine-Moller, 2016.
+// Each block of pixels has two layers. The reference layer covers the full block, and only its farthest depth is stored.
+// The working layer collects triangles in front of it. When its mask is full, it becomes the new reference layer.
 
-/// %Gradients of a software rasterized triangle.
-struct Gradients
+void OcclusionBuffer::DrawTriangle2D(const Vector3* vertices)
 {
-    /// Construct from vertices.
-    explicit Gradients(const Vector3* vertices)
-    {
-        float invdX = 1.0f / (((vertices[1].x_ - vertices[2].x_) *
-                               (vertices[0].y_ - vertices[2].y_)) -
-                              ((vertices[0].x_ - vertices[2].x_) *
-                               (vertices[1].y_ - vertices[2].y_)));
+    using namespace Simd;
+    const hn::FixedTag<float, TILE_LANES> df;
+    const hn::FixedTag<int32_t, TILE_LANES> di;
+    const hn::FixedTag<uint32_t, TILE_LANES> du;
+    const hn::FixedTag<int16_t, 2 * TILE_LANES> dh;
+    const hn::FixedTag<uint8_t, 4 * TILE_LANES> db;
+    using FloatVec = hn::Vec<decltype(df)>;
 
-        float invdY = -invdX;
-
-        dInvZdX_ = invdX * (((vertices[1].z_ - vertices[2].z_) * (vertices[0].y_ - vertices[2].y_)) -
-                            ((vertices[0].z_ - vertices[2].z_) * (vertices[1].y_ - vertices[2].y_)));
-
-        dInvZdY_ = invdY * (((vertices[1].z_ - vertices[2].z_) * (vertices[0].x_ - vertices[2].x_)) -
-                            ((vertices[0].z_ - vertices[2].z_) * (vertices[1].x_ - vertices[2].x_)));
-
-        dInvZdXInt_ = (int)dInvZdX_;
-    }
-
-    /// Integer horizontal gradient.
-    int dInvZdXInt_;
-    /// Horizontal gradient.
-    float dInvZdX_;
-    /// Vertical gradient.
-    float dInvZdY_;
-};
-
-/// %Edge of a software rasterized triangle.
-struct Edge
-{
-    /// Construct from gradients and top & bottom vertices.
-    Edge(const Gradients& gradients, const Vector3& top, const Vector3& bottom, int topY)
-    {
-        float height = (bottom.y_ - top.y_);
-        float slope = (height != 0.0f) ? (bottom.x_ - top.x_) / height : 0.0f;
-        float yPreStep = (float)(topY + 1) - top.y_;
-        float xPreStep = slope * yPreStep;
-
-        x_ = RoundToInt((xPreStep + top.x_) * OCCLUSION_X_SCALE);
-        xStep_ = RoundToInt(slope * OCCLUSION_X_SCALE);
-        invZ_ = RoundToInt(top.z_ + xPreStep * gradients.dInvZdX_ + yPreStep * gradients.dInvZdY_);
-        invZStep_ = RoundToInt(slope * gradients.dInvZdX_ + gradients.dInvZdY_);
-    }
-
-    /// X coordinate.
-    int x_;
-    /// X coordinate step.
-    int xStep_;
-    /// Inverse Z.
-    int invZ_;
-    /// Inverse Z step.
-    int invZStep_;
-};
-
-void OcclusionBuffer::DrawTriangle2D(const Vector3* vertices, bool clockwise, unsigned threadIndex)
-{
-    int top, middle, bottom;
-    bool middleIsRight;
-
-    // Sort vertices in Y-direction
-    if (vertices[0].y_ < vertices[1].y_)
-    {
-        if (vertices[2].y_ < vertices[0].y_)
-        {
-            top = 2;
-            middle = 0;
-            bottom = 1;
-            middleIsRight = true;
-        }
-        else
-        {
-            top = 0;
-            if (vertices[1].y_ < vertices[2].y_)
-            {
-                middle = 1;
-                bottom = 2;
-                middleIsRight = true;
-            }
-            else
-            {
-                middle = 2;
-                bottom = 1;
-                middleIsRight = false;
-            }
-        }
-    }
-    else
-    {
-        if (vertices[2].y_ < vertices[1].y_)
-        {
-            top = 2;
-            middle = 1;
-            bottom = 0;
-            middleIsRight = false;
-        }
-        else
-        {
-            top = 1;
-            if (vertices[0].y_ < vertices[2].y_)
-            {
-                middle = 0;
-                bottom = 2;
-                middleIsRight = false;
-            }
-            else
-            {
-                middle = 2;
-                bottom = 0;
-                middleIsRight = true;
-            }
-        }
-    }
-
-    auto topY = (int)vertices[top].y_;
-    auto middleY = (int)vertices[middle].y_;
-    auto bottomY = (int)vertices[bottom].y_;
-
-    // Check for degenerate triangle
-    if (topY == bottomY)
+    const Vector3& v0 = vertices[0];
+    const Vector3 e1 = vertices[1] - v0;
+    const Vector3 e2 = vertices[2] - v0;
+    const float area = e1.x_ * e2.y_ - e2.x_ * e1.y_;
+    if (!(Abs(area) > 0.0f))
         return;
 
-    // Reverse middleIsRight test if triangle is counterclockwise
-    if (!clockwise)
-        middleIsRight = !middleIsRight;
+    // A row or a column of pixels is covered if its center is covered
+    const float minY = Min(Min(vertices[0].y_, vertices[1].y_), vertices[2].y_);
+    const float maxY = Max(Max(vertices[0].y_, vertices[1].y_), vertices[2].y_);
+    const int firstRow = static_cast<int>(Max(minY, 0.0f) + 0.5f);
+    const int endRow = static_cast<int>(Min(maxY, static_cast<float>(height_)) + 0.5f);
+    if (firstRow >= endRow)
+        return;
 
-    const bool topDegenerate = topY == middleY;
-    const bool bottomDegenerate = middleY == bottomY;
-
-    Gradients gradients(vertices);
-    Edge topToBottom(gradients, vertices[top], vertices[bottom], topY);
-
-    int* bufferData = buffers_[threadIndex].data_;
-
-    if (middleIsRight)
+    // Depth plane, with the farthest depth inside of a block at the position of its first pixel
+    const float farthest = Min(Min(vertices[0].z_, vertices[1].z_), vertices[2].z_);
+    const float nearest = Max(Max(vertices[0].z_, vertices[1].z_), vertices[2].z_);
+    const float size = Max(Max(Abs(e1.x_), Abs(e2.x_)), maxY - minY);
+    float stepX = 0.0f;
+    float stepY = 0.0f;
+    float origin = farthest;
+    // A triangle thinner than one pixel has no usable gradient: use the farthest depth for all pixels
+    if (Abs(area) > size)
     {
-        // Top half
-        if (!topDegenerate)
-        {
-            Edge topToMiddle(gradients, vertices[top], vertices[middle], topY);
-            int* row = bufferData + topY * width_;
-            int* endRow = bufferData + middleY * width_;
-            while (row < endRow)
-            {
-                const int invZ = topToBottom.invZ_;
-                int* dest = row + (topToBottom.x_ >> 16u);
-                int* end = row + (topToMiddle.x_ >> 16u);
-                DrawSpan(dest, end, invZ, gradients.dInvZdXInt_);
-
-                topToBottom.x_ += topToBottom.xStep_;
-                topToBottom.invZ_ += topToBottom.invZStep_;
-                topToMiddle.x_ += topToMiddle.xStep_;
-                row += width_;
-            }
-        }
-
-        // Bottom half
-        if (!bottomDegenerate)
-        {
-            Edge middleToBottom(gradients, vertices[middle], vertices[bottom], middleY);
-            int* row = bufferData + middleY * width_;
-            int* endRow = bufferData + bottomY * width_;
-            while (row < endRow)
-            {
-                const int invZ = topToBottom.invZ_;
-                int* dest = row + (topToBottom.x_ >> 16u);
-                int* end = row + (middleToBottom.x_ >> 16u);
-                DrawSpan(dest, end, invZ, gradients.dInvZdXInt_);
-
-                topToBottom.x_ += topToBottom.xStep_;
-                topToBottom.invZ_ += topToBottom.invZStep_;
-                middleToBottom.x_ += middleToBottom.xStep_;
-                row += width_;
-            }
-        }
+        stepX = (e1.z_ * e2.y_ - e2.z_ * e1.y_) / area;
+        stepY = (e1.x_ * e2.z_ - e2.x_ * e1.z_) / area;
+        // The last part is the limit of the rounding errors: a depth that is too near hides visible objects
+        origin = v0.z_ - stepX * v0.x_ - stepY * v0.y_ + Min(stepX * BLOCK_WIDTH, 0.0f) + Min(stepY * BLOCK_HEIGHT, 0.0f)
+            - 0.001f * (Abs(stepX) + Abs(stepY)) - 0.000001f * nearest;
     }
-    else
+
+    // The triangle is between one or two left edges and one or two right edges
+    struct Edge
     {
-        // Top half
-        if (!topDegenerate)
-        {
-            Edge topToMiddle(gradients, vertices[top], vertices[middle], topY);
-            int* row = bufferData + topY * width_;
-            int* endRow = bufferData + middleY * width_;
-            while (row < endRow)
-            {
-                const int invZ = topToMiddle.invZ_;
-                int* dest = row + (topToMiddle.x_ >> 16u);
-                int* end = row + (topToBottom.x_ >> 16u);
-                DrawSpan(dest, end, invZ, gradients.dInvZdXInt_);
-
-                topToMiddle.x_ += topToMiddle.xStep_;
-                topToMiddle.invZ_ += topToMiddle.invZStep_;
-                topToBottom.x_ += topToBottom.xStep_;
-                row += width_;
-            }
-        }
-
-        // Bottom half
-        if (!bottomDegenerate)
-        {
-            Edge middleToBottom(gradients, vertices[middle], vertices[bottom], middleY);
-            int* row = bufferData + middleY * width_;
-            int* endRow = bufferData + bottomY * width_;
-            while (row < endRow)
-            {
-                const int invZ = middleToBottom.invZ_;
-                int* dest = row + (middleToBottom.x_ >> 16u);
-                int* end = row + (topToBottom.x_ >> 16u);
-                DrawSpan(dest, end, invZ, gradients.dInvZdXInt_);
-
-                middleToBottom.x_ += middleToBottom.xStep_;
-                middleToBottom.invZ_ += middleToBottom.invZStep_;
-                topToBottom.x_ += topToBottom.xStep_;
-                row += width_;
-            }
-        }
-    }
-}
-
-void OcclusionBuffer::MergeBuffers()
-{
-    URHO3D_PROFILE("MergeBuffers");
-
-    for (unsigned i = 1; i < buffers_.size(); ++i)
+        FloatVec x_, y_, slope_;
+    };
+    const FloatVec zero = hn::Zero(df);
+    const FloatVec limit = hn::Set(df, static_cast<float>(width_));
+    Edge left[2] = {{zero, zero, zero}, {zero, zero, zero}};
+    Edge right[2] = {{limit, zero, zero}, {limit, zero, zero}};
+    unsigned numLeft = 0;
+    unsigned numRight = 0;
+    for (unsigned i = 0; i < 3; ++i)
     {
-        if (!buffers_[i].used_)
+        const Vector3& a = vertices[i];
+        const Vector3& b = vertices[(i + 1) % 3];
+        if (a.y_ == b.y_)
             continue;
+        // Start from the upper vertex, so two triangles get the same result for a common edge
+        const bool isDown = a.y_ < b.y_;
+        const Vector3& upper = isDown ? a : b;
+        const Vector3& lower = isDown ? b : a;
+        const float slope = Clamp((lower.x_ - upper.x_) / (lower.y_ - upper.y_), -1e9f, 1e9f);
+        (isDown == (area > 0.0f) ? right[numRight++] : left[numLeft++]) =
+            Edge{hn::Set(df, upper.x_), hn::Set(df, upper.y_), hn::Set(df, slope)};
+    }
 
-        int* src = buffers_[i].data_;
-        int* dest = buffers_[0].data_;
-        int count = width_ * height_;
+    const auto rowOffsets = hn::Iota(df, 0.5f);
+    const auto blockRows = hn::ConvertTo(df, hn::And(hn::Iota(di, 0), hn::Set(di, BLOCK_HEIGHT)));
+    const auto blockOffsets = hn::Dup128VecFromValues(df, 0.0f, 1.0f * BLOCK_WIDTH, 2.0f * BLOCK_WIDTH, 3.0f * BLOCK_WIDTH);
+    const auto beginOfByte = hn::Dup128VecFromValues(db, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3);
+    const auto endOfByte = hn::Dup128VecFromValues(db, 4, 5, 6, 7, 4, 5, 6, 7, 4, 5, 6, 7, 4, 5, 6, 7);
+    const auto blockOfByte = hn::Dup128VecFromValues(db, 0, 0, 0, 0, 8, 8, 8, 8, 16, 16, 16, 16, 24, 24, 24, 24);
+    const auto bitsOfColumn = hn::Dup128VecFromValues(db, 0, 1, 3, 7, 15, 31, 63, 127, 255, 0, 0, 0, 0, 0, 0, 0);
+    const auto ones = hn::Set(du, 0xffffffffu);
+    const FloatVec stepXs = hn::Set(df, stepX);
+    const FloatVec farthests = hn::Set(df, farthest);
+    const auto edgeX = [&](const Edge& edge, const FloatVec& y)
+    {
+        return hn::MulAdd(edge.slope_, hn::Sub(y, edge.y_), edge.x_);
+    };
 
-        using namespace Simd;
-        const hn::FixedTag<int32_t, 4> di;
-        for (; count >= 16; count -= 16, src += 16, dest += 16)
+    // The two rows of blocks in a 256-bit vector are not adjacent in memory
+    [[maybe_unused]] const int stride = stride_;
+    const auto load = [&](auto d, const auto* src)
+    {
+#if HWY_MAX_BYTES >= 32
+        const hn::Half<decltype(d)> half;
+        return hn::Combine(d, hn::LoadU(half, src + stride), hn::LoadU(half, src));
+#else
+        return hn::LoadU(d, src);
+#endif
+    };
+    const auto store = [&](const auto& value, auto d, auto* dest)
+    {
+#if HWY_MAX_BYTES >= 32
+        const hn::Half<decltype(d)> half;
+        hn::StoreU(hn::LowerHalf(half, value), half, dest);
+        hn::StoreU(hn::UpperHalf(half, value), half, dest + stride);
+#else
+        hn::StoreU(value, d, dest);
+#endif
+    };
+
+    for (int y = firstRow / TILE_HEIGHT * TILE_HEIGHT; y < endRow; y += TILE_HEIGHT)
+    {
+        // Covered columns [begin, end) of each row
+        const FloatVec centers = hn::Add(hn::Set(df, static_cast<float>(y)), rowOffsets);
+        const FloatVec half = hn::Set(df, 0.5f);
+        FloatVec leftX = edgeX(left[0], centers);
+        FloatVec rightX = edgeX(right[0], centers);
+        if (numLeft > 1)
+            leftX = hn::Max(leftX, edgeX(left[1], centers));
+        else
+            rightX = hn::Min(rightX, edgeX(right[1], centers));
+        leftX = hn::Min(hn::Max(leftX, zero), limit);
+        rightX = hn::Max(hn::Min(rightX, limit), zero);
+        auto begin = hn::ConvertTo(di, hn::Add(leftX, half));
+        auto end = hn::ConvertTo(di, hn::Add(rightX, half));
+        if (y < firstRow || y + TILE_HEIGHT > endRow)
         {
-            hn::StoreU(hn::Min(hn::LoadU(di, src), hn::LoadU(di, dest)), di, dest);
-            hn::StoreU(hn::Min(hn::LoadU(di, src + 4), hn::LoadU(di, dest + 4)), di, dest + 4);
-            hn::StoreU(hn::Min(hn::LoadU(di, src + 8), hn::LoadU(di, dest + 8)), di, dest + 8);
-            hn::StoreU(hn::Min(hn::LoadU(di, src + 12), hn::LoadU(di, dest + 12)), di, dest + 12);
+            const auto row = hn::Iota(di, y);
+            const auto outside = hn::Or(hn::Lt(row, hn::Set(di, firstRow)), hn::Ge(row, hn::Set(di, endRow)));
+            begin = hn::IfThenElse(outside, hn::Set(di, width_), begin);
+            end = hn::IfThenZeroElse(outside, end);
         }
 
-        while (count--)
+        const int beginColumn = hn::ReduceMin(di, begin);
+        const int endColumn = hn::ReduceMax(di, end);
+        const FloatVec rowDepth = hn::MulAdd(hn::Set(df, stepY), blockRows, hn::Set(df, origin + stepY * y));
+        const unsigned rowIndex = y / BLOCK_HEIGHT * stride_;
+        float* references = &referenceDepth_[rowIndex];
+        float* workings = &workingDepth_[rowIndex];
+        unsigned* masks = &workingMask_[rowIndex];
+        for (int x = beginColumn / TILE_WIDTH * TILE_WIDTH; x < endColumn; x += TILE_WIDTH)
         {
-            // If thread buffer's depth value is closer, overwrite the original
-            if (*src < *dest)
-                *dest = *src;
-            ++src;
-            ++dest;
+            const FloatVec column = hn::Add(hn::Set(df, static_cast<float>(x)), blockOffsets);
+            const FloatVec depth = hn::Max(hn::MulAdd(stepXs, column, rowDepth), farthests);
+            const FloatVec reference = load(df, references + x / BLOCK_WIDTH);
+            const auto mask = load(du, masks + x / BLOCK_WIDTH);
+
+            // Covered pixels [begin, end) of each row relative to the tile, saturated to bytes. Each 128 bits: 4 times begin, 4 times end
+            const auto tileX = hn::Set(di, x);
+#if HWY_MAX_BYTES >= 32
+            // The same in each half: this does not move data between the halves
+            const auto range16 = hn::ReorderDemote2To(dh, hn::Sub(begin, tileX), hn::Sub(end, tileX));
+            const auto range = hn::ReorderDemote2To(db, range16, range16);
+#else
+            const auto range16 = hn::OrderedDemote2To(dh, hn::Sub(begin, tileX), hn::Sub(end, tileX));
+            const auto range = hn::OrderedDemote2To(db, range16, range16);
+#endif
+            // The 4 bytes of a lane are the 4 rows of a block. Each byte is a mask of the pixels before the given column
+            const auto bitsBefore = [&](const hn::Vec<decltype(db)>& rowOfByte)
+            {
+                const auto column = hn::SaturatedSub(hn::TableLookupBytes(range, rowOfByte), blockOfByte);
+                return hn::TableLookupBytes(bitsOfColumn, hn::Min(column, hn::Set(db, static_cast<uint8_t>(BLOCK_WIDTH))));
+            };
+            const auto coverage = hn::BitCast(du, hn::AndNot(bitsBefore(beginOfByte), bitsBefore(endOfByte)));
+            const auto isUsed = hn::And(hn::Gt(depth, reference), hn::RebindMask(df, hn::Ne(coverage, hn::Zero(du))));
+
+            // Start a new working layer if the triangle is much closer, else the old layer limits the depth
+            const FloatVec working = load(df, workings + x / BLOCK_WIDTH);
+            const auto isEmptyOrReplaced = hn::Or(hn::Eq(mask, hn::Zero(du)), hn::Eq(coverage, ones));
+            const auto isCloser = hn::Gt(hn::Sub(depth, working), hn::Sub(working, reference));
+            const auto isNew = hn::Or(hn::RebindMask(df, isEmptyOrReplaced), isCloser);
+            const FloatVec newDepth = hn::IfThenElse(isNew, depth, hn::Min(working, depth));
+            const auto newMask = hn::Or(coverage, hn::IfThenZeroElse(hn::RebindMask(du, isNew), mask));
+            const auto isFull = hn::Eq(newMask, ones);
+
+            const FloatVec newReference = hn::IfThenElse(hn::RebindMask(df, isFull), newDepth, reference);
+            const auto isUsedMask = hn::RebindMask(du, isUsed);
+            store(hn::IfThenElse(isUsed, newReference, reference), df, references + x / BLOCK_WIDTH);
+            store(hn::IfThenElse(isUsed, newDepth, working), df, workings + x / BLOCK_WIDTH);
+            store(hn::IfThenElse(isUsedMask, hn::IfThenZeroElse(isFull, newMask), mask), du, masks + x / BLOCK_WIDTH);
         }
     }
-}
-
-void OcclusionBuffer::ClearBuffer(unsigned threadIndex)
-{
-    if (threadIndex >= buffers_.size())
-        return;
-
-    int* dest = buffers_[threadIndex].data_;
-    int count = width_ * height_;
-    auto fillValue = (int)OCCLUSION_Z_SCALE;
-
-    while (count--)
-        *dest++ = fillValue;
 }
 
 }
