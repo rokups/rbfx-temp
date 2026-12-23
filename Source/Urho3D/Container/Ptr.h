@@ -635,22 +635,6 @@ public:
         this->Swap(temp);
     }
 
-    /// Perform a static cast from a weak pointer of another type.
-    template <class U1, class U2>
-    void StaticCast(const WeakPtr<U1, U2>& rhs) noexcept
-    {
-        ThisType temp(rhs.RefCountedPtr(), static_cast<InterfaceType*>(rhs.GetPointer()), rhs.GetRefCounted());
-        this->Swap(temp);
-    }
-
-    /// Perform a dynamic cast from a weak pointer of another type.
-    template <class U1, class U2>
-    void DynamicCast(const WeakPtr<U1, U2>& rhs) noexcept
-    {
-        ThisType temp(rhs.RefCountedPtr(), dynamic_cast<InterfaceType*>(rhs.GetPointer()), rhs.GetRefCounted());
-        this->Swap(temp);
-    }
-
     /// Return hash value for HashSet & HashMap. Use the same hash function as for raw pointers!
     size_t ToHash() const noexcept { return size_t(uintptr_t(this->RefCountPtr())); }
 };
