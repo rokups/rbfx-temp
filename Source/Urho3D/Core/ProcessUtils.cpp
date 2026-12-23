@@ -211,6 +211,8 @@ void PrintLine(const char* str, bool error)
 #endif
 }
 
+static void HandleConsoleArgument();
+
 const ea::vector<ea::string>& ParseArguments(const ea::string& cmdLine, bool skipFirstArgument)
 {
     arguments.clear();
@@ -264,6 +266,12 @@ const ea::vector<ea::string>& ParseArguments(const ea::string& cmdLine, bool ski
             arguments.pop_front();
     }
 
+    HandleConsoleArgument();
+    return arguments;
+}
+
+static void HandleConsoleArgument()
+{
     // Special case for win32 console argument.
     // This should be initialized before logging, otherwise logs won't appear in the console.
 #if defined(_WIN32) && !defined(UWP)
@@ -274,8 +282,6 @@ const ea::vector<ea::string>& ParseArguments(const ea::string& cmdLine, bool ski
         OpenConsoleWindow();
     }
 #endif
-
-    return arguments;
 }
 
 const ea::vector<ea::string>& ParseArguments(const char* cmdLine)
@@ -295,12 +301,13 @@ const ea::vector<ea::string>& ParseArguments(const wchar_t* cmdLine)
 
 const ea::vector<ea::string>& ParseArguments(int argc, char** argv)
 {
-    ea::string cmdLine;
+    // The arguments are already split. Do not parse them again, they can contain quotes.
+    arguments.clear();
+    for (int i = 1; i < argc; ++i)
+        arguments.emplace_back(argv[i]);
 
-    for (int i = 0; i < argc; ++i)
-        cmdLine.append_sprintf("\"%s\" ", (const char*)argv[i]);
-
-    return ParseArguments(cmdLine);
+    HandleConsoleArgument();
+    return arguments;
 }
 
 const ea::vector<ea::string>& GetArguments()
