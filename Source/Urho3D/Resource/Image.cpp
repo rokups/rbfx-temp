@@ -261,7 +261,8 @@ bool Image::BeginLoad(Deserializer& source)
         }
 
         // If uncompressed DDS, convert the data to 8bit RGBA as the texture classes can not currently use eg. RGB565 format
-        if (compressedFormat_ == TextureFormat::TEX_FORMAT_RGBA8_UNORM
+        // A DX10 header has no channel masks, its data is already in the DXGI format
+        if (!hasDXGI && compressedFormat_ == TextureFormat::TEX_FORMAT_RGBA8_UNORM
             && !AreTextureComponentsMatching(ddsd.ddpfPixelFormat_, compressedFormat_))
         {
             URHO3D_PROFILE("ConvertDDSToRGBA");

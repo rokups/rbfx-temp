@@ -7,6 +7,7 @@
 #include "Urho3D/Resource/Decompress.h"
 #include "Urho3D/Resource/ImageDDS.h"
 #include <Urho3D/Core/StringUtils.h>
+#include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/Image.h>
 
 namespace Tests
@@ -52,7 +53,55 @@ float CompareImages(const Image& lhs, const Image& rhs, bool compareAlpha, float
     return static_cast<float>(Sqrt(errorSum / (size.x_ * size.y_)));
 }
 
+/// Return RGBA8 DDS image where each byte of the pixel data is its index.
+VectorBuffer MakeDDS(int width, int height, int depth, bool isDX10)
+{
+    DDSurfaceDesc2 ddsd{};
+    ddsd.dwSize_ = sizeof(ddsd);
+    ddsd.dwWidth_ = width;
+    ddsd.dwHeight_ = height;
+    ddsd.dwDepth_ = depth;
+    ddsd.ddpfPixelFormat_.dwSize_ = sizeof(ddsd.ddpfPixelFormat_);
+    if (isDX10)
+        ddsd.ddpfPixelFormat_.dwFourCC_ = MakeFourCC('D', 'X', '1', '0');
+    else
+    {
+        ddsd.ddpfPixelFormat_.dwRGBBitCount_ = 32;
+        ddsd.ddpfPixelFormat_.dwRBitMask_ = 0x000000ff;
+        ddsd.ddpfPixelFormat_.dwGBitMask_ = 0x0000ff00;
+        ddsd.ddpfPixelFormat_.dwBBitMask_ = 0x00ff0000;
+        ddsd.ddpfPixelFormat_.dwRGBAlphaBitMask_ = 0xff000000;
+    }
+
+    VectorBuffer buffer;
+    buffer.WriteFileID("DDS ");
+    buffer.Write(&ddsd, sizeof(ddsd));
+    if (isDX10)
+    {
+        DDSHeader10 header{};
+        header.dxgiFormat = 28; // DXGI_FORMAT_R8G8B8A8_UNORM
+        header.arraySize = 1;
+        buffer.Write(&header, sizeof(header));
+    }
+    for (int i = 0; i < width * height * depth * 4; ++i)
+        buffer.WriteUByte(static_cast<unsigned char>(i));
+    buffer.Seek(0);
+    return buffer;
+}
+
 } // namespace
+
+TEST_CASE("DX10 RGBA8 DDS image is loaded")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Image image(context);
+    VectorBuffer buffer = MakeDDS(2, 2, 1, true);
+
+    REQUIRE(image.BeginLoad(buffer));
+    const auto decompressed = image.GetDecompressedImage();
+    REQUIRE(decompressed);
+    CHECK(decompressed->GetPixelInt(1, 0) == 0x07060504);
+}
 
 TEST_CASE("DXT, ETC and PVRTC images are decompressed")
 {
