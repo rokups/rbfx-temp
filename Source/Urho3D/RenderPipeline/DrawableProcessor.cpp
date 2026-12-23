@@ -232,7 +232,7 @@ void DrawableProcessor::ProcessOccluders(const ea::vector<Drawable*>& occluders,
         // Skip if too far
         const float maxDistance = drawable->GetDrawDistance();
         if (maxDistance > 0.0f && drawable->GetDistance() > maxDistance)
-            return;
+            continue;
 
         // Check that occluder is big enough on the screen
         const BoundingBox& boundingBox = drawable->GetWorldBoundingBox();

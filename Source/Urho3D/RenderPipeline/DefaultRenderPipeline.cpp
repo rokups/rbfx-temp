@@ -290,7 +290,7 @@ void DefaultRenderPipelineView::Update(const FrameInfo& frameInfo)
     }
 
     const FrameInfo& fullFrameInfo = sceneProcessor_->GetFrameInfo();
-    const bool drawDebugGeometry = fullFrameInfo.camera_->GetDrawDebugGeometry();
+    const bool drawDebugGeometry = state_.renderCamera_->GetDrawDebugGeometry();
     outlineScenePass_->SetOutlineGroups(fullFrameInfo.scene_, drawDebugGeometry);
 
     sceneProcessor_->Update();
@@ -330,7 +330,7 @@ void DefaultRenderPipelineView::Render()
     sceneProcessor_->PrepareInstancingBuffer();
     sceneProcessor_->RenderShadowMaps();
 
-    Camera* camera = fullFrameInfo.camera_;
+    Camera* camera = state_.renderCamera_; // Not the culling camera of the frame info
     const Color fogColorInGammaSpace = camera->GetEffectiveFogColor();
     const Color effectiveFogColor = linearColorSpace_ ? fogColorInGammaSpace.GammaToLinear() : fogColorInGammaSpace;
 
