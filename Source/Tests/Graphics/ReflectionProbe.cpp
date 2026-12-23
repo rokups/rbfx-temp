@@ -4,7 +4,9 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Graphics/ReflectionProbe.h>
 #include <Urho3D/Graphics/ReflectionProbeData.h>
+#include <Urho3D/Scene/Scene.h>
 
 TEST_CASE("Reflection probe priority has precedence over volume")
 {
@@ -16,4 +18,15 @@ TEST_CASE("Reflection probe priority has precedence over volume")
     CHECK_FALSE(low.IsMoreImportantThan(high));
     CHECK(highLarge.IsMoreImportantThan(high));
     CHECK_FALSE(high.IsMoreImportantThan(highLarge));
+}
+
+TEST_CASE("Reflection probe projection box setter updates the probe data")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto probe = scene->CreateChild()->CreateComponent<ReflectionProbe>();
+    probe->SetBoxProjectionUsed(true);
+
+    probe->SetProjectionBox({-2.0f, 2.0f});
+    CHECK(probe->GetProbeData().projectionBox_.max_ == Vector3::ONE * 2.0f);
 }
