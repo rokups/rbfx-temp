@@ -67,10 +67,15 @@ XMLElement::~XMLElement()
 
 XMLElement& XMLElement::operator =(const XMLElement& rhs)
 {
+    // Copy before the delete, rhs can be this element
+    const pugi::xpath_node* xpathNode = rhs.xpathResultSet_ ? rhs.xpathNode_ : (rhs.xpathNode_ ? new pugi::xpath_node(*rhs.xpathNode_) : nullptr);
+    if (!xpathResultSet_)
+        delete xpathNode_;
+
     file_ = rhs.file_;
     node_ = rhs.node_;
     xpathResultSet_ = rhs.xpathResultSet_;
-    xpathNode_ = rhs.xpathResultSet_ ? rhs.xpathNode_ : (rhs.xpathNode_ ? new pugi::xpath_node(*rhs.xpathNode_) : nullptr);
+    xpathNode_ = xpathNode;
     xpathResultIndex_ = rhs.xpathResultIndex_;
     return *this;
 }
@@ -1111,8 +1116,12 @@ XPathResultSet::~XPathResultSet()
 
 XPathResultSet& XPathResultSet::operator =(const XPathResultSet& rhs)
 {
+    // Copy before the delete, rhs can be this set
+    pugi::xpath_node_set* resultSet = rhs.resultSet_ ? new pugi::xpath_node_set(rhs.resultSet_->begin(), rhs.resultSet_->end()) : nullptr;
+    delete resultSet_;
+
     file_ = rhs.file_;
-    resultSet_ = rhs.resultSet_ ? new pugi::xpath_node_set(rhs.resultSet_->begin(), rhs.resultSet_->end()) : nullptr;
+    resultSet_ = resultSet;
     return *this;
 }
 
