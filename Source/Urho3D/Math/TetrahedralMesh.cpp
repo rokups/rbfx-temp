@@ -147,7 +147,7 @@ void TetrahedralMesh::CollectEdges(ea::vector<ea::pair<unsigned, unsigned>>& edg
         const Tetrahedron& tetrahedron = tetrahedrons_[tetIndex];
         for (unsigned i = 0; i < 4; ++i)
         {
-            for (unsigned j = 0; j < 4; ++j)
+            for (unsigned j = i + 1; j < 4; ++j)
             {
                 const unsigned startIndex = tetrahedron.indices_[i];
                 const unsigned endIndex = tetrahedron.indices_[j];

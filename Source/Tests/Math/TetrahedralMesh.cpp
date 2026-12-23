@@ -27,6 +27,12 @@ TEST_CASE("Tetrahedral mesh of a probe cube is fully connected")
         }
     }
 
+    ea::vector<ea::pair<unsigned, unsigned>> edges;
+    mesh.CollectEdges(edges);
+    CHECK(edges.size() >= 18);
+    for (const auto& [first, second] : edges)
+        CHECK(first < second);
+
     ea::vector<float> values;
     for (const Vector3& position : mesh.vertices_)
         values.push_back(position.DotProduct({1.0f, 2.0f, 3.0f}));
