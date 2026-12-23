@@ -605,7 +605,7 @@ void StereoRenderPipelineView::Render()
     auto debug = sceneProcessor_->GetFrameInfo().scene_->GetComponent<DebugRenderer>();
     if (settings_.drawDebugGeometry_ && debug && debug->IsEnabledEffective() && debug->HasContent())
     {
-        static const IntRect viewportRects[] = {//
+        const IntRect viewportRects[] = {//
             IntRect(0, 0, outSize.x_ / 2, outSize.y_), //
             IntRect(outSize.x_ / 2, 0, outSize.x_, outSize.y_)};
 
