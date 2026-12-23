@@ -63,3 +63,13 @@ TEST_CASE("Sphere of no vertices is undefined")
     sphere.Define(&vertex, 0);
     CHECK_FALSE(sphere.Defined());
 }
+
+TEST_CASE("IntRects that only touch are outside")
+{
+    const IntRect rect{0, 0, 10, 10};
+    CHECK(rect.IsInside(IntRect{-5, 0, 0, 10}) == OUTSIDE);
+    CHECK(rect.IsInside(IntRect{0, -5, 10, 0}) == OUTSIDE);
+    CHECK(rect.IsInside(IntRect{10, 0, 15, 10}) == OUTSIDE);
+    CHECK(rect.IsInside(IntRect{-5, 0, 1, 10}) == INTERSECTS);
+    CHECK(rect.IsInside(rect) == INSIDE);
+}
