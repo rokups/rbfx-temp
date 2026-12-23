@@ -274,9 +274,8 @@ bool Technique::BeginLoad(Deserializer& source)
     XMLElement passElem = rootElem.GetChild("pass");
     while (passElem)
     {
-        if (passElem.HasAttribute("name"))
+        if (Pass* newPass = CreatePass(passElem.GetAttribute("name")))
         {
-            Pass* newPass = CreatePass(passElem.GetAttribute("name"));
 
             // Append global defines only when pass does not redefine the shader
             if (passElem.HasAttribute("vs"))
@@ -411,6 +410,10 @@ SharedPtr<Technique> Technique::Clone(const ea::string& cloneName) const
 
 Pass* Technique::CreatePass(const ea::string& name)
 {
+    // An empty name has no pass index
+    if (name.empty())
+        return nullptr;
+
     Pass* oldPass = GetPass(name);
     if (oldPass)
         return oldPass;
