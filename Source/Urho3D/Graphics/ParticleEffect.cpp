@@ -223,15 +223,21 @@ bool ParticleEffect::Load(const XMLElement& source)
         inactiveTime_ = M_INFINITY;
 
     if (source.HasChild("emissionrate"))
-        GetFloatMinMax(source.GetChild("emissionrate"), emissionRateMin_, emissionRateMax_);
+    {
+        float rateMin = emissionRateMin_;
+        float rateMax = emissionRateMax_;
+        GetFloatMinMax(source.GetChild("emissionrate"), rateMin, rateMax);
+        SetMinEmissionRate(rateMin);
+        SetMaxEmissionRate(rateMax);
+    }
 
     if (source.HasChild("interval"))
     {
         float intervalMin = 0.0f;
         float intervalMax = 0.0f;
         GetFloatMinMax(source.GetChild("interval"), intervalMin, intervalMax);
-        emissionRateMax_ = 1.0f / intervalMin;
-        emissionRateMin_ = 1.0f / intervalMax;
+        SetMaxEmissionRate(1.0f / intervalMin);
+        SetMinEmissionRate(1.0f / intervalMax);
     }
 
     if (source.HasChild("particlesize"))
