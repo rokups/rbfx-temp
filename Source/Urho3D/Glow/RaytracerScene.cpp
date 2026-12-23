@@ -534,7 +534,8 @@ SharedPtr<RaytracerScene> CreateRaytracingScene(Context* context, const ea::vect
         if (!nameAndImage.first.empty())
         {
             auto image = cache->GetResource<Image>(nameAndImage.first);
-            nameAndImage.second = image->GetDecompressedImage();
+            if (image)
+                nameAndImage.second = image->GetDecompressedImage();
         }
     }
 
@@ -546,6 +547,8 @@ SharedPtr<RaytracerScene> CreateRaytracingScene(Context* context, const ea::vect
             raytracerGeometry.material_.diffuseImageWidth_ = raytracerGeometry.material_.diffuseImage_->GetWidth();
             raytracerGeometry.material_.diffuseImageHeight_ = raytracerGeometry.material_.diffuseImage_->GetHeight();
         }
+        else if (!raytracerGeometry.material_.diffuseImageName_.empty())
+            raytracerGeometry.material_.opaque_ = true;
     }
 
     // Calculate max distance between objects

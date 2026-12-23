@@ -11,6 +11,8 @@
 
 #include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
+#include <Urho3D/Graphics/Texture2D.h>
+#include <Urho3D/RenderPipeline/ShaderConsts.h>
 #include <Urho3D/Glow/LightmapUVGenerator.h>
 #include <Urho3D/Graphics/Material.h>
 #include <Urho3D/Resource/ResourceCache.h>
@@ -231,6 +233,24 @@ TEST_CASE("Raytracer scene rejects a lightmapped model without lightmap UV")
     CHECK(CreateScene(scene, {quad})->GetGeometries().size() == 1);
     // The test quad has no second UV channel in this case
     CHECK(CreateRaytracingScene(context, {quad}, 2, nullptr)->GetGeometries().empty());
+}
+
+TEST_CASE("Transparent material without an albedo image is opaque for the baker")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto quad = AddQuad(scene, Vector3::ZERO, Vector3::BACK, Vector2::ONE);
+
+    auto texture = MakeShared<Texture2D>(context);
+    texture->SetName("Textures/NoSuchImage.png");
+    auto material = MakeShared<Material>(context);
+    material->SetShaderParameter("MatDiffColor", Vector4(1.0f, 1.0f, 1.0f, 0.5f));
+    material->SetTexture(ShaderResources::Albedo, texture);
+    quad->SetMaterial(material);
+
+    const auto raytracerScene = CreateScene(scene, {quad});
+    REQUIRE(raytracerScene->GetGeometries().size() == 1);
+    CHECK(raytracerScene->GetGeometries()[0].material_.opaque_);
 }
 
 #endif
