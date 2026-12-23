@@ -538,7 +538,7 @@ void TetrahedralMesh::BuildTetrahedrons(ea::span<const Vector3> positions)
     if (ignoredVertices_.size() > verticesQueue.size())
     {
         URHO3D_LOGWARNING("Triangulation is incomplete because vertices are too sparse, {} vertices are ignored",
-            verticesQueue.size());
+            ignoredVertices_.size());
     }
 
     // Build the outer space and precompute matrices
