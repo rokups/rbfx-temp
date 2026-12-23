@@ -116,8 +116,10 @@ public:
     /// Whether the batch should be processed using instancing.
     bool IsBatchInstanced(const PipelineBatch& pipelineBatch) const
     {
+        // The preparation step and the draw step must skip the same batches.
         return instancingEnabled_
-            && pipelineBatch.geometry_->IsInstanced(pipelineBatch.geometryType_);
+            && pipelineBatch.geometry_->IsInstanced(pipelineBatch.geometryType_)
+            && pipelineBatch.geometry_->GetEffectiveIndexCount() != 0;
     }
 
     /// Set batch ambient lighting.
