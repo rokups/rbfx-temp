@@ -232,4 +232,13 @@ TEST_CASE("sRGB RGBA8 DDS has the DXGI code 29")
     CHECK(PickTextureFormat(pixelFormat, 26) == TextureFormat::TEX_FORMAT_UNKNOWN);
 }
 
+TEST_CASE("Image has no level below the smallest one")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Image image(context);
+    REQUIRE(image.SetSize(2, 2, 4));
+    CHECK(image.GetDecompressedImageLevel(1));
+    CHECK_FALSE(image.GetDecompressedImageLevel(2));
+}
+
 } // namespace Tests

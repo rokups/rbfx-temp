@@ -1722,8 +1722,9 @@ SharedPtr<Image> Image::GetDecompressedImageLevel(unsigned index) const
     {
         if (index == 0)
             return ConvertToRGBA();
-        else
-            return GetNextLevel()->GetDecompressedImageLevel(index - 1);
+
+        const SharedPtr<Image> nextLevel = GetNextLevel();
+        return nextLevel ? nextLevel->GetDecompressedImageLevel(index - 1) : nullptr;
     }
     else
     {
