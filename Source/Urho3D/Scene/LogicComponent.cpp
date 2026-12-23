@@ -152,12 +152,9 @@ void LogicComponent::HandleSceneUpdate(StringHash eventType, VariantMap& eventDa
         delayedStartCalled_ = true;
 
         // If did not need actual update events, unsubscribe now
+        UpdateEventSubscription();
         if (!(updateEventMask_ & USE_UPDATE))
-        {
-            UnsubscribeFromEvent(GetScene(), GetUpdateEvent());
-            currentEventMask_ &= ~USE_UPDATE;
             return;
-        }
     }
 
     // Then execute user-defined update function
@@ -181,6 +178,7 @@ void LogicComponent::HandlePhysicsPreStep(StringHash eventType, VariantMap& even
     {
         DelayedStart();
         delayedStartCalled_ = true;
+        UpdateEventSubscription();
     }
 
     // Execute user-defined fixed update function

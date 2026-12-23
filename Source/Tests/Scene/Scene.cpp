@@ -10,6 +10,9 @@
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/IO/VectorBuffer.h>
+#include <Urho3D/Physics/PhysicsEvents.h>
+#include <Urho3D/Scene/LogicComponent.h>
+#include <Urho3D/Scene/SceneEvents.h>
 #include <Urho3D/Scene/ObjectAnimation.h>
 #include <Urho3D/Resource/XMLFile.h>
 #include <Urho3D/Scene/SceneResource.h>
@@ -486,4 +489,38 @@ TEST_CASE("ObjectAnimation reload removes old animations from targets")
 
     REQUIRE(animation->LoadJSON(JSONValue{}));
     CHECK(!element->GetAttributeAnimation("Opacity"));
+}
+
+namespace
+{
+
+class FixedOnlyComponent : public LogicComponent
+{
+    URHO3D_OBJECT(FixedOnlyComponent, LogicComponent);
+
+public:
+    explicit FixedOnlyComponent(Context* context)
+        : LogicComponent(context)
+    {
+        SetUpdateEventMask(USE_FIXEDUPDATE);
+    }
+
+    void Update(float timeStep) override { ++numUpdates_; }
+
+    unsigned numUpdates_{};
+};
+
+} // namespace
+
+TEST_CASE("LogicComponent does not update against its mask after a fixed update")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto component = MakeShared<FixedOnlyComponent>(context);
+    scene->CreateChild()->AddComponent(component, 0);
+
+    VariantMap eventData;
+    scene->SendEvent(E_PHYSICSPRESTEP, eventData);
+    scene->SendEvent(E_SCENEUPDATE, eventData);
+    CHECK(component->numUpdates_ == 0);
 }
