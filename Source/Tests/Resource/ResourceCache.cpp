@@ -16,6 +16,7 @@
 #include <Urho3D/Core/Timer.h>
 #include <Urho3D/IO/VirtualFileSystem.h>
 #include <Urho3D/Resource/ResourceCache.h>
+#include <Urho3D/Resource/ResourceEvents.h>
 #include <Urho3D/Resource/XMLFile.h>
 
 namespace Tests
@@ -41,6 +42,23 @@ public:
             Time::Sleep(1);
         if (!isBlocking)
             ++numReady_;
+        return true;
+    }
+};
+
+/// Queues the background load of the resource that its content names.
+class ChainResource : public Resource
+{
+    URHO3D_OBJECT(ChainResource, Resource);
+
+public:
+    using Resource::Resource;
+
+    bool BeginLoad(Deserializer& source) override
+    {
+        const ea::string dependency = source.ReadString();
+        if (!dependency.empty())
+            GetSubsystem<ResourceCache>()->BackgroundLoadResource<ChainResource>(dependency, true, this);
         return true;
     }
 };
@@ -223,6 +241,52 @@ TEST_CASE("Cube with fewer than six faces fails to load")
     ImageCube cube(context);
     MemoryBuffer source(xml);
     CHECK_FALSE(cube.Load(source));
+}
+
+TEST_CASE("ResourceCache loads resources with dependencies in background")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto resourceCache = context->GetSubsystem<ResourceCache>();
+    auto mountPoint = MakeShared<MountedExternalMemory>(context, "memory");
+    const MountPointGuard mountPointGuard(mountPoint);
+    context->AddFactoryReflection<ChainResource>();
+
+    mountPoint->LinkMemory("chain/parent", "memory://chain/child");
+    mountPoint->LinkMemory("chain/child", "");
+    mountPoint->LinkMemory("chain/broken", "memory://chain/missing");
+    mountPoint->LinkMemory("chain/sync", "memory://chain/child");
+
+    ea::unordered_map<ea::string, bool> loaded;
+    auto listener = MakeShared<BlockingResource>(context);
+    listener->SubscribeToEvent(resourceCache, E_RESOURCEBACKGROUNDLOADED, [&](VariantMap& eventData)
+    {
+        using namespace ResourceBackgroundLoaded;
+        loaded[eventData[P_RESOURCENAME].GetString()] = eventData[P_SUCCESS].GetBool();
+    });
+
+    for (const char* name : {"memory://chain/parent", "memory://chain/broken", "memory://chain/sync"})
+        CHECK(resourceCache->BackgroundLoadResource<ChainResource>(name));
+    // A blocking request during the background load returns the same resource
+    CHECK(resourceCache->GetResource<ChainResource>("memory://chain/sync"));
+
+    for (unsigned i = 0; i < 1000 && resourceCache->GetNumBackgroundLoadResources() > 0; ++i)
+    {
+        Time::Sleep(1);
+        resourceCache->SendEvent(E_BEGINFRAME);
+    }
+
+    CHECK(resourceCache->GetNumBackgroundLoadResources() == 0);
+    CHECK(loaded.size() == 5);
+    CHECK(loaded["memory://chain/parent"]);
+    CHECK(loaded["memory://chain/child"]);
+    CHECK(loaded["memory://chain/broken"]);
+    CHECK(loaded["memory://chain/sync"]);
+    CHECK_FALSE(loaded["memory://chain/missing"]);
+    CHECK(resourceCache->GetExistingResource<ChainResource>("memory://chain/parent"));
+    CHECK_FALSE(resourceCache->GetExistingResource<ChainResource>("memory://chain/missing"));
+
+    resourceCache->ReleaseResources(ChainResource::GetTypeStatic(), true);
+    context->RemoveReflection<ChainResource>();
 }
 
 } // namespace Tests
