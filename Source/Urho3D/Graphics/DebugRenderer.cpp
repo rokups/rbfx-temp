@@ -411,11 +411,12 @@ void DebugRenderer::AddTriangleMesh(const void* vertexData, unsigned vertexSize,
     AddTriangleMesh(vertexData, vertexSize, 0, indexData, indexSize, indexStart, indexCount, transform, color, depthTest);
 }
 
-void DebugRenderer::AddTriangleMesh(const void* vertexData, unsigned vertexSize, unsigned vertexStart, const void* indexData,
+void DebugRenderer::AddTriangleMesh(const void* vertexData, unsigned vertexSize, unsigned /*vertexStart*/, const void* indexData,
     unsigned indexSize, unsigned indexStart, unsigned indexCount, const Matrix3x4& transform, const Color& color, bool depthTest)
 {
     unsigned uintColor = color.ToUInt();
-    const auto* srcData = ((const unsigned char*)vertexData) + vertexStart;
+    // Indices are absolute, so the vertex start must not move the data pointer
+    const auto* srcData = (const unsigned char*)vertexData;
 
     // 16-bit indices
     if (indexSize == sizeof(unsigned short))
