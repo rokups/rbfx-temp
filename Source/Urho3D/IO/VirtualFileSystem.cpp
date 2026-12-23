@@ -308,10 +308,8 @@ FileIdentifier VirtualFileSystem::GetCanonicalIdentifier(const FileIdentifier& f
 {
     FileIdentifier result = fileName;
 
-    // .. is not supported
-    result.fileName_.replace("../", "");
-    result.fileName_.replace("./", "");
-    result.fileName_.trim();
+    // Names can come from untrusted scenes. No ".." segment can stay.
+    result.fileName_ = FileIdentifier::SanitizeFileName(result.fileName_);
 
     // Attempt to go from "file" scheme to local schemes
     if (result.scheme_ == "file")

@@ -37,3 +37,21 @@ TEST_CASE("VirtualFileSystem can read and write text")
     auto restoredText = vfs->ReadAllText(fileId);
     REQUIRE(testString == restoredText);
 }
+
+TEST_CASE("VirtualFileSystem removes only full dot segments from a name")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto vfs = context->GetSubsystem<VirtualFileSystem>();
+
+    const auto canonical = [&](const ea::string& name)
+    { return vfs->GetCanonicalIdentifier(FileIdentifier{"conf", name}).fileName_; };
+
+    CHECK(canonical(".....///x") == "...../x");
+    CHECK(canonical("a/../b") == "b");
+    CHECK(canonical("..") == "");
+    CHECK(canonical("../../x") == "x");
+    CHECK(canonical(" ../x") == "x");
+    CHECK(canonical("./x") == "x");
+    CHECK(canonical("Data./x.png") == "Data./x.png");
+    CHECK(canonical("a\\..\\..\\x") == "x");
+}

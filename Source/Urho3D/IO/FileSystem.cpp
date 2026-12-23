@@ -1733,7 +1733,11 @@ ea::string ResolvePath(ea::string_view filePath)
     ea::string::size_type segmentStartIndex{0};
     sanitizedName.reserve(static_cast<unsigned>(filePath.length()));
 
-    for (auto c : filePath)
+    // Trim before the segments are checked. A trim of the result can turn " .." into "..".
+    ea::string input{filePath};
+    input.trim();
+
+    for (auto c : input)
     {
         if (c == '\\' || c == '/')
         {
@@ -1758,7 +1762,6 @@ ea::string ResolvePath(ea::string_view filePath)
             sanitizedName.resize(lastCharIndex);
         }
     }
-    sanitizedName.trim();
     return sanitizedName;
 }
 
