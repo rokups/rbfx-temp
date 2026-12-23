@@ -58,3 +58,17 @@ TEST_CASE("ListView highlights the correct item after removal")
     CHECK_FALSE(list->GetItem(0)->IsSelected());
     CHECK(list->GetItem(1)->IsSelected());
 }
+
+TEST_CASE("ListView hides a new child below a collapsed ancestor")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 1, true);
+    UIElement* parent = AddChildItem(list, list->GetItem(0));
+    list->Expand(0, false);
+
+    UIElement* child = AddChildItem(list, parent);
+    CHECK_FALSE(child->IsVisible());
+
+    list->Expand(0, true);
+    CHECK(child->IsVisible());
+}

@@ -378,6 +378,9 @@ void ListView::InsertItem(unsigned index, UIElement* item, UIElement* parentItem
         }
         item->SetIndent(baseIndent + 1);
         SetItemExpanded(item, item->IsVisible());
+        // A collapsed ancestor hides the item, but does not collapse it
+        if (parentItem && !parentItem->IsVisible())
+            item->SetVisible(false);
 
         // Use the 'overrided' version to insert the child item
         static_cast<HierarchyContainer*>(contentElement_.Get())->InsertChild(index, item);
