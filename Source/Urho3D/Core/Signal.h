@@ -96,6 +96,11 @@ public:
             if (subscription.receiver_ == receiver)
                 subscription.receiver_ = nullptr;
         }
+        for (Subscription& subscription : pendingSubscriptions_)
+        {
+            if (subscription.receiver_ == receiver)
+                subscription.receiver_ = nullptr;
+        }
 
         if (!invocationInProgress_)
             RemoveExpiredElements();
@@ -122,8 +127,13 @@ public:
                 hasExpiredElements = true;
                 subscription.receiver_ = nullptr;
             }
+
+            // No handler runs now, so new subscriptions can join the current call. Priority order forbids it.
+            if constexpr (!HasPriority)
+                InsertPendingSubscriptions();
         }
         invocationInProgress_ = false;
+        InsertPendingSubscriptions();
 
         if (hasExpiredElements)
             RemoveExpiredElements();
@@ -133,6 +143,30 @@ public:
     bool HasSubscriptions() const { return !subscriptions_.empty(); }
 
 protected:
+    void AddSubscription(Subscription&& subscription)
+    {
+        // Do not move the storage while a handler runs.
+        if (invocationInProgress_)
+            pendingSubscriptions_.push_back(ea::move(subscription));
+        else
+            InsertSubscription(ea::move(subscription));
+    }
+
+    void InsertSubscription(Subscription&& subscription)
+    {
+        if constexpr (HasPriority)
+            subscriptions_.emplace(ea::move(subscription));
+        else
+            subscriptions_.push_back(ea::move(subscription));
+    }
+
+    void InsertPendingSubscriptions()
+    {
+        for (Subscription& subscription : pendingSubscriptions_)
+            InsertSubscription(ea::move(subscription));
+        pendingSubscriptions_.clear();
+    }
+
     void RemoveExpiredElements()
     {
         URHO3D_ASSERT(!invocationInProgress_);
@@ -218,6 +252,8 @@ protected:
 
     /// Vector of subscriptions. May contain expired elements.
     SubscriptionVector subscriptions_;
+    /// Subscriptions made while a handler runs. Added when the handler returns, or after the call if prioritized.
+    ea::vector<Subscription> pendingSubscriptions_;
     /// Whether the invocation is in progress. If true, cannot execute RemoveExpiredElements().
     bool invocationInProgress_{};
 };
@@ -238,7 +274,7 @@ public:
     {
         WeakPtr<RefCounted> weakReceiver(static_cast<RefCounted*>(receiver));
         auto wrappedHandler = this->template WrapHandler<Receiver>(handler);
-        this->subscriptions_.emplace_back(ea::move(weakReceiver), ea::move(wrappedHandler));
+        this->AddSubscription({ea::move(weakReceiver), ea::move(wrappedHandler)});
     }
 
     /// Subscribe to event. Callback receives sender and signal arguments.
@@ -247,7 +283,7 @@ public:
     {
         WeakPtr<RefCounted> weakReceiver(static_cast<RefCounted*>(receiver));
         auto wrappedHandler = this->template WrapHandlerWithSender<Receiver>(handler);
-        this->subscriptions_.emplace_back(ea::move(weakReceiver), ea::move(wrappedHandler));
+        this->AddSubscription({ea::move(weakReceiver), ea::move(wrappedHandler)});
     }
 };
 
@@ -265,7 +301,7 @@ public:
     {
         WeakPtr<RefCounted> weakReceiver(static_cast<RefCounted*>(receiver));
         auto wrappedHandler = this->template WrapHandler<Receiver>(handler);
-        this->subscriptions_.emplace(ea::move(weakReceiver), priority, ea::move(wrappedHandler));
+        this->AddSubscription({ea::move(weakReceiver), priority, ea::move(wrappedHandler)});
     }
 
     /// Subscribe to event. Callback receives sender and signal arguments.
@@ -274,7 +310,7 @@ public:
     {
         WeakPtr<RefCounted> weakReceiver(static_cast<RefCounted*>(receiver));
         auto wrappedHandler = this->template WrapHandlerWithSender<Receiver>(handler);
-        this->subscriptions_.emplace(ea::move(weakReceiver), priority, ea::move(wrappedHandler));
+        this->AddSubscription({ea::move(weakReceiver), priority, ea::move(wrappedHandler)});
     }
 };
 
