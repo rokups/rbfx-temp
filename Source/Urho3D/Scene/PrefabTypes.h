@@ -95,7 +95,7 @@ inline PrefabArchiveFlags ToNodeFlags(PrefabArchiveFlags flags)
 /// Return standard archive flags for component. Component must have type and ID.
 inline PrefabArchiveFlags ToComponentFlags(PrefabArchiveFlags flags)
 {
-    return flags & ~PrefabArchiveFlag::IgnoreSerializableType & ~PrefabArchiveFlag::IgnoreSerializableType;
+    return flags & ~PrefabArchiveFlag::IgnoreSerializableType & ~PrefabArchiveFlag::IgnoreSerializableId;
 }
 
 } // namespace Urho3D
