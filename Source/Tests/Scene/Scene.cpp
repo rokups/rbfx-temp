@@ -10,6 +10,7 @@
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/IO/VectorBuffer.h>
+#include <Urho3D/Resource/JSONFile.h>
 #include <Urho3D/Physics/PhysicsEvents.h>
 #include <Urho3D/Scene/LogicComponent.h>
 #include <Urho3D/Scene/SceneEvents.h>
@@ -535,4 +536,16 @@ TEST_CASE("Scene reports no nodes for a removed tag")
 
     ea::vector<Node*> nodes;
     CHECK_FALSE(scene->GetNodesWithTag(nodes, "Tag"));
+}
+
+TEST_CASE("Save does not apply attributes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto path = scene->CreateChild()->CreateComponent<SplinePath>();
+    path->SetAttribute("Controlled", scene->CreateChild()->GetID());
+
+    JSONFile json(context);
+    REQUIRE(json.SaveObject("component", *path));
+    CHECK(path->GetControlledNode() == nullptr);
 }

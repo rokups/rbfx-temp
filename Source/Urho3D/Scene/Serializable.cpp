@@ -415,9 +415,9 @@ void Serializable::SerializeInBlock(Archive& archive, bool serializeTemporary)
                 prefab.SetType(typeNameHash);
             unknownComponent->SetPrefab(prefab);
         }
-    }
 
-    ApplyAttributes();
+        ApplyAttributes();
+    }
 }
 
 bool Serializable::SetAttribute(unsigned index, const Variant& value)
