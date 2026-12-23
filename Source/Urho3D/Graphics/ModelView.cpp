@@ -1206,6 +1206,9 @@ bool ModelView::ImportModel(const Model* model)
 
                 geometry.indices_ = modelIndexBuffer->GetUnpackedData(
                     modelGeometry->GetIndexStart(), modelGeometry->GetIndexCount());
+
+                for (unsigned& index : geometry.indices_)
+                    index -= modelGeometry->GetVertexStart();
             }
             else
             {
@@ -1219,10 +1222,6 @@ bool ModelView::ImportModel(const Model* model)
                 geometry.indices_.resize(numIndices);
                 ea::iota(geometry.indices_.begin(), geometry.indices_.end(), 0);
             }
-
-            // Adjust indices
-            for (unsigned& index : geometry.indices_)
-                index -= modelGeometry->GetVertexStart();
 
             // Copy vertices and read vertex format
             const unsigned vertexStart = modelGeometry->GetVertexStart();

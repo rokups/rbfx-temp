@@ -666,6 +666,26 @@ TEST_CASE("Geometry without LODs is not exported and a null geometry is imported
     CHECK(secondModelView->ImportModel(model));
 }
 
+TEST_CASE("Non-indexed geometry with a vertex start is imported with local indices")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = MakeShared<ModelView>(context);
+    auto& geometries = modelView->GetGeometries();
+    geometries.resize(1);
+    geometries[0].lods_.resize(1);
+    geometries[0].lods_[0].vertexFormat_.position_ = TYPE_VECTOR3;
+    Tests::AppendQuad(geometries[0].lods_[0], Vector3::ZERO, Quaternion::IDENTITY, Vector2::ONE, Color::WHITE);
+
+    const auto model = modelView->ExportModel();
+    Geometry* geometry = model->GetGeometry(0, 0);
+    geometry->SetIndexBuffer(nullptr);
+    REQUIRE(geometry->SetDrawRange(TRIANGLE_LIST, 0, 0, 1, 3));
+
+    auto secondModelView = MakeShared<ModelView>(context);
+    REQUIRE(secondModelView->ImportModel(model));
+    CHECK(secondModelView->GetGeometries()[0].lods_[0].indices_ == ea::vector<unsigned>{0, 1, 2});
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
