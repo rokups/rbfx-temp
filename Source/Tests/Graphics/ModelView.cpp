@@ -875,6 +875,25 @@ TEST_CASE("Compatible model reload keeps the merged bone bounds")
     CHECK(master->GetSkeleton().GetBones()[1].boundingBox_ == bigBox);
 }
 
+TEST_CASE("Morph weight outside of the saved range is clamped only in the attribute")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = Tests::CreateSkinnedQuad_Model(context);
+    modelView->GetGeometries()[0].lods_[0].morphs_[0] = {{0, Vector3::UP, Vector3::ZERO, Vector3::ZERO}};
+    modelView->SetMorphs({{"Morph", 0.0f}});
+
+    auto scene = MakeShared<Scene>(context);
+    auto animatedModel = scene->CreateChild()->CreateComponent<AnimatedModel>();
+    animatedModel->SetModel(modelView->ExportModel());
+
+    animatedModel->SetMorphWeight(0u, 1.5f);
+    CHECK(animatedModel->GetMorphWeight(0u) == 1.5f);
+    CHECK(animatedModel->GetMorphsAttr() == ea::vector<unsigned char>{255});
+    animatedModel->SetMorphWeight(0u, -0.5f);
+    CHECK(animatedModel->GetMorphWeight(0u) == -0.5f);
+    CHECK(animatedModel->GetMorphsAttr() == ea::vector<unsigned char>{0});
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

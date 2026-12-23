@@ -741,7 +741,7 @@ const ea::vector<unsigned char>& AnimatedModel::GetMorphsAttr() const
 {
     attrBuffer_.Clear();
     for (auto i = morphs_.begin(); i != morphs_.end(); ++i)
-        attrBuffer_.WriteUByte((unsigned char)(i->weight_ * 255.0f));
+        attrBuffer_.WriteUByte((unsigned char)(Clamp(i->weight_, 0.0f, 1.0f) * 255.0f));
 
     return attrBuffer_.GetBuffer();
 }
