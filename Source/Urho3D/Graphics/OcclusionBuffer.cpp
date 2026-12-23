@@ -566,7 +566,6 @@ void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
 {
     ClipMaskFlags clipMask{};
     ClipMaskFlags andClipMask{};
-    bool drawOk = false;
     Vector3 projected[3];
 
     // Build the clip plane mask for the triangle
@@ -610,7 +609,6 @@ void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
         if (cullMode_ == CULL_NONE || (cullMode_ == CULL_CCW && clockwise) || (cullMode_ == CULL_CW && !clockwise))
         {
             DrawTriangle2D(projected, clockwise, threadIndex);
-            drawOk = true;
         }
     }
     else
@@ -648,14 +646,10 @@ void OcclusionBuffer::DrawTriangle(Vector4* vertices, unsigned threadIndex)
                 if (cullMode_ == CULL_NONE || (cullMode_ == CULL_CCW && clockwise) || (cullMode_ == CULL_CW && !clockwise))
                 {
                     DrawTriangle2D(projected, clockwise, threadIndex);
-                    drawOk = true;
                 }
             }
         }
     }
-
-    if (drawOk)
-        ++numTriangles_;
 }
 
 void OcclusionBuffer::ClipVertices(const Vector4& plane, Vector4* vertices, bool* triangles, unsigned& numTriangles)
