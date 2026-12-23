@@ -348,4 +348,11 @@ TEST_CASE("Color LUT of a small image is rejected")
     CHECK_FALSE(image.LoadColorLUT(source));
 }
 
+TEST_CASE("Direction is projected on the face of the largest axis")
+{
+    CHECK(ImageCube::ProjectDirectionOnFace({0.8f, 1.0f, 0.0f}).first == FACE_POSITIVE_Y);
+    CHECK(ImageCube::ProjectDirectionOnFace({-0.8f, 0.0f, -1.0f}).first == FACE_NEGATIVE_Z);
+    CHECK(ImageCube::ProjectDirectionOnFace({-1.0f, 0.8f, 0.8f}).first == FACE_NEGATIVE_X);
+}
+
 } // namespace Tests

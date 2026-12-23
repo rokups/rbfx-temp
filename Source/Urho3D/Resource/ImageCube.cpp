@@ -355,20 +355,28 @@ ea::pair<CubeMapFace, Vector2> ImageCube::ProjectDirectionOnFace(const Vector3& 
     const float y = direction.y_;
     const float z = direction.z_;
 
-    auto testAxis = [](float axis, float a, float b) { return 2 * axis + M_LARGE_EPSILON > Abs(a) + Abs(b); };
+    const float ax = Abs(x);
+    const float ay = Abs(y);
+    const float az = Abs(z);
 
     ea::pair<CubeMapFace, Vector2> result;
-    if (testAxis(x, y, z))
-        result = { FACE_POSITIVE_X, { -z /  x, -y /  x } }; // x =  1, y = -v, z = -u
-    else if (testAxis(-x, y, z))
-        result = { FACE_NEGATIVE_X, {  z / -x, -y / -x } }; // x = -1, y = -v, z =  u
-    else if (testAxis(y, x, z))
-        result = { FACE_POSITIVE_Y, {  x /  y,  z /  y } }; // x =  u, y =  1, z =  v
-    else if (testAxis(-y, x, z))
-        result = { FACE_NEGATIVE_Y, {  x / -y, -z / -y } }; // x =  u, y = -1, z = -v
-    else if (testAxis(z, x, y))
+    if (ax >= ay && ax >= az)
+    {
+        if (x >= 0.0f)
+            result = { FACE_POSITIVE_X, { -z /  x, -y /  x } }; // x =  1, y = -v, z = -u
+        else
+            result = { FACE_NEGATIVE_X, {  z / -x, -y / -x } }; // x = -1, y = -v, z =  u
+    }
+    else if (ay >= az)
+    {
+        if (y >= 0.0f)
+            result = { FACE_POSITIVE_Y, {  x /  y,  z /  y } }; // x =  u, y =  1, z =  v
+        else
+            result = { FACE_NEGATIVE_Y, {  x / -y, -z / -y } }; // x =  u, y = -1, z = -v
+    }
+    else if (z >= 0.0f)
         result = { FACE_POSITIVE_Z, {  x /  z, -y /  z } }; // x =  u, y = -v, z =  1
-    else // if (testAxis(-z, x, y))
+    else
         result = { FACE_NEGATIVE_Z, { -x / -z, -y / -z } }; // x = -u, y = -v, z = -1
 
     // Convert from [-1, 1] to [0, 1]
