@@ -161,17 +161,6 @@ bool GenerateWorldSpaceTracksTransformer::Execute(
             cache->GetTempResource<Animation>(baseResourceName + taskDescription.sourceAnimation_);
         generateTask.params_ = taskDescription;
 
-        if (taskDescription.targetAnimation_ == taskDescription.sourceAnimation_)
-            generateTask.targetAnimation_ = generateTask.sourceAnimation_;
-        else
-        {
-            const ea::string targetResourceName = baseResourceName + taskDescription.targetAnimation_;
-            auto targetAnimation = generateTask.sourceAnimation_->Clone(targetResourceName);
-            targetAnimation->SetAbsoluteFileName(EMPTY_STRING);
-            targetAnimation->RemoveAllTracks();
-            generateTask.targetAnimation_ = targetAnimation;
-        }
-
         if (!generateTask.model_)
         {
             URHO3D_LOGERROR("Base model '{}' is not found", taskDescription.model_);
@@ -181,6 +170,17 @@ bool GenerateWorldSpaceTracksTransformer::Execute(
         {
             URHO3D_LOGERROR("Source animation '{}' is not found", taskDescription.sourceAnimation_);
             continue;
+        }
+
+        if (taskDescription.targetAnimation_ == taskDescription.sourceAnimation_)
+            generateTask.targetAnimation_ = generateTask.sourceAnimation_;
+        else
+        {
+            const ea::string targetResourceName = baseResourceName + taskDescription.targetAnimation_;
+            auto targetAnimation = generateTask.sourceAnimation_->Clone(targetResourceName);
+            targetAnimation->SetAbsoluteFileName(EMPTY_STRING);
+            targetAnimation->RemoveAllTracks();
+            generateTask.targetAnimation_ = targetAnimation;
         }
 
         tasks.push_back(generateTask);
