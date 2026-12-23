@@ -19,6 +19,7 @@
 #include "Urho3D/Graphics/Octree.h"
 #include "Urho3D/Graphics/Renderer.h"
 #include "Urho3D/Graphics/ShaderVariation.h"
+#include "Urho3D/Graphics/SoftwareModelAnimator.h"
 #include "Urho3D/Graphics/Technique.h"
 #include "Urho3D/Graphics/Texture2D.h"
 #include "Urho3D/Graphics/TextureCube.h"
@@ -233,7 +234,7 @@ void Renderer::SetSkinningMode(SkinningMode mode)
 
 void Renderer::SetNumSoftwareSkinningBones(unsigned numBones)
 {
-    numSoftwareSkinningBones_ = numBones;
+    numSoftwareSkinningBones_ = Clamp(numBones, 1u, SoftwareModelAnimator::MaxBones);
 }
 
 Viewport* Renderer::GetViewport(unsigned index) const
