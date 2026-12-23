@@ -712,6 +712,10 @@ void ListView::SetHierarchyMode(bool enable)
     if (enable == hierarchyMode_)
         return;
 
+    // The new container has no items
+    const bool hadSelection = !selections_.empty();
+    selections_.clear();
+
     hierarchyMode_ = enable;
     SharedPtr<UIElement> container;
     if (enable)
@@ -742,6 +746,10 @@ void ListView::SetHierarchyMode(bool enable)
     SetContentElement(container);
     container->SetEnabled(true);
     container->SetSortChildren(false);
+
+    // Last statement, a handler can destroy the list
+    if (hadSelection)
+        SendEvent(E_SELECTIONCHANGED);
 }
 
 void ListView::SetBaseIndent(int baseIndent)

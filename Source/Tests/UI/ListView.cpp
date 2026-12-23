@@ -143,3 +143,24 @@ TEST_CASE("ListView sends an event when a selected item is removed")
     CHECK(numEvents == 1);
     CHECK(list->GetSelections().empty());
 }
+
+TEST_CASE("ListView clears the selection when the hierarchy mode changes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 2);
+    list->SetSelection(1);
+    // A handler that always keeps one item selected
+    unsigned numEvents = 0;
+    list->SubscribeToEvent(list, E_SELECTIONCHANGED, [&]
+    {
+        ++numEvents;
+        if (list->GetSelections().empty() && list->GetNumItems() > 0)
+            list->SetSelection(0);
+    });
+
+    list->SetHierarchyMode(true);
+
+    CHECK(numEvents == 1);
+
+    CHECK(list->GetSelections().empty());
+}
