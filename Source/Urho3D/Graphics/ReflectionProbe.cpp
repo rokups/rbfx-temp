@@ -650,6 +650,7 @@ void ReflectionProbe::SetTextureSize(unsigned value)
         {
             CubemapRenderer::DefineTexture(mixedProbeTexture_, cubemapRenderingSettings_);
             UpdateProbeTextureData(mixedProbeTexture_);
+            QueueRender();
         }
     }
 }
