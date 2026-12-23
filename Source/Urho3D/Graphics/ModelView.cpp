@@ -671,7 +671,8 @@ bool ModelVertex::operator ==(const ModelVertex& rhs) const
 
 bool ModelVertexMorph::operator ==(const ModelVertexMorph& rhs) const
 {
-    return positionDelta_.Equals(rhs.positionDelta_)
+    return index_ == rhs.index_
+        && positionDelta_.Equals(rhs.positionDelta_)
         && normalDelta_.Equals(rhs.normalDelta_)
         && tangentDelta_.Equals(rhs.tangentDelta_);
 }

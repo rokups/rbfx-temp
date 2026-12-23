@@ -914,6 +914,12 @@ TEST_CASE("Animation XML keeps the tangents with their keyframes")
     CHECK(track->outTangents_[1].GetFloat() == 21.0f);
 }
 
+TEST_CASE("Morph vertex comparison includes the vertex index")
+{
+    CHECK_FALSE(ModelVertexMorph{1, Vector3::UP} == ModelVertexMorph{2, Vector3::UP});
+    CHECK(ModelVertexMorph{1, Vector3::UP} == ModelVertexMorph{1, Vector3::UP});
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
