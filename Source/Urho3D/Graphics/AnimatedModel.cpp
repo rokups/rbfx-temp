@@ -639,7 +639,11 @@ void AnimatedModel::SetSkeleton(const Skeleton& skeleton, bool createBones)
                 }
             }
             if (compatible)
+            {
+                // The copy removed the bounds that the non-master models add
+                FinalizeBoneBoundingBoxes();
                 return;
+            }
         }
 
         // Notify animation controller about model change so it can reconnect tracks

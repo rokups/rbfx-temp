@@ -5,12 +5,14 @@
 #include "../CommonUtils.h"
 #include "../ModelUtils.h"
 
+#include <Urho3D/Graphics/AnimatedModel.h>
 #include <Urho3D/Graphics/Geometry.h>
 #include <Urho3D/Graphics/IndexBuffer.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/ModelView.h>
 #include <Urho3D/Graphics/SoftwareModelAnimator.h>
 #include <Urho3D/IO/FileSystem.h>
+#include <Urho3D/Scene/Scene.h>
 
 TEST_CASE("Simple model is constructed and desconstructed")
 {
@@ -850,6 +852,27 @@ TEST_CASE("Tangents of a triangle with degenerate UVs are orthogonal to the norm
         CHECK(vertex.GetTangent().Length() == Catch::Approx(1.0f));
         CHECK(vertex.GetTangent().DotProduct(vertex.GetNormal()) == Catch::Approx(0.0f));
     }
+}
+
+TEST_CASE("Compatible model reload keeps the merged bone bounds")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = Tests::CreateSkinnedQuad_Model(context);
+    const auto model = modelView->ExportModel();
+    const auto reloadedModel = modelView->ExportModel();
+    const BoundingBox bigBox{-10.0f, 10.0f};
+    modelView->GetBones()[1].SetLocalBoundingBox(bigBox);
+    const auto attachment = modelView->ExportModel();
+
+    auto scene = MakeShared<Scene>(context);
+    auto node = scene->CreateChild();
+    auto master = node->CreateComponent<AnimatedModel>();
+    master->SetModel(model);
+    node->CreateComponent<AnimatedModel>()->SetModel(attachment);
+    REQUIRE(master->GetSkeleton().GetBones()[1].boundingBox_ == bigBox);
+
+    master->SetModel(reloadedModel);
+    CHECK(master->GetSkeleton().GetBones()[1].boundingBox_ == bigBox);
 }
 
 TEST_CASE("Inplace export stops when the model does not fit")
