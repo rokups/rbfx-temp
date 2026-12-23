@@ -13,6 +13,7 @@
 #include "Urho3D/Core/WorkQueue.h"
 #include "Urho3D/Graphics/Texture2D.h"
 #include "Urho3D/IO/Archive.h"
+#include "Urho3D/IO/BinaryArchive.h"
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/IO/PackageFile.h"
 #include "Urho3D/Resource/BackgroundLoader.h"
@@ -169,6 +170,11 @@ void Scene::SerializeInBlock(
     SerializeOptionalValue(archive, "auxiliary", placeholder, AlwaysSerialize{},
         [&](Archive& archive, const char* name, int&)
     {
+        // Binary scenes of older versions have no auxiliary data at the end
+        const auto binaryInput = dynamic_cast<BinaryInputArchive*>(&archive);
+        if (binaryInput && binaryInput->IsEof())
+            return;
+
         ea::unordered_map<ea::string, Component*> components;
         for (Component* component : GetComponents())
         {

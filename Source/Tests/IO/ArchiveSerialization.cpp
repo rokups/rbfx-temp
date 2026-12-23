@@ -6,6 +6,7 @@
 #include "../SceneUtils.h"
 
 #include <Urho3D/Core/VariantCurve.h>
+#include <Urho3D/Graphics/LightProbeGroup.h>
 #include <Urho3D/Graphics/Material.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/Octree.h>
@@ -561,4 +562,87 @@ TEST_CASE("Enum safe serialization")
         SerializeEnum(archive, "value", scanCode, values);
         CHECK(scanCode == static_cast<Scancode>(512));
     }
+}
+
+TEST_CASE("Empty or truncated light probe data does not fail the load")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto group = MakeShared<LightProbeGroup>(context);
+    group->SetLightProbes(LightProbeVector(1));
+
+    CHECK_NOTHROW(group->SetAttribute("Serialized Light Probes", EMPTY_STRING));
+    CHECK(group->GetLightProbes().size() == 1);
+    const ea::string data = group->GetAttribute("Serialized Light Probes").GetString();
+    CHECK_NOTHROW(group->SetAttribute("Serialized Light Probes", data.substr(0, data.size() / 2)));
+}
+
+TEST_CASE("Binary scene without the auxiliary array loads")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateChild("Child");
+
+    VectorBuffer data;
+    {
+        BinaryOutputArchive archive{context, data};
+        const auto block = archive.OpenUnorderedBlock("scene");
+        scene->SerializeInBlock(archive);
+    }
+
+    // Scenes saved by older versions end before the count of the auxiliary array
+    MemoryBuffer buffer(data.GetData(), data.GetSize() - 1);
+    BinaryInputArchive archive{context, buffer};
+    auto loadedScene = MakeShared<Scene>(context);
+    CHECK(ConsumeArchiveException([&]
+    {
+        const auto block = archive.OpenUnorderedBlock("scene");
+        loadedScene->SerializeInBlock(archive);
+    }, false));
+    CHECK(loadedScene->GetChild("Child") != nullptr);
+}
+
+TEST_CASE("Binary archive rejects truncated data")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto load = [&](const VectorBuffer& data, unsigned size, auto& value)
+    {
+        MemoryBuffer buffer(data.GetData(), size);
+        BinaryInputArchive archive{context, buffer};
+        return ConsumeArchiveException([&]
+        {
+            const auto block = archive.OpenUnorderedBlock("root");
+            SerializeValue(archive, "value", value);
+        }, false);
+    };
+    const auto check = [&](auto value)
+    {
+        VectorBuffer data;
+        BinaryOutputArchive archive{context, data};
+        {
+            const auto block = archive.OpenUnorderedBlock("root");
+            SerializeValue(archive, "value", value);
+        }
+
+        CHECK(load(data, data.GetSize(), value));
+        CHECK_FALSE(load(data, data.GetSize() - 1, value));
+    };
+
+    check(1234567);
+    check(true);
+    check(ea::string{"text"});
+    check(ea::vector<int>{1, 2, 3});
+
+    // Variable length integer and the size of a safe block
+    VectorBuffer data;
+    data.WriteVLE(300);
+    unsigned value{};
+    MemoryBuffer buffer(data.GetData(), 1);
+    BinaryInputArchive archive{context, buffer};
+    const auto root = archive.OpenUnorderedBlock("root");
+    CHECK_THROWS_AS(archive.SerializeVLE("value", value), ArchiveException);
+
+    MemoryBuffer block(data.GetData(), data.GetSize());
+    BinaryInputArchive blockArchive{context, block};
+    CHECK_THROWS_AS(blockArchive.OpenSafeUnorderedBlock("root"), ArchiveException);
 }

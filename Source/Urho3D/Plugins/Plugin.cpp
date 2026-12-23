@@ -130,10 +130,14 @@ void Plugin::ResumeApplication(Archive* input, unsigned version)
         Resume(nullptr, true);
     else
     {
-        const auto block = input->OpenUnorderedBlock("Application");
-        unsigned oldVersion{};
-        SerializeValue(*input, "Version", oldVersion);
-        Resume(input, oldVersion != version);
+        // A new version of the plugin can read more data than the old version saved
+        ConsumeArchiveException([&]
+        {
+            const auto block = input->OpenUnorderedBlock("Application");
+            unsigned oldVersion{};
+            SerializeValue(*input, "Version", oldVersion);
+            Resume(input, oldVersion != version);
+        });
     }
 }
 

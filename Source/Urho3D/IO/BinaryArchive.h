@@ -91,6 +91,7 @@ public:
     BinaryInputArchiveBlock(
         const char* name, ArchiveBlockType type, Deserializer* deserializer, bool safe, unsigned nextElementPosition);
     unsigned GetNextElementPosition() const { return nextElementPosition_; }
+    bool IsTruncated() const { return safe_ && blockSize_ > deserializer_->GetSize() - blockOffset_; }
 
     bool IsUnorderedAccessSupported() const { return false; }
     bool HasElementOrBlock(const char* name) const { return false; }
@@ -118,6 +119,7 @@ public:
     /// @name Archive implementation
     /// @{
     ea::string_view GetName() const final { return deserializer_->GetName(); }
+    bool IsEof() const { return deserializer_->IsEof(); }
     unsigned GetChecksum() final { return deserializer_->GetChecksum(); }
 
     void BeginBlock(const char* name, unsigned& sizeHint, bool safe, ArchiveBlockType type) final;
@@ -140,9 +142,11 @@ public:
     /// @}
 
 private:
+    /// Read variable length integer. Return false if the data ends inside it.
+    bool ReadCompleteVLE(unsigned& value);
+
     /// Deserializer.
     Deserializer* deserializer_{};
-
 };
 
 }

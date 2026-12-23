@@ -246,9 +246,13 @@ void LightProbeGroup::SerializeLightProbes(Archive& archive)
 
 void LightProbeGroup::SetSerializedLightProbes(const ea::string& data)
 {
+    // The default value of the attribute is empty
+    if (data.empty())
+        return;
+
     VectorBuffer buffer(DecodeBase64(data));
     BinaryInputArchive archive(context_, buffer);
-    SerializeLightProbes(archive);
+    ConsumeArchiveException([&] { SerializeLightProbes(archive); });
     bakedDataDirty_ = true; // Reset baked data every time light probes change
 }
 

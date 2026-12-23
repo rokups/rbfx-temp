@@ -203,10 +203,15 @@ void BinaryInputArchive::BeginBlock(const char* name, unsigned& sizeHint, bool s
         }
     }
 
+    if (safe && GetCurrentBlock().IsTruncated())
+    {
+        EndBlock();
+        throw IOFailureException(blockGuardName);
+    }
+
     if (type == ArchiveBlockType::Array)
     {
-        sizeHint = deserializer_->ReadVLE();
-        if (deserializer_->IsEof() && sizeHint != 0)
+        if (!ReadCompleteVLE(sizeHint) || (deserializer_->IsEof() && sizeHint != 0))
         {
             EndBlock();
             throw IOFailureException(blockGuardName);
@@ -223,32 +228,60 @@ void BinaryInputArchive::SerializeBytes(const char* name, void* bytes, unsigned 
 void BinaryInputArchive::SerializeVLE(const char* name, unsigned& value)
 {
     CheckBeforeElement(name);
-    value = deserializer_->ReadVLE();
-    CheckResult(true, name);
+    CheckResult(ReadCompleteVLE(value), name);
+}
+
+bool BinaryInputArchive::ReadCompleteVLE(unsigned& value)
+{
+    // Same format as Deserializer::ReadVLE, which cannot report the end of data
+    value = 0;
+    for (unsigned shift = 0; shift <= 21; shift += 7)
+    {
+        unsigned char byte{};
+        if (deserializer_->Read(&byte, 1) != 1)
+            return false;
+
+        value |= static_cast<unsigned>(shift < 21 ? byte & 0x7f : byte) << shift;
+        if (byte < 0x80)
+            break;
+    }
+    return true;
 }
 
 // Generate serialization implementation (binary input)
-#define URHO3D_BINARY_IN_IMPL(type, function) \
+#define URHO3D_BINARY_IN_IMPL(type) \
     void BinaryInputArchive::Serialize(const char* name, type& value) \
     { \
-        CheckBeforeElement(name); \
-        value = deserializer_->function(); \
-        CheckResult(true, name); \
+        SerializeBytes(name, &value, sizeof(value)); \
     }
 
-URHO3D_BINARY_IN_IMPL(bool, ReadBool);
-URHO3D_BINARY_IN_IMPL(signed char, ReadByte);
-URHO3D_BINARY_IN_IMPL(unsigned char, ReadUByte);
-URHO3D_BINARY_IN_IMPL(short, ReadShort);
-URHO3D_BINARY_IN_IMPL(unsigned short, ReadUShort);
-URHO3D_BINARY_IN_IMPL(int, ReadInt);
-URHO3D_BINARY_IN_IMPL(unsigned int, ReadUInt);
-URHO3D_BINARY_IN_IMPL(long long, ReadInt64);
-URHO3D_BINARY_IN_IMPL(unsigned long long, ReadUInt64);
-URHO3D_BINARY_IN_IMPL(float, ReadFloat);
-URHO3D_BINARY_IN_IMPL(double, ReadDouble);
-URHO3D_BINARY_IN_IMPL(ea::string, ReadString);
+URHO3D_BINARY_IN_IMPL(signed char);
+URHO3D_BINARY_IN_IMPL(unsigned char);
+URHO3D_BINARY_IN_IMPL(short);
+URHO3D_BINARY_IN_IMPL(unsigned short);
+URHO3D_BINARY_IN_IMPL(int);
+URHO3D_BINARY_IN_IMPL(unsigned int);
+URHO3D_BINARY_IN_IMPL(long long);
+URHO3D_BINARY_IN_IMPL(unsigned long long);
+URHO3D_BINARY_IN_IMPL(float);
+URHO3D_BINARY_IN_IMPL(double);
 
 #undef URHO3D_BINARY_IN_IMPL
+
+void BinaryInputArchive::Serialize(const char* name, bool& value)
+{
+    unsigned char byte{};
+    SerializeBytes(name, &byte, sizeof(byte));
+    value = byte != 0;
+}
+
+void BinaryInputArchive::Serialize(const char* name, ea::string& value)
+{
+    CheckBeforeElement(name);
+    const unsigned start = deserializer_->GetPosition();
+    value = deserializer_->ReadString();
+    // A complete string has a zero byte after the characters
+    CheckResult(deserializer_->GetPosition() - start > value.size(), name);
+}
 
 }
