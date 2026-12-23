@@ -892,6 +892,13 @@ void Scene::Clear()
 
     SetName(EMPTY_STRING);
     SetUpdateEvents(DefaultUpdateEvents);
+    // Scene files omit attributes with default values
+    vars_.clear();
+    worldOrigin_ = IntVector3::ZERO;
+    ResetLightmaps();
+    timeScale_ = 1.0f;
+    elapsedTimeWrap_ = defaultElapsedTimeWrap;
+    SetElapsedTime(0.0);
     fileName_.clear();
     checksum_ = 0;
 

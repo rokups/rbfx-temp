@@ -205,6 +205,28 @@ TEST_CASE("Scene LoadXML returns false for invalid legacy XML")
     CHECK_FALSE(scene->LoadXML(xml));
 }
 
+TEST_CASE("Scene Clear resets the scene attributes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+
+    scene->SetVar("Key", 1);
+    scene->SetWorldOrigin({1, 2, 3});
+    scene->AddLightmap("Textures/Lightmap.png");
+    scene->SetTimeScale(2.0f);
+    const Variant defaultWrap = scene->GetAttribute("Elapsed Time Wrap");
+    scene->SetAttribute("Elapsed Time Wrap", DoubleVector3{10.0, 20.0, 30.0});
+    scene->SetElapsedTime(5.0);
+    scene->Clear();
+
+    CHECK(scene->GetVars().empty());
+    CHECK(scene->GetWorldOrigin() == IntVector3::ZERO);
+    CHECK(scene->GetNumLightmaps() == 0);
+    CHECK(scene->GetTimeScale() == 1.0f);
+    CHECK(scene->GetElapsedTime() == 0.0f);
+    CHECK(scene->GetAttribute("Elapsed Time Wrap") == defaultWrap);
+}
+
 TEST_CASE("Unknown component keeps its data on save")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
