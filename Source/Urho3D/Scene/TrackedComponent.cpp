@@ -189,7 +189,7 @@ void ReferencedComponentRegistryBase::OnComponentAdded(TrackedComponentBase* bas
         ReferencedComponentBase* otherComponent = GetTrackedComponentByReferenceIndex(index);
         if (otherComponent)
         {
-            URHO3D_LOGWARNING("Another component is already tracked as {}");
+            URHO3D_LOGWARNING("Another component is already tracked as {}", ToString(reference));
             reference = ComponentReference::None;
         }
         else
