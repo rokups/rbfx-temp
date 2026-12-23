@@ -7,6 +7,9 @@
 
 #include <Urho3D/Graphics/StaticModel.h>
 #include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/Resource/XMLFile.h>
+#include <Urho3D/Scene/ValueAnimation.h>
+#include <Urho3D/UI/UIElement.h>
 
 TEST_CASE("Scene lookup")
 {
@@ -87,3 +90,21 @@ TEST_CASE("Scene LoadXML from old XML")
 //    auto scene = MakeShared<Scene>(context);
 //    REQUIRE(!scene->LoadXML(xml));
 //}
+
+TEST_CASE("Attribute animation wrap mode is loaded from XML")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto element = MakeShared<UIElement>(context);
+    auto animation = MakeShared<ValueAnimation>(context);
+    animation->SetKeyFrame(0.0f, IntVector2::ZERO);
+    animation->SetKeyFrame(1.0f, IntVector2::ONE);
+    element->SetAttributeAnimation("Position", animation, WM_ONCE);
+
+    XMLFile xml(context);
+    auto root = xml.CreateRoot("element");
+    REQUIRE(element->SaveXML(root));
+
+    auto loadedElement = MakeShared<UIElement>(context);
+    REQUIRE(loadedElement->LoadXML(root));
+    CHECK(loadedElement->GetAttributeAnimationWrapMode("Position") == WM_ONCE);
+}

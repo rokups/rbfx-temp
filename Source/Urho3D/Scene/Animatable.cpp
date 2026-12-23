@@ -85,7 +85,7 @@ bool Animatable::LoadXML(const XMLElement& source)
         if (!attributeAnimation->LoadXML(elem))
             return false;
 
-        ea::string wrapModeString = source.GetAttribute("wrapmode");
+        ea::string wrapModeString = elem.GetAttribute("wrapmode");
         WrapMode wrapMode = WM_LOOP;
         for (int i = 0; i <= WM_CLAMP; ++i)
         {
