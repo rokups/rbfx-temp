@@ -137,6 +137,10 @@ TEST_CASE("ResourceCache memory use is above 4 GB and follows the resources")
     }
     CHECK(resourceCache->GetMemoryUse(type) == 0x120000000ull);
 
+    // Resources may change their size after they are added
+    resourceCache->GetResource<BlockingResource>("large/0")->SetMemoryUse(1);
+    CHECK(resourceCache->GetMemoryUse(type) == 0x90000001ull);
+
     resourceCache->SetMemoryBudget(type, 100);
     // Only resources unused for some time are removed
     Time::Sleep(5);

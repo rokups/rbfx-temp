@@ -615,7 +615,7 @@ unsigned long long ResourceCache::GetMemoryBudget(StringHash type) const
 unsigned long long ResourceCache::GetMemoryUse(StringHash type) const
 {
     auto i = resourceGroups_.find(type);
-    return i != resourceGroups_.end() ? i->second.memoryUse_ : 0;
+    return i != resourceGroups_.end() ? i->second.GetMemoryUse() : 0;
 }
 
 unsigned long long ResourceCache::GetTotalMemoryUse() const
@@ -623,7 +623,7 @@ unsigned long long ResourceCache::GetTotalMemoryUse() const
     unsigned long long total = 0;
     for (auto i = resourceGroups_.begin(); i !=
         resourceGroups_.end(); ++i)
-        total += i->second.memoryUse_;
+        total += i->second.GetMemoryUse();
     return total;
 }
 
@@ -692,7 +692,7 @@ ea::string ResourceCache::PrintMemoryUsage() const
         const unsigned resourceCt = cit->second.resources_.size();
         unsigned long long average = 0;
         if (resourceCt > 0)
-            average = cit->second.memoryUse_ / resourceCt;
+            average = cit->second.GetMemoryUse() / resourceCt;
         else
             average = 0;
         unsigned long long largest = 0;
@@ -710,7 +710,7 @@ ea::string ResourceCache::PrintMemoryUsage() const
         const ea::string memUseString = GetFileSizeString(average);
         const ea::string memMaxString = GetFileSizeString(largest);
         const ea::string memBudgetString = GetFileSizeString(cit->second.memoryBudget_);
-        const ea::string memTotalString = GetFileSizeString(cit->second.memoryUse_);
+        const ea::string memTotalString = GetFileSizeString(cit->second.GetMemoryUse());
         const ea::string resTypeName = context_->GetTypeName(cit->first);
 
         memset(outputLine, ' ', 256);
@@ -797,19 +797,18 @@ void ResourceCache::UpdateResourceGroup(StringHash type)
 {
     MutexLock lock(resourceMutex_);
     auto i = resourceGroups_.find(type);
-    if (i == resourceGroups_.end())
+    if (i == resourceGroups_.end() || !i->second.memoryBudget_)
         return;
 
-    for (;;)
+    // shortcut: each pass visits the whole group, keep a running total if budgeted groups get large
+    while (i->second.GetMemoryUse() > i->second.memoryBudget_)
     {
-        unsigned long long totalSize = 0;
         unsigned oldestTimer = 0;
         auto oldestResource = i->second.resources_.end();
 
         for (auto j = i->second.resources_.begin();
              j != i->second.resources_.end(); ++j)
         {
-            totalSize += j->second->GetMemoryUse();
             unsigned useTimer = j->second->GetUseTimer();
             if (useTimer > oldestTimer)
             {
@@ -818,19 +817,13 @@ void ResourceCache::UpdateResourceGroup(StringHash type)
             }
         }
 
-        i->second.memoryUse_ = totalSize;
-
-        // If memory budget defined and is exceeded, remove the oldest resource and loop again
-        // (resources in use always return a zero timer and can not be removed)
-        if (i->second.memoryBudget_ && i->second.memoryUse_ > i->second.memoryBudget_ &&
-            oldestResource != i->second.resources_.end())
-        {
-            URHO3D_LOGDEBUG("Resource group " + oldestResource->second->GetTypeName() + " over memory budget, releasing resource " +
-                     oldestResource->second->GetName());
-            i->second.resources_.erase(oldestResource);
-        }
-        else
+        // Resources in use always return a zero timer and can not be removed
+        if (oldestResource == i->second.resources_.end())
             break;
+
+        URHO3D_LOGDEBUG("Resource group " + oldestResource->second->GetTypeName() + " over memory budget, releasing resource " +
+                 oldestResource->second->GetName());
+        i->second.resources_.erase(oldestResource);
     }
 }
 

@@ -31,17 +31,23 @@ struct ResourceGroup
 {
     /// Construct with defaults.
     ResourceGroup() :
-        memoryBudget_(0),
-        memoryUse_(0)
+        memoryBudget_(0)
     {
     }
 
     /// Memory budget.
     unsigned long long memoryBudget_;
-    /// Current memory use.
-    unsigned long long memoryUse_;
     /// Resources.
     ea::unordered_map<StringHash, SharedPtr<Resource> > resources_;
+
+    /// Return current memory use. Sum on demand, as resources change size at any time.
+    unsigned long long GetMemoryUse() const
+    {
+        unsigned long long total = 0;
+        for (const auto& [_, resource] : resources_)
+            total += resource->GetMemoryUse();
+        return total;
+    }
 };
 
 
@@ -208,7 +214,7 @@ private:
     void FindMatchingResources(StringHash nameHash, ea::vector<SharedPtr<Resource>>& resources);
     /// Release resources loaded from a package file.
     void ReleasePackageResources(PackageFile* package, bool force = false);
-    /// Update a resource group. Recalculate memory use and release resources if over memory budget.
+    /// Release the oldest resources of a group while it is over its memory budget.
     void UpdateResourceGroup(StringHash type);
     /// Handle begin frame event. The finalization of background loaded resources are processed here.
     void HandleBeginFrame(StringHash eventType, VariantMap& eventData);
