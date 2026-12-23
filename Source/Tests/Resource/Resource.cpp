@@ -8,6 +8,7 @@
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/JSONFile.h>
 #include <Urho3D/Resource/Localization.h>
+#include <Urho3D/Resource/PListFile.h>
 #include <Urho3D/Resource/Resource.h>
 #include <Urho3D/Resource/XMLFile.h>
 
@@ -137,6 +138,14 @@ TEST_CASE("ResourceRef values are saved in JSON variant maps")
     JSONValue stringJson;
     stringJson.SetStringVariantMap({{"key", ref}}, context);
     CHECK(stringJson.GetStringVariantMap()["key"].GetResourceRef() == ref);
+}
+
+TEST_CASE("PList values of a bad string are zero")
+{
+    const PListValue value{ea::string{"bad"}};
+    CHECK(value.GetIntRect() == IntRect::ZERO);
+    CHECK(value.GetIntVector2() == IntVector2::ZERO);
+    CHECK(value.GetIntVector3() == IntVector3::ZERO);
 }
 
 } // namespace Tests

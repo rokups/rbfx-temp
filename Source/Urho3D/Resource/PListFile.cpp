@@ -197,7 +197,7 @@ IntRect PListValue::GetIntRect() const
     if (type_ != PLVT_STRING)
         return IntRect::ZERO;
 
-    int x, y, w, h;
+    int x = 0, y = 0, w = 0, h = 0;
     sscanf(string_->c_str(), "{{%d,%d},{%d,%d}}", &x, &y, &w, &h);    // NOLINT(cert-err34-c)
     return {x, y, x + w, y + h};
 }
@@ -207,7 +207,7 @@ IntVector2 PListValue::GetIntVector2() const
     if (type_ != PLVT_STRING)
         return IntVector2::ZERO;
 
-    int x, y;
+    int x = 0, y = 0;
     sscanf(string_->c_str(), "{%d,%d}", &x, &y);                      // NOLINT(cert-err34-c)
     return IntVector2(x, y);
 }
@@ -217,7 +217,7 @@ IntVector3 PListValue::GetIntVector3() const
     if (type_ != PLVT_STRING)
         return IntVector3::ZERO;
 
-    int x, y, z;
+    int x = 0, y = 0, z = 0;
     sscanf(string_->c_str(), "{%d,%d,%d}", &x, &y, &z);               // NOLINT(cert-err34-c)
     return IntVector3(x, y, z);
 }
