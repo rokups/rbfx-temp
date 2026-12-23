@@ -498,6 +498,7 @@ void Octree::Update(const FrameInfo& frame)
             if (drawable)
             {
                 drawable->Update(frame);
+                drawable->updateQueueIndex_ = drawableUpdates_.size();
                 drawableUpdates_.push_back(drawable);
             }
         }
@@ -753,7 +754,10 @@ void Octree::QueueUpdate(Drawable* drawable)
         threadedDrawableUpdates_.push_back(drawable);
     }
     else
+    {
+        drawable->updateQueueIndex_ = drawableUpdates_.size();
         drawableUpdates_.push_back(drawable);
+    }
 
     drawable->updateQueued_ = true;
 }
@@ -762,7 +766,13 @@ void Octree::CancelUpdate(Drawable* drawable)
 {
     // This doesn't have to take into account scene being in threaded update, because it is called only
     // when removing a drawable from octree, which should only ever happen from the main thread.
-    drawableUpdates_.erase_first(drawable);
+    const unsigned index = drawable->updateQueueIndex_;
+    if (index < drawableUpdates_.size() && drawableUpdates_[index] == drawable)
+    {
+        drawableUpdates_[index] = drawableUpdates_.back();
+        drawableUpdates_[index]->updateQueueIndex_ = index;
+        drawableUpdates_.pop_back();
+    }
     drawable->updateQueued_ = false;
 }
 

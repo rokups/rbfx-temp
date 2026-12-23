@@ -140,3 +140,34 @@ TEST_CASE("Drawable of a removed octree queues updates in a new octree")
     octree->Update(frame);
     CHECK(drawable->numUpdates_ == 1);
 }
+
+TEST_CASE("Removed drawables leave the octree update queue")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    if (!context->IsReflected<UpdateCountingDrawable>())
+        context->AddFactoryReflection<UpdateCountingDrawable>();
+
+    auto scene = MakeShared<Scene>(context);
+    auto octree = scene->CreateComponent<Octree>();
+    ea::vector<SharedPtr<UpdateCountingDrawable>> drawables;
+    for (unsigned i = 0; i < 4; ++i)
+        drawables.emplace_back(scene->CreateChild()->CreateComponent<UpdateCountingDrawable>());
+
+    FrameInfo frame;
+    octree->Update(frame);
+    for (const auto& drawable : drawables)
+    {
+        drawable->numUpdates_ = 0;
+        drawable->GetNode()->SetPosition(Vector3::ONE);
+    }
+
+    // The first removal moves the last entry, which is then removed from its new position
+    drawables[0]->Remove();
+    drawables[3]->Remove();
+    octree->Update(frame);
+
+    CHECK(drawables[0]->numUpdates_ == 0);
+    CHECK(drawables[1]->numUpdates_ == 1);
+    CHECK(drawables[2]->numUpdates_ == 1);
+    CHECK(drawables[3]->numUpdates_ == 0);
+}

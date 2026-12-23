@@ -439,6 +439,8 @@ protected:
     bool occludee_;
     /// Octree update queued flag.
     bool updateQueued_;
+    /// Position in the octree update queue. Valid only if the queue holds this drawable at this index.
+    unsigned updateQueueIndex_{};
     /// Zone inconclusive or dirtied flag.
     bool zoneDirty_;
     /// Octree octant.
