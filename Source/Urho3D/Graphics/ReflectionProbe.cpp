@@ -12,6 +12,7 @@
 #include "Urho3D/Graphics/ReflectionProbe.h"
 #include "Urho3D/Graphics/TextureCube.h"
 #include "Urho3D/IO/FileSystem.h"
+#include "Urho3D/IO/TemporaryFile.h"
 #include "Urho3D/RenderAPI/RenderDevice.h"
 #include "Urho3D/RenderPipeline/RenderPipeline.h"
 #include "Urho3D/Resource/ResourceCache.h"
@@ -401,7 +402,8 @@ void ReflectionProbeManager::ConsumeUpdateQueue()
                 const ea::string fileName = Format("ReflectionProbe-{}", probe->GetID());
                 const ea::string textureFileName = self->SaveTextureToFile(texture, filePath, fileName);
 
-                probe->SetTextureAttr(ResourceRef{TextureCube::GetTypeStatic(), textureFileName});
+                if (!textureFileName.empty())
+                    probe->SetTextureAttr(ResourceRef{TextureCube::GetTypeStatic(), textureFileName});
                 return false;
             });
         }
@@ -448,6 +450,10 @@ ea::string ReflectionProbeManager::SaveTextureToFile(
 
     const ea::string textureFileName = Format("{}/{}.xml", filePath, fileName);
 
+    // Write all files aside first, so that a failure keeps the previous bake
+    ea::vector<ea::string> fileNames;
+    bool success = true;
+
     // TODO(compute): Save mips?
     auto xmlFile = MakeShared<XMLFile>(context_);
     XMLElement rootElement = xmlFile->GetOrCreateRoot("cubemap");
@@ -456,12 +462,26 @@ ea::string ReflectionProbeManager::SaveTextureToFile(
         const ea::string faceFileName = Format("{}-{}.png", fileName, face);
 
         auto image = texture->GetImage(static_cast<CubeMapFace>(face));
-        image->SavePNG(Format("{}/{}", filePath, faceFileName));
+        fileNames.push_back(Format("{}/{}", filePath, faceFileName));
+        success = success && image && image->SavePNG(fileNames.back() + ".tmp");
 
         XMLElement faceElement = rootElement.CreateChild("face");
         faceElement.SetAttribute("name", faceFileName);
     }
-    xmlFile->SaveFile(textureFileName);
+    fileNames.push_back(textureFileName);
+    success = success && xmlFile->SaveFile(textureFileName + ".tmp");
+
+    auto fileSystem = GetSubsystem<FileSystem>();
+    for (const ea::string& name : fileNames)
+    {
+        success = CommitTemporaryFile(fileSystem, success, name + ".tmp", name);
+    }
+
+    if (!success)
+    {
+        URHO3D_LOGERROR("Cannot save reflection probe texture to '{}'", textureFileName);
+        return EMPTY_STRING;
+    }
 
     return textureFileName;
 }
