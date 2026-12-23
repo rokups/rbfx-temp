@@ -73,4 +73,5 @@ TEST_CASE("MountedExternalMemory does not write to read-only memory")
     CHECK(file->Tell() == 0);
     CHECK(file->Write("x", 1) == 0);
     CHECK(data == "data");
+    CHECK_FALSE(mountPoint->OpenFile(FileIdentifier{"memory", "file"}, FILE_READWRITE));
 }

@@ -75,7 +75,7 @@ bool MountedExternalMemory::Exists(const FileIdentifier& fileName) const
 
 AbstractFilePtr MountedExternalMemory::OpenFile(const FileIdentifier& fileName, FileMode mode)
 {
-    if (mode & FILE_WRITE)
+    if (mode != FILE_READ)
         return nullptr;
 
     const auto iter = files_.find(fileName.fileName_);
