@@ -1007,10 +1007,8 @@ ea::string FileSystem::GetUserDocumentsDir() const
     SHGetSpecialFolderPathW(nullptr, pathName, CSIDL_PERSONAL, 0);
     return AddTrailingSlash(WideToMultiByte(pathName));
 #else
-    char pathName[MAX_PATH];
-    pathName[0] = 0;
-    strcpy(pathName, getenv("HOME"));
-    return AddTrailingSlash(ea::string(pathName));
+    const char* home = getenv("HOME");
+    return home ? AddTrailingSlash(ea::string(home)) : EMPTY_STRING;
 #endif
 }
 

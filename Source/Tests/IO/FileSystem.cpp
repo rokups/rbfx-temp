@@ -183,3 +183,23 @@ TEST_CASE("GetCurrentDir supports long paths")
     fs->RemoveDir(root, true);
 }
 #endif
+
+#ifndef _WIN32
+TEST_CASE("GetUserDocumentsDir accepts a missing or long HOME")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const char* home = getenv("HOME");
+    const ea::string previousHome = home ? home : "";
+
+    const ea::string longHome = "/" + ea::string(1000, 'a');
+    setenv("HOME", longHome.c_str(), 1);
+    const ea::string longResult = fs->GetUserDocumentsDir();
+    unsetenv("HOME");
+    const ea::string missingResult = fs->GetUserDocumentsDir();
+    setenv("HOME", previousHome.c_str(), 1);
+
+    CHECK(longResult == longHome + "/");
+    CHECK(missingResult.empty());
+}
+#endif
