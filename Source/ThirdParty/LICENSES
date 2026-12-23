@@ -5,6 +5,7 @@ All third party code used in the engine is licensed under permissive license, co
 otherwise.
 
 List of third party code licenses:
+* basis_universal/LICENSE (also basis_universal/NOTICE and basis_universal/LICENSES)
 * Box2D/LICENSE
 * Bullet/LICENSE.txt
 * capstone/LICENSE.TXT

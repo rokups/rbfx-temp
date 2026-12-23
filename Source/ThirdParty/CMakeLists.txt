@@ -45,6 +45,9 @@ add_subdirectory(LZ4)
 add_subdirectory(PugiXml)
 add_subdirectory(rapidjson)
 add_subdirectory(STB)
+add_subdirectory(zstd)
+install_third_party_libs(zstd)
+add_subdirectory(basis_universal)
 add_subdirectory(IconFontCppHeaders)
 add_subdirectory(CLI11)
 add_subdirectory(fmt)
@@ -236,10 +239,6 @@ if (URHO3D_PROFILING)
 
     if (DESKTOP)
         # Add Tracy dependencies
-
-        # Configure zstd as static library (using simplified single-file amalgamation)
-        add_subdirectory(zstd)
-        install_third_party_libs(zstd)
 
         # Configure capstone as static library
         set(BUILD_SHARED_LIBS_SAVED ${BUILD_SHARED_LIBS})
