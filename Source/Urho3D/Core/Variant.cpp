@@ -307,19 +307,12 @@ bool Variant::operator ==(const Variant& rhs) const
 
 bool Variant::operator ==(const VariantBuffer& rhs) const
 {
-    // Use strncmp() instead of VariantBuffer::operator ==()
-    const VariantBuffer& buffer = value_.buffer_;
-    return type_ == VAR_BUFFER && buffer.size() == rhs.size() ?
-        strncmp(reinterpret_cast<const char*>(&buffer[0]), reinterpret_cast<const char*>(&rhs[0]), buffer.size()) == 0 :
-        false;
+    return type_ == VAR_BUFFER && value_.buffer_ == rhs;
 }
 
 bool Variant::operator ==(const VectorBuffer& rhs) const
 {
-    const VariantBuffer& buffer = value_.buffer_;
-    return type_ == VAR_BUFFER && buffer.size() == rhs.GetSize() ?
-        strncmp(reinterpret_cast<const char*>(&buffer[0]), reinterpret_cast<const char*>(rhs.GetData()), buffer.size()) == 0 :
-        false;
+    return type_ == VAR_BUFFER && value_.buffer_ == rhs.GetBuffer();
 }
 
 bool Variant::operator ==(const VariantCurve& rhs) const

@@ -4,6 +4,8 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/IO/VectorBuffer.h>
+
 namespace
 {
 
@@ -82,4 +84,14 @@ TEST_CASE("Variant is printable")
     CHECK(Format("{:r}", Variant{"test"}) == "test");
     CHECK(Format("{}", Variant{}) == "[None] \"\"");
     CHECK(Format("{:r}", Variant{}) == "");
+}
+
+TEST_CASE("Variant buffers with a zero byte are compared in full")
+{
+    const Variant variant{VariantBuffer{1, 0, 2}};
+
+    CHECK(variant == VariantBuffer{1, 0, 2});
+    CHECK_FALSE(variant == VariantBuffer{1, 0, 3});
+    CHECK_FALSE(variant == VectorBuffer{VariantBuffer{1, 0, 3}});
+    CHECK(Variant{VariantBuffer{}} == VariantBuffer{});
 }
