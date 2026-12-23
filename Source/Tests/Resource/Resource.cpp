@@ -158,4 +158,13 @@ TEST_CASE("XPath query evaluates to a string")
     CHECK(XPathQuery{"string(@other)"}.EvaluateToString(xmlFile.GetRoot()).empty());
 }
 
+TEST_CASE("Empty XPath query selects nothing")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    XMLFile xmlFile(context);
+    const XMLElement root = xmlFile.CreateRoot("root");
+    CHECK_FALSE(root.SelectSinglePrepared(XPathQuery{}));
+    CHECK(root.SelectPrepared(XPathQuery{}).Empty());
+}
+
 } // namespace Tests

@@ -232,7 +232,7 @@ XMLElement XMLElement::SelectSingle(const ea::string& query, pugi::xpath_variabl
 
 XMLElement XMLElement::SelectSinglePrepared(const XPathQuery& query) const
 {
-    if (!file_ || (!node_ && !xpathNode_ && !query.GetXPathQuery()))
+    if (!file_ || (!node_ && !xpathNode_) || !query.GetXPathQuery())
         return XMLElement();
 
     const pugi::xml_node& node = xpathNode_ ? xpathNode_->node() : pugi::xml_node(node_);
@@ -252,7 +252,7 @@ XPathResultSet XMLElement::Select(const ea::string& query, pugi::xpath_variable_
 
 XPathResultSet XMLElement::SelectPrepared(const XPathQuery& query) const
 {
-    if (!file_ || (!node_ && !xpathNode_ && query.GetXPathQuery()))
+    if (!file_ || (!node_ && !xpathNode_) || !query.GetXPathQuery())
         return XPathResultSet();
 
     const pugi::xml_node& node = xpathNode_ ? xpathNode_->node() : pugi::xml_node(node_);
