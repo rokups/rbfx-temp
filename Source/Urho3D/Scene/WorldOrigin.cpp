@@ -38,7 +38,7 @@ void WorldOrigin::Update(float timeStep)
     const Vector3 position = node_->GetWorldPosition();
     const float distanceToOrigin =
         ea::max({updateX_ ? Abs(position.x_) : 0, updateY_ ? Abs(position.y_) : 0, updateZ_ ? Abs(position.z_) : 0});
-    if (distanceToOrigin > maxDistance_)
+    if (distanceToOrigin > maxDistance_ && step_ != 0)
     {
         IntVector3 offset;
         offset.x_ = updateX_ ? static_cast<int>(SnapRound(position.x_, static_cast<float>(step_))) : 0;
