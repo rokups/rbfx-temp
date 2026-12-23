@@ -125,9 +125,10 @@ ea::string URL::Decode(ea::string_view string)
         int c = *p++;
         if (c == '%')
         {
-            char* end = nullptr;
-            c = static_cast<int>(strtol(p, &end, 16));
-            p = end;
+            char hex[3]{};
+            for (int i = 0; i < 2 && p < string.end() && isxdigit(static_cast<unsigned char>(*p)); ++i)
+                hex[i] = *p++;
+            c = static_cast<int>(strtol(hex, nullptr, 16));
         }
         result.append(1, static_cast<char>(c));
     }

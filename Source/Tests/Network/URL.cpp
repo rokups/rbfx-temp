@@ -11,6 +11,7 @@ TEST_CASE("URL::Encode and URL::Decode")
 {
     REQUIRE(URL::Encode("Abcd123!@#$%^&*()_+-={}|\":<>?[]';,./~`") == "Abcd123%21%40%23%24%25%5E%26%2A%28%29_%2B-%3D%7B%7D%7C%22%3A%3C%3E%3F%5B%5D%27%3B%2C.%2F~%60");
     REQUIRE(URL::Decode("Abcd123%21%40%23%24%25%5E%26%2A%28%29_%2B-%3D%7B%7D%7C%22%3A%3C%3E%3F%5B%5D%27%3B%2C.%2F~%60") == "Abcd123!@#$%^&*()_+-={}|\":<>?[]';,./~`");
+    REQUIRE(URL::Decode("a%20abc%4") == ea::string("a abc\x04"));
 }
 
 TEST_CASE("URL assembly and disassembly")
