@@ -194,10 +194,6 @@ private:
     Matrix4 viewProj_;
     /// Last used timer.
     Timer useTimer_;
-    /// Near clip distance.
-    float nearClip_{};
-    /// Far clip distance.
-    float farClip_{};
     /// X scaling for viewport transform.
     float scaleX_{};
     /// Y scaling for viewport transform.
@@ -206,10 +202,6 @@ private:
     float offsetX_{};
     /// Y offset for viewport transform.
     float offsetY_{};
-    /// Combined X projection and viewport transform.
-    float projOffsetScaleX_{};
-    /// Combined Y projection and viewport transform.
-    float projOffsetScaleY_{};
 };
 
 }

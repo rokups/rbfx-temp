@@ -102,8 +102,6 @@ void OcclusionBuffer::SetView(Camera* camera)
     view_ = camera->GetView();
     projection_ = camera->GetProjection();
     viewProj_ = projection_ * view_;
-    nearClip_ = camera->GetNearClip();
-    farClip_ = camera->GetFarClip();
     reverseCulling_ = camera->GetReverseCulling();
     CalculateViewport();
 }
@@ -560,8 +558,6 @@ void OcclusionBuffer::CalculateViewport()
     scaleY_ = -0.5f * height_;
     offsetX_ = 0.5f * width_ + 0.5f;
     offsetY_ = 0.5f * height_ + 0.5f;
-    projOffsetScaleX_ = projection_.m00_ * scaleX_;
-    projOffsetScaleY_ = projection_.m11_ * scaleY_;
 }
 
 void OcclusionBuffer::DrawTriangle(Vector4* vertices, CullMode cullMode, unsigned threadIndex)
