@@ -73,6 +73,8 @@ protected:
     void InitializeFromSocket(DataChannelServer* server, std::shared_ptr<rtc::WebSocket> websocket);
     void OnDataChannelConnected(int index);
     void OnDataChannelDisconnected(int index, bool notifyCallbacks = true);
+    /// Close a connection that did not open. There are no channel callbacks to wait for.
+    void AbortConnect();
 
     std::shared_ptr<rtc::WebSocket> websocket_;
     std::shared_ptr<rtc::PeerConnection> peer_;

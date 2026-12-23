@@ -201,7 +201,8 @@ void DataChannelConnection::OnDataChannelConnected(int index)
 void DataChannelConnection::OnDataChannelDisconnected(int index, bool notifyCallbacks)
 {
     // Web builds may call this callback multiple times for an already open datachannel!
-    if (state_ == NetworkConnectionState::Disconnected)
+    // The peer is null after the finalization. Do not finalize again while the main thread processes the dispatch.
+    if (state_ == NetworkConnectionState::Disconnected || !peer_)
         return;
 
     state_ = NetworkConnectionState::Disconnecting;
@@ -234,6 +235,27 @@ void DataChannelConnection::OnDataChannelDisconnected(int index, bool notifyCall
     }
     peer_ = nullptr;
     SetServer(nullptr);
+}
+
+void DataChannelConnection::AbortConnect()
+{
+#ifndef URHO3D_PLATFORM_WEB
+    if (peer_)
+    {
+        peer_->resetCallbacks();
+        peer_->close();
+    }
+    for (int i = 1; i < URHO3D_ARRAYSIZE(dataChannels_); i++)
+    {
+        if (dataChannels_[i])
+            dataChannels_[i]->resetCallbacks();
+    }
+#endif
+    for (int i = 1; i < URHO3D_ARRAYSIZE(dataChannels_); i++)
+        dataChannels_[i] = nullptr;
+
+    // Channel 0 is the last one, so this call finalizes the disconnection.
+    OnDataChannelDisconnected(0, true);
 }
 
 void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std::shared_ptr<rtc::WebSocket> websocket)
@@ -350,6 +372,11 @@ void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std:
             OnDataChannelDisconnected(0, false);
             URHO3D_LOGDEBUG("Websocket failed to connect. Signaling server may be offline.");
         }
+#ifndef URHO3D_PLATFORM_WEB
+        // The client left before the connection opened. Without signaling, the connection never opens.
+        else if (GetServer() && peer_ && peer_->state() != rtc::PeerConnection::State::Connected)
+            AbortConnect();
+#endif
     });
 }
 
