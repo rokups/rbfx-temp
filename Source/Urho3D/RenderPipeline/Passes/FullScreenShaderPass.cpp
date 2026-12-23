@@ -53,7 +53,6 @@ void FullScreenShaderPass::InitializeView(RenderPipelineView* view)
     shaderParametersSources_.clear();
     shaderParametersDefaults_.clear();
     shaderParameters_.clear();
-    shaderResources_.clear();
 
     for (const auto& [name, defaultValue] : attributes_.parameters_)
     {
@@ -118,12 +117,12 @@ void FullScreenShaderPass::Render(const SharedRenderPassState& sharedState)
     if (attributes_.needReadWriteColorBuffer_)
     {
         sharedState.renderBufferManager_->DrawFeedbackViewportQuad(
-            cache_->debugComment_, cache_->pipelineStateId_, shaderResources_, shaderParameters_);
+            cache_->debugComment_, cache_->pipelineStateId_, {}, shaderParameters_);
     }
     else
     {
         sharedState.renderBufferManager_->DrawViewportQuad(
-            cache_->debugComment_, cache_->pipelineStateId_, shaderResources_, shaderParameters_);
+            cache_->debugComment_, cache_->pipelineStateId_, {}, shaderParameters_);
     }
 }
 

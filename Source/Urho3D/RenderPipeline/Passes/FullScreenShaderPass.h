@@ -55,7 +55,6 @@ private:
     ea::vector<StringHash> shaderParametersSources_;
     ea::vector<Variant> shaderParametersDefaults_;
     ea::vector<ShaderParameterDesc> shaderParameters_;
-    ea::vector<ShaderResourceDesc> shaderResources_;
 };
 
 } // namespace Urho3D
