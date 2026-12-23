@@ -39,7 +39,10 @@ public:
 #if _WIN32
         SetEvent(event_);
 #else
-        event_.notify_all();
+        // Notify under the lock: a waiter can destroy this object as soon as the lock is free
+        std::lock_guard<std::mutex> lock(mutex_);
+        signaled_ = true;
+        event_.notify_one();
 #endif
     }
 
@@ -50,8 +53,8 @@ public:
         WaitForSingleObject(event_, INFINITE);
 #else
         std::unique_lock<std::mutex> lock(mutex_);
-        event_.wait(lock);
-        lock.unlock();
+        event_.wait(lock, [this] { return signaled_; });
+        signaled_ = false;
 #endif
     }
 
@@ -64,6 +67,8 @@ private:
     std::mutex mutex_;
     /// Event variable.
     std::condition_variable event_;
+    /// Set() keeps the signal until a Wait() takes it, like an auto-reset event.
+    bool signaled_{};
 #endif
 };
 
