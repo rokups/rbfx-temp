@@ -423,8 +423,17 @@ void FileWatcher::AddChange(const FileChange& change)
     if (it == changes_.end())
         changes_[change.fileName_].change_ = change;
     else
+    {
+        // A modification does not change the pending kind.
+        FileChange& pending = it->second.change_;
+        if (change.kind_ != FILECHANGE_MODIFIED)
+            pending.kind_ = change.kind_;
+        if (!change.oldFileName_.empty())
+            pending.oldFileName_ = change.oldFileName_;
+
         // Reset the timer associated with the filename. Will be notified once timer exceeds the delay
         it->second.timer_.Reset();
+    }
 }
 
 bool FileWatcher::GetNextChange(FileChange& dest)

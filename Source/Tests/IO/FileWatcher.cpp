@@ -91,4 +91,46 @@ TEST_CASE("FileWatcher reports files in new folders and moved in files")
     watcher->StopWatching();
     fs->RemoveDir(root, true);
 }
+
+TEST_CASE("FileWatcher reports the last change of a file")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string root = fs->GetTemporaryDir() + "rbfx-test-watcher-merge/";
+    fs->RemoveDir(root, true);
+    fs->CreateDirsRecursive(root);
+
+    auto watcher = MakeShared<FileWatcher>(context);
+    watcher->SetDelay(0.5f);
+    REQUIRE(watcher->StartWatching(root, true));
+
+    File(context, root + "file.txt", FILE_WRITE).WriteString("data");
+    fs->Delete(root + "file.txt");
+
+    FileChange change;
+    bool reported = false;
+    for (unsigned i = 0; i < 200 && !reported; ++i)
+    {
+        Time::Sleep(10);
+        reported = watcher->GetNextChange(change);
+    }
+    REQUIRE(reported);
+    CHECK(change.kind_ == FILECHANGE_REMOVED);
+
+    File(context, root + "file.txt", FILE_WRITE).WriteString("data");
+    fs->Delete(root + "file.txt");
+    File(context, root + "file.txt", FILE_WRITE).WriteString("data");
+
+    reported = false;
+    for (unsigned i = 0; i < 200 && !reported; ++i)
+    {
+        Time::Sleep(10);
+        reported = watcher->GetNextChange(change);
+    }
+    REQUIRE(reported);
+    CHECK(change.kind_ == FILECHANGE_ADDED);
+
+    watcher->StopWatching();
+    fs->RemoveDir(root, true);
+}
 #endif
