@@ -454,7 +454,7 @@ template <class Integer> constexpr std::make_unsigned_t<Integer> ZigzagEncode(In
 {
     using UnsignedInteger = std::make_unsigned_t<Integer>;
     return (static_cast<UnsignedInteger>(x) << 1)
-        ^ static_cast<UnsignedInteger>(x >> (std::numeric_limits<Integer>::digits - 1));
+        ^ static_cast<UnsignedInteger>(x >> std::numeric_limits<Integer>::digits);
 }
 
 /// Zigzag decode unsigned integer as signed.

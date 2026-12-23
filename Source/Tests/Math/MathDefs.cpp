@@ -24,4 +24,7 @@ TEST_CASE("Zigzag integer encoding and decoding")
     static_assert(ZigzagEncode(static_cast<std::int8_t>(2)) == static_cast<std::uint8_t>(4));
     static_assert(static_cast<std::int8_t>(-2) == ZigzagDecode(static_cast<std::uint8_t>(3)));
     static_assert(static_cast<std::int8_t>(2) == ZigzagDecode(static_cast<std::uint8_t>(4)));
+
+    static_assert(INT_MIN == ZigzagDecode(ZigzagEncode(INT_MIN)));
+    static_assert(INT_MAX == ZigzagDecode(ZigzagEncode(INT_MAX)));
 }
