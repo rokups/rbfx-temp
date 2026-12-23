@@ -64,7 +64,6 @@ void SplinePath::ApplyAttributes()
     }
 
     controlPoints_.clear();
-    spline_.Clear();
 
     Scene* scene = GetScene();
 
@@ -79,7 +78,6 @@ void SplinePath::ApplyAttributes()
                 WeakPtr<Node> controlPoint(node);
                 node->AddListener(this);
                 controlPoints_.push_back(controlPoint);
-                spline_.AddKnot(node->GetWorldPosition());
             }
         }
 
@@ -91,7 +89,7 @@ void SplinePath::ApplyAttributes()
         }
     }
 
-    CalculateLength();
+    UpdateKnots();
     dirty_ = false;
 }
 
@@ -127,10 +125,9 @@ void SplinePath::AddControlPoint(Node* point, unsigned index)
 
     point->AddListener(this);
     controlPoints_.insert_at(index, controlPoint);
-    spline_.AddKnot(point->GetWorldPosition(), index);
 
     UpdateNodeIds();
-    CalculateLength();
+    UpdateKnots();
 }
 
 void SplinePath::RemoveControlPoint(Node* point)
@@ -147,13 +144,12 @@ void SplinePath::RemoveControlPoint(Node* point)
         if (controlPoints_[i] == controlPoint.Get())
         {
             controlPoints_.erase_at(i);
-            spline_.RemoveKnot(i);
             break;
         }
     }
 
     UpdateNodeIds();
-    CalculateLength();
+    UpdateKnots();
 }
 
 void SplinePath::ClearControlPoints()
@@ -273,41 +269,22 @@ void SplinePath::SetControlledIdAttr(unsigned value)
 
 void SplinePath::OnMarkedDirty(Node* point)
 {
-    if (!point)
-        return;
-
-    WeakPtr<Node> controlPoint(point);
-
-    for (unsigned i = 0; i < controlPoints_.size(); ++i)
-    {
-        if (controlPoints_[i] == controlPoint.Get())
-        {
-            spline_.SetKnot(point->GetWorldPosition(), i);
-            break;
-        }
-    }
-
-    CalculateLength();
+    UpdateKnots();
 }
 
 void SplinePath::OnNodeSetEnabled(Node* point)
 {
-    if (!point)
-        return;
+    UpdateKnots();
+}
 
-    WeakPtr<Node> controlPoint(point);
-
-    for (unsigned i = 0; i < controlPoints_.size(); ++i)
+void SplinePath::UpdateKnots()
+{
+    // Disabled points have no knot, so knot indices differ from control point indices
+    spline_.Clear();
+    for (const WeakPtr<Node>& point : controlPoints_)
     {
-        if (controlPoints_[i] == controlPoint.Get())
-        {
-            if (point->IsEnabled())
-                spline_.AddKnot(point->GetWorldPosition(), i);
-            else
-                spline_.RemoveKnot(i);
-
-            break;
-        }
+        if (point && point->IsEnabled())
+            spline_.AddKnot(point->GetWorldPosition());
     }
 
     CalculateLength();
@@ -329,10 +306,9 @@ void SplinePath::UpdateNodeIds()
 
 void SplinePath::CalculateLength()
 {
+    length_ = 0.f;
     if (spline_.GetKnots().size() <= 0)
         return;
-
-    length_ = 0.f;
 
     Vector3 a = spline_.GetKnot(0).GetVector3();
     for (auto i = 0; i <= 1000; ++i)

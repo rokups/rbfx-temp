@@ -276,6 +276,27 @@ TEST_CASE("SplinePath saves the controlled node")
     CHECK(path->GetControlledIdAttr() == controlled->GetID());
 }
 
+TEST_CASE("SplinePath moves the knot of the moved point when a point is disabled")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto path = scene->CreateChild()->CreateComponent<SplinePath>();
+    path->SetInterpolationMode(LINEAR_CURVE);
+
+    Node* first = scene->CreateChild();
+    Node* second = scene->CreateChild();
+    Node* third = scene->CreateChild();
+    path->AddControlPoint(first, 0);
+    path->AddControlPoint(second, 1);
+    path->AddControlPoint(third, 2);
+
+    second->SetEnabled(false);
+    third->SetPosition({10.0f, 0.0f, 0.0f});
+
+    CHECK(path->GetPoint(1.0f).Equals({10.0f, 0.0f, 0.0f}));
+    CHECK(path->GetPoint(0.5f).Equals({5.0f, 0.0f, 0.0f}));
+}
+
 TEST_CASE("Unknown component keeps its data on save")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

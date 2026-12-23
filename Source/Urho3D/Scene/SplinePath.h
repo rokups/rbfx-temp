@@ -114,6 +114,8 @@ private:
     void UpdateNodeIds();
     /// Calculate the length of the SplinePath. Used for movement calculations.
     void CalculateLength();
+    /// Rebuild the knots from the enabled control points.
+    void UpdateKnots();
 
     /// The Control Points of the Spline.
     Spline spline_;
