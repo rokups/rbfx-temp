@@ -281,7 +281,7 @@ void FileWatcher::ThreadFunction()
                 if (!rename.oldFileName_.empty() && !rename.fileName_.empty())
                 {
                     AddChange(rename);
-                    rename = {};
+                    rename = {FILECHANGE_RENAMED, EMPTY_STRING, EMPTY_STRING};
                 }
 
                 if (!record->NextEntryOffset)
