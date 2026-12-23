@@ -7,7 +7,9 @@
 
 #include <Urho3D/Graphics/StaticModel.h>
 #include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/XMLFile.h>
+#include <Urho3D/Scene/SceneResource.h>
 #include <Urho3D/Scene/ValueAnimation.h>
 #include <Urho3D/UI/UIElement.h>
 
@@ -107,4 +109,20 @@ TEST_CASE("Attribute animation wrap mode is loaded from XML")
     auto loadedElement = MakeShared<UIElement>(context);
     REQUIRE(loadedElement->LoadXML(root));
     CHECK(loadedElement->GetAttributeAnimationWrapMode("Position") == WM_ONCE);
+}
+
+TEST_CASE("Scene LoadJSON from SceneResource")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto resource = MakeShared<SceneResource>(context);
+    resource->GetScene()->CreateChild("Child");
+
+    const bool asPrefab = GENERATE(false, true);
+    VectorBuffer buffer;
+    REQUIRE(resource->Save(buffer, InternalResourceFormat::Json, asPrefab));
+    buffer.Seek(0);
+
+    auto scene = MakeShared<Scene>(context);
+    REQUIRE(scene->Load(buffer));
+    CHECK(scene->GetChild("Child"));
 }

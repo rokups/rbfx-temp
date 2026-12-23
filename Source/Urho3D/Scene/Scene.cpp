@@ -16,6 +16,7 @@
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/IO/PackageFile.h"
 #include "Urho3D/Resource/BackgroundLoader.h"
+#include "Urho3D/Resource/JSONArchive.h"
 #include "Urho3D/Resource/JSONFile.h"
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Resource/ResourceEvents.h"
@@ -206,6 +207,17 @@ void Scene::SerializeInBlock(Archive& archive)
     SerializeInBlock(archive, false, saveFlags, PrefabLoadFlag::None);
 }
 
+namespace
+{
+
+/// Legacy scene format uses "id" and "children", the SceneResource format uses "_id" or "nodes" (saved as prefab).
+bool IsNewJsonFormat(const JSONValue& root)
+{
+    return root.Contains("_id") || root.Contains("nodes");
+}
+
+}
+
 bool Scene::Load(Deserializer& source)
 {
     URHO3D_PROFILE("LoadScene");
@@ -295,6 +307,22 @@ bool Scene::LoadJSON(const JSONValue& source)
     URHO3D_PROFILE("LoadSceneJSON");
 
     StopAsyncLoading();
+
+    if (IsNewJsonFormat(source))
+    {
+        try
+        {
+            JSONInputArchive archive{context_, source};
+            ArchiveBlock block = archive.OpenUnorderedBlock(SceneResource::GetXmlRootName());
+            SerializeInBlock(archive, false, PrefabSaveFlag::None, PrefabLoadFlag::None);
+            return true;
+        }
+        catch (const ArchiveException& e)
+        {
+            URHO3D_LOGERROR("Cannot load Scene from JSON: {}", e.what());
+            return false;
+        }
+    }
 
     // Load the whole scene, then perform post-load if successfully loaded
     // Note: the scene filename and checksum can not be set, as we only used an XML element
@@ -430,6 +458,9 @@ bool Scene::LoadJSON(Deserializer& source)
     URHO3D_LOGINFO("Loading scene from " + source.GetName());
 
     Clear();
+
+    if (IsNewJsonFormat(json->GetRoot()))
+        return LoadJSON(json->GetRoot());
 
     if (Node::LoadJSON(json->GetRoot()))
     {
