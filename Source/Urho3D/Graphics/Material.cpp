@@ -839,7 +839,7 @@ SharedPtr<Material> Material::Clone(const ea::string& cloneName) const
     return ret;
 }
 
-void Material::CopyFrom(const Material* material)
+void Material::CopyFrom(const Material* material, bool copyAnimations)
 {
     this->SetName(material->GetName());
     techniques_ = material->techniques_;
@@ -857,6 +857,20 @@ void Material::CopyFrom(const Material* material)
     shadowCullMode_ = material->shadowCullMode_;
     fillMode_ = material->fillMode_;
     renderOrder_ = material->renderOrder_;
+
+    // Each animation needs this material as its target. The new animation starts at time 0, like after a load.
+    decltype(shaderParameterAnimationInfos_) animationInfos;
+    if (copyAnimations)
+    {
+        for (const auto& [nameHash, info] : material->shaderParameterAnimationInfos_)
+        {
+            animationInfos[nameHash] = new ShaderParameterAnimationInfo(
+                this, info->GetName(), info->GetAnimation(), info->GetWrapMode(), info->GetSpeed());
+        }
+    }
+    shaderParameterAnimationInfos_ = ea::move(animationInfos);
+    SetScene(material->scene_);
+
     RefreshMemoryUse();
     RefreshTextureEventSubscriptions();
 }

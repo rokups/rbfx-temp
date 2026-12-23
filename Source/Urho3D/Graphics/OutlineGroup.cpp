@@ -145,7 +145,8 @@ Material* OutlineGroup::GetOutlineMaterial(Material* referenceMaterial)
         cached.reference_ = referenceMaterial;
         cached.referenceHash_ = hash;
 
-        cached.material_->CopyFrom(referenceMaterial);
+        // The reference material animates the values, and each change is copied again
+        cached.material_->CopyFrom(referenceMaterial, false);
         cached.material_->SetShaderParameter(ShaderConsts::Custom_OutlineColor, color_.ToVector4(), true);
         cached.material_->SetRenderOrder(renderOrder_);
     }
