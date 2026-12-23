@@ -790,6 +790,10 @@ void BufferToHexString(ea::string& dest, const void* data, unsigned size)
 
 bool HexStringToBuffer(ea::vector<unsigned char>& dest, const ea::string_view& source)
 {
+    // An odd number of digits is invalid and does not fit into the buffer.
+    if (source.size() % 2 != 0)
+        return false;
+
     dest.resize(static_cast<ea::vector<unsigned char>::size_type>(source.size() / 2));
 
     for (unsigned i = 0; i < source.size(); ++i)
@@ -813,8 +817,7 @@ bool HexStringToBuffer(ea::vector<unsigned char>& dest, const ea::string_view& s
             dest[i / 2] |= digit;
     }
 
-    // Fail if extra symbols in string
-    return source.size() % 2 == 0;
+    return true;
 }
 
 unsigned GetStringListIndex(const ea::string& value, const ea::string* strings, unsigned defaultIndex, bool caseSensitive)
