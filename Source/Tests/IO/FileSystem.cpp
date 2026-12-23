@@ -137,3 +137,18 @@ TEST_CASE("MatchFileName handles case and empty path")
     CHECK(MatchFileName("File.TXT", "", "", false));
     CHECK_FALSE(MatchFileName("Dir/File.TXT", "", "", false));
 }
+
+TEST_CASE("Copy of a file onto itself keeps the file")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string fileName = fs->GetTemporaryDir() + "rbfx-test-self-copy.txt";
+    // A small file can stay in the stream buffer and hide the defect
+    const ea::string data(100000, 'a');
+    File(context, fileName, FILE_WRITE).WriteString(data);
+
+    CHECK(fs->Copy(fileName, fileName));
+    CHECK(File(context, fileName, FILE_READ).ReadString() == data);
+
+    fs->Delete(fileName);
+}

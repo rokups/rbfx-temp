@@ -740,14 +740,15 @@ bool FileSystem::Copy(const ea::string& srcFileName, const ea::string& destFileN
     auto srcFile = MakeShared<File>(context_, srcFileName, FILE_READ);
     if (!srcFile->IsOpen())
         return false;
+    unsigned fileSize = srcFile->GetSize();
+    ea::shared_array<unsigned char> buffer(new unsigned char[fileSize]);
+    unsigned bytesRead = srcFile->Read(buffer.get(), fileSize);
+
+    // Open the destination after the read, it can be the same file as the source
     auto destFile = MakeShared<File>(context_, destFileName, FILE_WRITE);
     if (!destFile->IsOpen())
         return false;
 
-    unsigned fileSize = srcFile->GetSize();
-    ea::shared_array<unsigned char> buffer(new unsigned char[fileSize]);
-
-    unsigned bytesRead = srcFile->Read(buffer.get(), fileSize);
     unsigned bytesWritten = destFile->Write(buffer.get(), fileSize);
     return bytesRead == fileSize && bytesWritten == fileSize;
 }
