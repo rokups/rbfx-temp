@@ -175,7 +175,10 @@ void SplinePath::ClearControlPoints()
 void SplinePath::SetControlledNode(Node* controlled)
 {
     if (controlled)
+    {
         controlledNode_ = WeakPtr<Node>(controlled);
+        controlledIdAttr_ = controlled->GetID();
+    }
 }
 
 void SplinePath::SetInterpolationMode(InterpolationMode interpolationMode)

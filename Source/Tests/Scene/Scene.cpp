@@ -265,6 +265,17 @@ TEST_CASE("SplinePath limits the control point count")
     CHECK(path->GetControlPointIdsAttr().size() == 1025);
 }
 
+TEST_CASE("SplinePath saves the controlled node")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto path = scene->CreateChild()->CreateComponent<SplinePath>();
+    Node* controlled = scene->CreateChild("Controlled");
+
+    path->SetControlledNode(controlled);
+    CHECK(path->GetControlledIdAttr() == controlled->GetID());
+}
+
 TEST_CASE("Unknown component keeps its data on save")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
