@@ -1505,7 +1505,10 @@ void Terrain::UpdatePatchesLightmaps()
 void Terrain::DrawDebugGeometry(DebugRenderer* debug, bool depthTest)
 {
     for (const auto& patch: patches_)
-        patch->DrawDebugGeometry(debug, depthTest);
+    {
+        if (patch)
+            patch->DrawDebugGeometry(debug, depthTest);
+    }
 }
 
 }

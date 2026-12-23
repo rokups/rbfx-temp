@@ -71,3 +71,15 @@ TEST_CASE("Terrain removes its patches when the component is removed")
     REQUIRE(terrain->GetPatch(1, 1));
     CHECK(terrain->GetPatch(1, 1)->GetVertexBuffer()->GetVertexCount() > 0);
 }
+
+TEST_CASE("Terrain debug draw skips a removed patch")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Terrain* terrain = CreateTestTerrain(scene);
+
+    terrain->GetPatch(1, 1)->GetNode()->Remove();
+    REQUIRE_FALSE(terrain->GetPatch(1, 1));
+
+    terrain->DrawDebugGeometry(nullptr, false);
+}
