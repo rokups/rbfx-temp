@@ -86,10 +86,11 @@ ea::string ParseTextureUnitName(ea::string name)
     name.make_lower();
     name.trim();
 
-    if (name.length() < 3)
+    // ToInt returns 0 for text that is not a number
+    if (!name.empty() && name.length() < 3 && name.find_first_not_of("0123456789") == ea::string::npos)
     {
         const int textureUnit = ToInt(name);
-        if (textureUnit >= 0 && textureUnit < unitToName.size())
+        if (textureUnit < unitToName.size())
             name = unitToName[textureUnit];
     }
 
