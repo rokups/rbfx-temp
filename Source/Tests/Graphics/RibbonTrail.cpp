@@ -20,3 +20,12 @@ TEST_CASE("RibbonTrail without points ignores a ray query")
 
     CHECK(results.empty());
 }
+
+TEST_CASE("A new RibbonTrail has the default tail column")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto node = MakeShared<Node>(context);
+    auto trail = node->CreateComponent<RibbonTrail>();
+
+    CHECK(trail->GetAttribute("Tail Column") == trail->GetAttributeDefault("Tail Column"));
+}
