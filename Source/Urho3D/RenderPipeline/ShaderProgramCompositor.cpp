@@ -37,7 +37,8 @@ void AddTextureDefine(ShaderProgramDesc& result, ShaderType shaderType, Material
     {
         const int hint = GetTextureColorSpaceHint(texture->GetLinear(), texture->GetSRGB());
         if (hint > 1)
-            URHO3D_LOGWARNING("Texture {} cannot be both sRGB and Linear", material->GetName());
+            URHO3D_LOGWARNING(
+                "Texture {} of material {} cannot be both sRGB and Linear", texture->GetName(), material->GetName());
         result.AddShaderDefines(shaderType, Format("URHO3D_TEXTURE_{}={}", name.to_upper(), ea::min(1, hint) + 1));
     }
 }
