@@ -3009,7 +3009,6 @@ private:
 
                 model = importedModel.modelView_->ExportModel();
                 base_.AddToResourceCache(model);
-                modelsToSave_.push_back(model);
             }
 
             importedModel.model_ = model;
@@ -3332,7 +3331,6 @@ private:
     GLTFMaterialImporter& materialImporter_;
 
     ea::vector<ImportedModel> models_;
-    ea::vector<SharedPtr<Model>> modelsToSave_;
 };
 
 /// Utility to import animations.
@@ -3788,7 +3786,7 @@ private:
     void InitializeAnimationController(Node& node, ea::optional<unsigned> groupIndex)
     {
         auto animationController = node.CreateComponent<AnimationController>();
-        if (Animation* animation = animationImporter_.FindAnimation(defaultAnimationIndex_, groupIndex))
+        if (Animation* animation = animationImporter_.FindAnimation(0, groupIndex))
             animationController->Play(animation->GetName(), 0, true);
     }
 
@@ -3889,7 +3887,6 @@ private:
     const GLTFModelImporter& modelImporter_;
     const GLTFAnimationImporter& animationImporter_;
 
-    unsigned defaultAnimationIndex_{};
 
     ea::vector<ImportedScene> scenes_;
 };
