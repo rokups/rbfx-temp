@@ -196,8 +196,6 @@ void AmbientOcclusionPass::RestorePipelineStateCache(const SharedRenderPassState
         {ShaderResources::Albedo, SamplerStateDesc::Bilinear()},
     };
 
-    pipelineStates_ = PipelineStateCache{};
-
     RenderBufferManager* renderBufferManager = sharedState.renderBufferManager_;
 
     pipelineStates_->ssaoForward_ =
