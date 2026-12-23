@@ -546,7 +546,7 @@ unsigned long long GetTotalMemory()
 #if defined(__linux__) && !defined(__ANDROID__)
     struct sysinfo s{};
     if (sysinfo(&s) != -1)
-        return s.totalram;
+        return static_cast<unsigned long long>(s.totalram) * s.mem_unit;
 #elif defined(_WIN32)
     MEMORYSTATUSEX state;
     state.dwLength = sizeof(state);
@@ -651,6 +651,8 @@ ea::string GetOSVersion()
         return "Windows 8/Windows Server 2012";
     else if (r.dwMajorVersion == 6 && r.dwMinorVersion == 3)
         return "Windows 8.1/Windows Server 2012 R2";
+    else if (r.dwMajorVersion == 10 && r.dwMinorVersion == 0 && r.dwBuildNumber >= 22000)
+        return "Windows 11/Windows Server 2025";
     else if (r.dwMajorVersion == 10 && r.dwMinorVersion == 0)
         return "Windows 10/Windows Server 2016";
     else

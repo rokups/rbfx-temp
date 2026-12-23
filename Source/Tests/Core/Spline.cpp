@@ -14,3 +14,10 @@ TEST_CASE("Spline samples a Bezier curve")
     CHECK(spline.GetPoint(0.5f).GetFloat() == 2.5f);
     CHECK(spline.GetPoint(1.0f).GetFloat() == 8.0f);
 }
+
+TEST_CASE("Spline ignores knot removal when it is empty")
+{
+    Spline spline;
+    spline.RemoveKnot();
+    CHECK(spline.GetKnots().empty());
+}

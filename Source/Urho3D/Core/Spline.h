@@ -83,7 +83,11 @@ public:
     void AddKnot(const Variant& knot, unsigned index);
 
     /// Remove the last knot on the spline.
-    void RemoveKnot() { knots_.pop_back(); }
+    void RemoveKnot()
+    {
+        if (!knots_.empty())
+            knots_.pop_back();
+    }
 
     /// Remove the knot at the specific index.
     void RemoveKnot(unsigned index) { knots_.erase_at(index); }

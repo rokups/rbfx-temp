@@ -84,28 +84,6 @@ void EventReceiverGroup::Remove(Object* object)
         receivers_.erase_first(object);
 }
 
-void RemoveNamedAttribute(ea::unordered_map<StringHash, ea::vector<AttributeInfo> >& attributes, StringHash objectType, const char* name)
-{
-    auto i = attributes.find(objectType);
-    if (i == attributes.end())
-        return;
-
-    ea::vector<AttributeInfo>& infos = i->second;
-
-    for (auto j = infos.begin(); j != infos.end(); ++j)
-    {
-        if (!j->name_.comparei(name))
-        {
-            infos.erase(j);
-            break;
-        }
-    }
-
-    // If the vector became empty, erase the object type from the map
-    if (infos.empty())
-        attributes.erase(i);
-}
-
 Context::Context()
     : ObjectReflectionRegistry(this)
     , eventHandler_(nullptr)
