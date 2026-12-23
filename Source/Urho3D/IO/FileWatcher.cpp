@@ -359,11 +359,18 @@ void FileWatcher::ThreadFunction()
             i += sizeof(inotify_event) + event->len;
         }
 
-        // A file moved in from outside has no source
+        // A file moved in from outside has no source, a file moved outside has no target.
+        // Later events of the batch can be older than the disk state, so compare with the disk.
         for (const auto& [cookie, change] : renames)
         {
-            if (cookie != 0 && change.oldFileName_.empty() && !change.fileName_.empty())
+            if (cookie == 0)
+                continue;
+            if (change.oldFileName_.empty() && !change.fileName_.empty()
+                && fileSystem_->Exists(path_ + change.fileName_))
                 AddChange({FILECHANGE_ADDED, change.fileName_, EMPTY_STRING});
+            else if (change.fileName_.empty() && !change.oldFileName_.empty()
+                && !fileSystem_->Exists(path_ + change.oldFileName_))
+                AddChange({FILECHANGE_REMOVED, change.oldFileName_, EMPTY_STRING});
         }
     }
 #elif defined(__APPLE__) && !defined(IOS) && !defined(TVOS)
