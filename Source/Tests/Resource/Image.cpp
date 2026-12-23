@@ -401,3 +401,25 @@ TEST_CASE("Small mips of DXT images are flipped")
 }
 
 } // namespace Tests
+
+namespace Tests
+{
+
+TEST_CASE("Compressed subimage holds all pixels of the region")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto bytes = DecodeBase64(DXT1);
+    MemoryBuffer buffer(bytes);
+    Image image(context);
+    REQUIRE(image.Load(buffer));
+
+    const auto small = image.GetSubimage(IntRect(1, 1, 3, 3));
+    REQUIRE(small);
+    CHECK(small->GetSize() == IntVector3(4, 4, 1));
+
+    const auto unaligned = image.GetSubimage(IntRect(4, 4, 10, 9));
+    REQUIRE(unaligned);
+    CHECK(unaligned->GetSize() == IntVector3(8, 8, 1));
+}
+
+} // namespace Tests

@@ -1875,9 +1875,10 @@ SharedPtr<Image> Image::GetSubimage(const IntRect& rect) const
         // Pad the region to be a multiple of block size
         IntRect paddedRect = rect;
         paddedRect.left_ = (rect.left_ / formatAttribs.BlockWidth) * formatAttribs.BlockWidth;
-        paddedRect.right_ = (rect.right_ / formatAttribs.BlockWidth) * formatAttribs.BlockWidth;
+        paddedRect.right_ = (rect.right_ + formatAttribs.BlockWidth - 1) / formatAttribs.BlockWidth * formatAttribs.BlockWidth;
         paddedRect.top_ = (rect.top_ / formatAttribs.BlockHeight) * formatAttribs.BlockHeight;
-        paddedRect.bottom_ = (rect.bottom_ / formatAttribs.BlockHeight) * formatAttribs.BlockHeight;
+        paddedRect.bottom_ =
+            (rect.bottom_ + formatAttribs.BlockHeight - 1) / formatAttribs.BlockHeight * formatAttribs.BlockHeight;
         IntRect currentRect = paddedRect;
 
         ea::vector<unsigned char> subimageData;
@@ -1932,8 +1933,9 @@ SharedPtr<Image> Image::GetSubimage(const IntRect& rect) const
 
         auto image = MakeShared<Image>(context_);
         image->SetMipMapParams(GetMipMapParams());
-        image->width_ = paddedRect.Width();
-        image->height_ = paddedRect.Height();
+        // The last block of the source can be only partly inside the image
+        image->width_ = ea::min(paddedRect.right_, width_) - paddedRect.left_;
+        image->height_ = ea::min(paddedRect.bottom_, height_) - paddedRect.top_;
         image->depth_ = 1;
         image->compressedFormat_ = compressedFormat_;
         image->numCompressedLevels_ = subimageLevels;
