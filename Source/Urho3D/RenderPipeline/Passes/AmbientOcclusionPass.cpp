@@ -123,7 +123,9 @@ void AmbientOcclusionPass::Render(const SharedRenderPassState& sharedState)
 
     if (sharedState.renderBufferManager_->GetDepthStencilTexture()->GetParams().multiSample_ != 1)
     {
-        URHO3D_LOGERROR("AmbientOcclusionPass: MSAA is not supported");
+        if (!msaaErrorLogged_)
+            URHO3D_LOGERROR("AmbientOcclusionPass: MSAA is not supported");
+        msaaErrorLogged_ = true;
         return;
     }
 

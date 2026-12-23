@@ -76,6 +76,7 @@ protected:
     void Blit(RenderBufferManager* renderBufferManager, StaticPipelineStateId pipelineStateId);
 
     Parameters parameters_;
+    bool msaaErrorLogged_{};
 
     WeakPtr<RenderBuffer> normalBuffer_;
 
