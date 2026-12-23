@@ -44,7 +44,8 @@ AssertResult ShowAssertMessage(const ea::string& assertMessage, bool isFatal)
     default: return AssertResult::Abort;
     }
 #else
-    assert(0);
+    if (isFatal)
+        assert(0);
 
     // Fallback for release builds
     return isFatal ? AssertResult::Abort : AssertResult::Ignore;
