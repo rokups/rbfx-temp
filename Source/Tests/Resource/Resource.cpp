@@ -125,4 +125,18 @@ TEST_CASE("ResourceRef with an empty name keeps its type")
     CHECK(element.GetResourceRef() == ref);
 }
 
+TEST_CASE("ResourceRef values are saved in JSON variant maps")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const ResourceRef ref{"Material", "a.xml"};
+
+    JSONValue json;
+    json.SetVariantMap({{StringHash{"key"}, ref}}, context);
+    CHECK(json.GetVariantMap().begin()->second.GetResourceRef() == ref);
+
+    JSONValue stringJson;
+    stringJson.SetStringVariantMap({{"key", ref}}, context);
+    CHECK(stringJson.GetStringVariantMap()["key"].GetResourceRef() == ref);
+}
+
 } // namespace Tests

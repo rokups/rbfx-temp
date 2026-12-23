@@ -680,7 +680,7 @@ void JSONValue::SetVariantMap(const VariantMap& variantMap, Context* context)
 {
     SetType(JSON_OBJECT);
     for (const auto& [key, value] : variantMap)
-        (*this)[key.ToString()].SetVariant(value);
+        (*this)[key.ToString()].SetVariant(value, context);
 }
 
 VariantMap JSONValue::GetVariantMap() const
@@ -707,7 +707,7 @@ void JSONValue::SetStringVariantMap(const StringVariantMap& variantMap, Context*
 {
     SetType(JSON_OBJECT);
     for (const auto& [key, value] : variantMap)
-        (*this)[key].SetVariant(value);
+        (*this)[key].SetVariant(value, context);
 }
 
 StringVariantMap JSONValue::GetStringVariantMap() const
