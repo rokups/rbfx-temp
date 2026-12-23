@@ -55,3 +55,18 @@ TEST_CASE("Deserializer rejects deeply nested variants")
     damaged.Seek(damaged.GetSize() - 3);
     CHECK(damaged.ReadVariantVector().size() == 1);
 }
+
+TEST_CASE("Deserializer returns zero for values after the end of data")
+{
+    MemoryBuffer data(static_cast<const void*>(nullptr), 0);
+
+    CHECK(data.ReadInt64() == 0);
+    CHECK(data.ReadInt() == 0);
+    CHECK(data.ReadUShort() == 0);
+    CHECK(data.ReadUByte() == 0);
+    CHECK(data.ReadFloat() == 0.0f);
+    CHECK(data.ReadDouble() == 0.0);
+    CHECK(data.ReadIntVector3() == IntVector3::ZERO);
+    CHECK(data.ReadVector4() == Vector4::ZERO);
+    CHECK(data.ReadMatrix4() == Matrix4::ZERO);
+}
