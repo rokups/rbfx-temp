@@ -4,6 +4,8 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/Utility/AssetTransformerHierarchy.h>
 
 namespace
@@ -210,4 +212,23 @@ TEST_CASE("Asset transformer hierarchy rejects a self dependency")
     auto hierarchy = MakeShared<AssetTransformerHierarchy>(context, false);
 
     CHECK_FALSE(hierarchy->AddDependency("TestAssetTransformerA", "TestAssetTransformerA"));
+}
+
+TEST_CASE("Asset transformer fails when an output cannot be copied")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    const TemporaryDir dir{context, fs->GetTemporaryDir() + "AssetTransformerCopy/"};
+    // A file takes the place of the output directory
+    const ea::string outputPath = dir.GetPath() + "Output";
+    File{context, outputPath, FILE_WRITE}.Close();
+
+    AssetTransformerInput input;
+    input.tempPath_ = dir.GetPath() + "Temp/";
+
+    AssetTransformerOutput output;
+    const auto transformer = MakeShared<TestAssetTransformer>(context);
+    const AssetTransformerVector transformers{transformer};
+    CHECK_FALSE(AssetTransformer::ExecuteTransformersAndStore(input, outputPath, output, transformers));
 }

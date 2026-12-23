@@ -139,7 +139,11 @@ bool AssetTransformer::ExecuteTransformersAndStore(const AssetTransformerInput& 
         return false;
 
     StringVector copiedFiles;
-    fs->CopyDir(tempFolderHolder.GetPath(), outputPath, &copiedFiles);
+    if (!fs->CopyDir(tempFolderHolder.GetPath(), outputPath, &copiedFiles))
+    {
+        URHO3D_LOGERROR("Cannot copy outputs of '{}' to '{}'", input.resourceName_, outputPath);
+        return false;
+    }
 
     for (const ea::string& fileName : copiedFiles)
         output.outputResourceNames_.push_back(fileName.substr(outputPath.length()));
