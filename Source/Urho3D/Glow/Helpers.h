@@ -16,7 +16,9 @@
 
 #include <EASTL/string.h>
 
+#include <atomic>
 #include <future>
+#include <thread>
 
 namespace Urho3D
 {
@@ -25,16 +27,21 @@ namespace Urho3D
 template <class T>
 void ParallelFor(unsigned count, unsigned numTasks, const T& callback)
 {
-    // Post async tasks
+    // Post one async task for each CPU core, each takes chunks until none is left
     ea::vector<std::future<void>> tasks;
     const unsigned chunkSize = (count + numTasks - 1) / numTasks;
-    for (unsigned i = 0; i < numTasks; ++i)
+    const unsigned numThreads = ea::min(numTasks, ea::max(1u, std::thread::hardware_concurrency()));
+    std::atomic<unsigned> nextChunk{};
+    for (unsigned i = 0; i < numThreads; ++i)
     {
-        tasks.push_back(std::async([&, i]()
+        tasks.push_back(std::async([&]()
         {
-            const unsigned fromIndex = i * chunkSize;
-            const unsigned toIndex = ea::min(fromIndex + chunkSize, count);
-            callback(fromIndex, toIndex);
+            for (unsigned chunk = nextChunk++; chunk < numTasks; chunk = nextChunk++)
+            {
+                const unsigned fromIndex = chunk * chunkSize;
+                const unsigned toIndex = ea::min(fromIndex + chunkSize, count);
+                callback(fromIndex, toIndex);
+            }
         }));
     }
 
