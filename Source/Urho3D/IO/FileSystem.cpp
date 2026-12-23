@@ -438,12 +438,15 @@ class AsyncSystemCommand : public AsyncExecRequest
 {
 public:
     /// Construct and run.
-    AsyncSystemCommand(unsigned requestID, const ea::string& commandLine) :
+    AsyncSystemCommand(unsigned& requestID, const ea::string& commandLine) :
         AsyncExecRequest(requestID),
         commandLine_(commandLine)
     {
         Run();
     }
+
+    /// Destruct. Wait for the thread before the members that it reads are destroyed.
+    ~AsyncSystemCommand() override { Stop(); }
 
     /// The function to run in the thread.
     void ThreadFunction() override
@@ -464,13 +467,16 @@ class AsyncSystemRun : public AsyncExecRequest
 {
 public:
     /// Construct and run.
-    AsyncSystemRun(unsigned requestID, const ea::string& fileName, const ea::vector<ea::string>& arguments) :
+    AsyncSystemRun(unsigned& requestID, const ea::string& fileName, const ea::vector<ea::string>& arguments) :
         AsyncExecRequest(requestID),
         fileName_(fileName),
         arguments_(arguments)
     {
         Run();
     }
+
+    /// Destruct. Wait for the thread before the members that it reads are destroyed.
+    ~AsyncSystemRun() override { Stop(); }
 
     /// The function to run in the thread.
     void ThreadFunction() override
@@ -485,7 +491,7 @@ private:
     /// File to run.
     ea::string fileName_;
     /// Command line split in arguments.
-    const ea::vector<ea::string>& arguments_;
+    const ea::vector<ea::string> arguments_;
 };
 
 FileSystem::FileSystem(Context* context) :

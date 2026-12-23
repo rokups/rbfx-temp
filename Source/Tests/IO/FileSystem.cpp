@@ -6,6 +6,8 @@
 
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
+#include <Urho3D/IO/IOEvents.h>
+#include <Urho3D/Scene/Node.h>
 
 #include <filesystem>
 
@@ -71,5 +73,31 @@ TEST_CASE("RemoveDir does not follow symbolic links")
     CHECK(fs->FileExists(root + "shared/file.txt"));
 
     fs->RemoveDir(root, true);
+}
+#endif
+
+#ifndef _WIN32
+TEST_CASE("Async commands keep their arguments and have unique IDs")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    const unsigned first = fs->SystemRunAsync("/bin/sh", {"-c", "exit 0"});
+    const unsigned second = fs->SystemRunAsync("/bin/sh", {"-c", "exit 0"});
+    CHECK(first != second);
+
+    ea::vector<unsigned> finished;
+    auto listener = MakeShared<Node>(context);
+    listener->SubscribeToEvent(E_ASYNCEXECFINISHED, [&](VariantMap& eventData)
+    {
+        CHECK(eventData[AsyncExecFinished::P_EXITCODE].GetInt() == 0);
+        finished.push_back(eventData[AsyncExecFinished::P_REQUESTID].GetUInt());
+    });
+    for (unsigned i = 0; i < 500 && finished.size() < 2; ++i)
+    {
+        Time::Sleep(10);
+        Tests::RunFrame(context, 0.01f);
+    }
+    CHECK(finished.size() == 2);
 }
 #endif
