@@ -617,6 +617,8 @@ void TraceDirectLight(T sharedKernel, U sharedGenerator,
 /// Ray tracing context for indirect light baking.
 struct IndirectTracingContext : public RTCIntersectContext
 {
+    /// Current geometry, only for the first ray from a LOD geometry.
+    const RaytracerGeometry* currentGeometry_{};
     /// Geometry index.
     const ea::vector<RaytracerGeometry>* geometryIndex_{};
 };
@@ -632,8 +634,16 @@ void TracingFilterIndirect(const RTCFilterFunctionNArguments* args)
     if (args->valid[0] == 0)
         return;
 
-    // Ignore if transparent
     const RaytracerGeometry& hitGeometry = (*ctx.geometryIndex_)[hit.geomID];
+
+    // Ignore other LODs of the current geometry, they cover the same surface
+    if (ctx.currentGeometry_ && IsUnwantedLod(*ctx.currentGeometry_, hitGeometry))
+    {
+        args->valid[0] = 0;
+        return;
+    }
+
+    // Ignore if transparent
     if (IsTransparentForIndirect(hitGeometry, hit))
         args->valid[0] = 0;
 }
@@ -665,6 +675,7 @@ struct ChartIndirectTracingKernel
     unsigned currentBackgroundIndex_{};
     /// Last sampled tetrahedron, used for LOD indirect lighting.
     unsigned lightProbesMeshHint_{};
+    const RaytracerGeometry* selfLodGeometry_{};
     /// @}
 
     /// Static within sample:
@@ -701,7 +712,8 @@ struct ChartIndirectTracingKernel
 
         const RaytracerGeometry& raytracerGeometry = (*raytracerGeometries_)[raytracerGeometryId];
 
-        if (raytracerGeometry.numLods_ > 1)
+        selfLodGeometry_ = nullptr;
+        if (raytracerGeometry.numLods_ > 1 && !lightProbesData_->Empty())
         {
             const SphericalHarmonicsDot9 sh = lightProbesMesh_->Sample(
                 lightProbesData_->sphericalHarmonics_, currentPosition_, lightProbesMeshHint_);
@@ -710,10 +722,16 @@ struct ChartIndirectTracingKernel
             return false;
         }
 
+        if (raytracerGeometry.numLods_ > 1)
+            selfLodGeometry_ = &raytracerGeometry;
+
         accumulatedIndirectLight_ = Vector4::ZERO;
 
         return true;
     };
+
+    /// Return geometry of the element if its other LODs can block the rays.
+    const RaytracerGeometry* GetSelfLodGeometry() const { return selfLodGeometry_; }
 
     unsigned GetElementBackgroundIndex() const { return currentBackgroundIndex_; }
 
@@ -780,6 +798,8 @@ struct LightProbeIndirectTracingKernel
 
     unsigned GetElementBackgroundIndex() const { return backgroundId_; }
 
+    const RaytracerGeometry* GetSelfLodGeometry() const { return nullptr; }
+
     /// Begin sample. Return position, normal and initial ray direction.
     void BeginSample(unsigned /*sampleIndex*/,
         Vector3& position, Vector3& faceNormal, Vector3& smoothNormal, Vector3& rayDirection, Vector3& albedo)
@@ -834,7 +854,6 @@ void TraceIndirectLight(T sharedKernel, const ea::vector<const LightmapChartBake
         rayHit.ray.tnear = 0.0f;
         rayHit.ray.time = 0.0f;
         rayHit.ray.id = 0;
-        rayHit.ray.mask = RaytracerScene::PrimaryLODGeometry;
         rayHit.ray.flags = 0;
 
         for (unsigned elementIndex = fromIndex; elementIndex < toIndex; ++elementIndex)
@@ -864,6 +883,11 @@ void TraceIndirectLight(T sharedKernel, const ea::vector<const LightmapChartBake
                     rayHit.ray.dir_y = currentRayDirection.y_;
                     rayHit.ray.dir_z = currentRayDirection.z_;
                     rayHit.ray.tfar = maxDistance;
+                    // The first ray from a LOD geometry also has to hit other parts of the same LOD
+                    rayContext.currentGeometry_ = bounceIndex == 0 ? kernel.GetSelfLodGeometry() : nullptr;
+                    rayHit.ray.mask = rayContext.currentGeometry_
+                        ? RaytracerScene::PrimaryLODGeometry | RaytracerScene::SecondaryLODGeometry
+                        : RaytracerScene::PrimaryLODGeometry;
                     rayHit.hit.geomID = RTC_INVALID_GEOMETRY_ID;
                     rtcIntersect1(scene, &rayContext, &rayHit);
 

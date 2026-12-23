@@ -11,6 +11,7 @@
 
 #include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
+#include <Urho3D/Math/TetrahedralMesh.h>
 #include <Urho3D/Glow/BakedSceneChunk.h>
 #include <Urho3D/Graphics/Texture2D.h>
 #include <Urho3D/RenderPipeline/ShaderConsts.h>
@@ -56,7 +57,8 @@ ea::vector<Vector3> FilterSpot(int radius)
 
 /// Add a quad to the scene. The front side of the quad looks along the given direction.
 StaticModel* AddQuad(Scene* scene, const Vector3& position, const Vector3& front, const Vector2& size,
-    unsigned numLods = 1, float lodOffset = 0.0f)
+    unsigned numLods = 1, float lodOffset = 0.0f,
+    const Vector2& lodCover = Vector2::ZERO)
 {
     ModelVertexFormat format = Tests::GetVertexFormat();
     format.uv_[1] = TYPE_VECTOR2;
@@ -70,6 +72,11 @@ StaticModel* AddQuad(Scene* scene, const Vector3& position, const Vector3& front
         view.vertexFormat_ = format;
         view.lodDistance_ = lod * 10.0f;
         Tests::AppendQuad(view, Vector3{0.0f, 0.0f, lod * lodOffset}, Quaternion::IDENTITY, size, Color::WHITE);
+        // A second part of the last LOD, in front of the first part
+        if (lod + 1 == numLods && lodCover != Vector2::ZERO)
+        {
+            Tests::AppendQuad(view, Vector3{0.0f, 0.0f, -1.0f}, Quaternion{180.0f, Vector3::UP}, lodCover, Color::WHITE);
+        }
     }
 
     auto modelView = MakeShared<ModelView>(scene->GetContext());
@@ -317,6 +324,37 @@ TEST_CASE("Direct-shadow-only geometry shadows light probes")
     const BakedLight light = CreateDirectionalLight(Vector3::BACK);
     BakeDirectLightForLightProbes(bakedData, collection, *CreateScene(scene, {occluder}), light, {});
     CHECK(bakedData.sphericalHarmonics_[0].Evaluate(Vector3::FORWARD) == Vector3::ZERO);
+}
+
+TEST_CASE("LOD geometry gets indirect light in a scene without light probes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    // A part of LOD1 covers the other part, so the covered part is dark
+    {
+        auto coveredScene = MakeShared<Scene>(context);
+        auto covered = AddQuad(coveredScene, Vector3::ZERO, Vector3::BACK, {4.0f, 4.0f}, 2, 0.1f, {40.0f, 40.0f});
+        const LightmapChartBakedDirect coverDirect{1};
+        LightmapChartBakedIndirect coveredIndirect{1};
+        BakeIndirectLightForCharts(coveredIndirect, {&coverDirect},
+            CreateTexel({0.3f, 0.1f, 0.099f}, Vector3::BACK), TetrahedralMesh{}, LightProbeCollectionBakedData{},
+            *CreateScene(coveredScene, {covered}), {M_MAX_UNSIGNED, 1}, {});
+        coveredIndirect.NormalizeLight();
+        CHECK(coveredIndirect.light_[0].x_ < 0.1f);
+    }
+
+    auto scene = MakeShared<Scene>(context);
+    // LOD1 is behind LOD0
+    auto quad = AddQuad(scene, Vector3::ZERO, Vector3::BACK, {4.0f, 4.0f}, 2, 0.1f);
+    const auto raytracerScene = CreateScene(scene, {quad});
+
+    const LightmapChartBakedDirect bakedDirect{1};
+    LightmapChartBakedIndirect bakedIndirect{1};
+    const LightmapChartGeometryBuffer geometryBuffer = CreateTexel({0.3f, 0.1f, 0.099f}, Vector3::BACK);
+    BakeIndirectLightForCharts(bakedIndirect, {&bakedDirect}, geometryBuffer, TetrahedralMesh{},
+        LightProbeCollectionBakedData{}, *raytracerScene, {M_MAX_UNSIGNED, 1}, {});
+    bakedIndirect.NormalizeLight();
+    CHECK(bakedIndirect.light_[0].x_ > 0.9f);
 }
 
 #endif

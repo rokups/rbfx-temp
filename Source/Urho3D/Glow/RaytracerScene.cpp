@@ -73,7 +73,7 @@ struct LightmappedRaytracingGeometryParams
     }
 
     /// Return whether the lightmap UV and smooth normals are needed.
-    bool AreLightmapUVsAndNormalsNeeded() const { return !directShadowsOnly_ && primaryLod_; }
+    bool AreLightmapUVsAndNormalsNeeded() const { return !directShadowsOnly_; }
 
     /// Return geometry mask to use.
     unsigned GetMask() const
