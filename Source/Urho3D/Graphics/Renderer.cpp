@@ -22,6 +22,8 @@
 #include "Urho3D/Graphics/SoftwareModelAnimator.h"
 #include "Urho3D/Graphics/Technique.h"
 #include "Urho3D/Graphics/Texture2D.h"
+#include "Urho3D/Graphics/Texture2DArray.h"
+#include "Urho3D/Graphics/Texture3D.h"
 #include "Urho3D/Graphics/TextureCube.h"
 #include "Urho3D/Graphics/VertexBuffer.h"
 #include "Urho3D/Graphics/Zone.h"
@@ -565,6 +567,14 @@ void Renderer::ReloadTextures()
         cache->ReloadResource(textures[i]);
 
     cache->GetResources(textures, TextureCube::GetTypeStatic());
+    for (unsigned i = 0; i < textures.size(); ++i)
+        cache->ReloadResource(textures[i]);
+
+    cache->GetResources(textures, Texture2DArray::GetTypeStatic());
+    for (unsigned i = 0; i < textures.size(); ++i)
+        cache->ReloadResource(textures[i]);
+
+    cache->GetResources(textures, Texture3D::GetTypeStatic());
     for (unsigned i = 0; i < textures.size(); ++i)
         cache->ReloadResource(textures[i]);
 }
