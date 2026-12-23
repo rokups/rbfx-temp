@@ -27,6 +27,8 @@ PredictedKinematicController::~PredictedKinematicController()
 void PredictedKinematicController::RegisterObject(Context* context)
 {
     context->AddFactoryReflection<PredictedKinematicController>(Category_Network);
+
+    URHO3D_ACCESSOR_ATTRIBUTE("Max Walk Speed", GetMaxWalkSpeed, SetMaxWalkSpeed, float, 0.0f, AM_DEFAULT);
 }
 
 Component* PredictedKinematicController::FindCharacterController(Node* node) const

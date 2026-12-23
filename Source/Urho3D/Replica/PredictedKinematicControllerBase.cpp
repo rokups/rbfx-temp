@@ -240,7 +240,13 @@ void PredictedKinematicControllerBase::WritePayload(
 
 void PredictedKinematicControllerBase::ReadPayload(PredictedKinematicControllerFrame& payload, Deserializer& src) const
 {
+    // The data comes from the client, do not trust it
     payload.walkVelocity_ = src.ReadVector3();
+    if (payload.walkVelocity_.IsNaN() || payload.walkVelocity_.IsInf())
+        payload.walkVelocity_ = Vector3::ZERO;
+    else if (maxWalkSpeed_ > 0.0f && payload.walkVelocity_.Length() > maxWalkSpeed_)
+        payload.walkVelocity_ *= maxWalkSpeed_ / payload.walkVelocity_.Length();
+
     payload.needJump_ = src.ReadBool();
     payload.rotation_ = src.ReadQuaternion();
 }

@@ -50,6 +50,41 @@ SharedPtr<PrefabResource> CreateTestPrefab(Context* context)
     return Tests::ConvertNodeToPrefab(node);
 }
 
+class TestController : public PredictedKinematicController
+{
+public:
+    using PredictedKinematicController::PredictedKinematicController;
+    using PredictedKinematicController::ReadPayload;
+};
+
+PredictedKinematicControllerFrame ReadClientInput(
+    const TestController& controller, const Vector3& velocity, const Quaternion& rotation)
+{
+    VectorBuffer buffer;
+    buffer.WriteVector3(velocity);
+    buffer.WriteBool(false);
+    buffer.WriteQuaternion(rotation);
+    buffer.Seek(0);
+
+    PredictedKinematicControllerFrame payload;
+    controller.ReadPayload(payload, buffer);
+    return payload;
+}
+
+}
+
+TEST_CASE("Server does not trust the client input of the kinematic controller")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto controller = MakeShared<TestController>(context);
+    const Vector3 velocity{0.0f, 0.0f, 100.0f};
+
+    CHECK(ReadClientInput(*controller, velocity, Quaternion::IDENTITY).walkVelocity_ == velocity);
+    CHECK(ReadClientInput(*controller, {M_INFINITY, 0.0f, 0.0f}, Quaternion::IDENTITY).walkVelocity_ == Vector3::ZERO);
+    CHECK(ReadClientInput(*controller, {0.0f, NAN, 0.0f}, Quaternion::IDENTITY).walkVelocity_ == Vector3::ZERO);
+
+    controller->SetMaxWalkSpeed(2.0f);
+    CHECK(ReadClientInput(*controller, velocity, Quaternion::IDENTITY).walkVelocity_ == Vector3{0.0f, 0.0f, 2.0f});
 }
 
 TEST_CASE("Client input quality is evaluated")

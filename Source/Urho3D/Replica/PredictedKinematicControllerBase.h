@@ -41,6 +41,10 @@ public:
     /// Set whether to jump on the next update. Automatically reset on jump.
     void SetJump();
 
+    /// Set maximum walk speed that the server accepts from a client. Zero means no limit.
+    void SetMaxWalkSpeed(float speed) { maxWalkSpeed_ = speed; }
+    float GetMaxWalkSpeed() const { return maxWalkSpeed_; }
+
     /// Return whether the behavior is properly connected to components.
     bool IsConnectedToComponents() const { return physicsWorld_ && replicatedTransform_ && kinematicController_; }
     bool IsConnectedToStandaloneComponents() const { return physicsWorld_ && kinematicController_; }
@@ -101,6 +105,8 @@ private:
 
     DoubleVector3 previousPosition_;
     Vector3 effectiveVelocity_;
+
+    float maxWalkSpeed_{};
 
     float networkStepTime_{};
     float physicsStepTime_{};
