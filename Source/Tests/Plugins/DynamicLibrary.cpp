@@ -44,4 +44,25 @@ TEST_CASE("Damaged ELF library with zero symbol size is rejected")
     CHECK(DynamicLibrary::ReadModuleInformation(context, path) == MODULE_INVALID);
     context->GetSubsystem<FileSystem>()->Delete(path);
 }
+
+TEST_CASE("Damaged library header is not a plugin")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const ea::string fileName = context->GetSubsystem<FileSystem>()->GetTemporaryDir() + "rbfx_test_damaged_header.so";
+
+    // ELF header of a shared object with all offsets and counts out of range
+    ea::string elf(sizeof(ElfW(Ehdr)), '\xff');
+    elf.replace(0, SELFMAG, ELFMAG);
+    const uint16_t type = ET_DYN;
+    memcpy(&elf[offsetof(ElfW(Ehdr), e_type)], &type, sizeof(type));
+
+    const ea::string data = GENERATE_COPY(ea::string{}, ea::string{"not a library"}, elf.substr(0, 20), elf);
+    {
+        File file(context, fileName, FILE_WRITE);
+        REQUIRE(file.Write(data.data(), data.size()) == data.size());
+    }
+
+    CHECK(DynamicLibrary::ReadModuleInformation(context, fileName) == MODULE_INVALID);
+    context->GetSubsystem<FileSystem>()->Delete(fileName);
+}
 #endif
