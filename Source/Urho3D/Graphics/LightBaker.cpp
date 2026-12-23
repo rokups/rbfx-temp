@@ -241,8 +241,11 @@ void LightBaker::Update()
 #endif
 
         // Compile light probes
-        auto gi = GetScene()->GetComponent<GlobalIllumination>();
-        gi->CompileLightProbes();
+        Scene* scene = GetScene();
+        if (auto gi = scene ? scene->GetComponent<GlobalIllumination>() : nullptr)
+            gi->CompileLightProbes();
+        else
+            URHO3D_LOGWARNING("Light probes are not compiled, GlobalIllumination is removed");
 
         // Log overall time
         const unsigned totalMSec = taskData_->timer_.GetMSec(true);
