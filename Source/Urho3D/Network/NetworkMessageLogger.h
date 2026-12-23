@@ -10,6 +10,8 @@
 #include "Urho3D/Network/PacketTypeFlags.h"
 #include "Urho3D/Network/Protocol.h"
 
+#include <EASTL/unique_ptr.h>
+
 namespace Urho3D
 {
 
@@ -74,6 +76,7 @@ public:
 private:
     bool isEnabled_ = true;
     WeakPtr<NetworkConnection> connection_{};
+    ea::unique_ptr<RefCounted> receiver_;
 };
 
 } // namespace Urho3D

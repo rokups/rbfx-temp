@@ -24,8 +24,10 @@ void NetworkMessageLogger::Attach(NetworkConnection* connection)
         return;
 
     connection_ = connection;
+    // The handlers use "this". Thus the receiver must not live longer than this object.
+    receiver_ = ea::make_unique<RefCounted>();
 
-    connection->OnSendMessage.SubscribeWithSender(connection,
+    connection->OnSendMessage.SubscribeWithSender(receiver_.get(),
         [this](NetworkConnection* sender, NetworkMessageId messageId, ConstByteSpan data, PacketTypeFlags type, ea::string_view debugInfo, bool& handled)
     {
         if (handled)
@@ -34,7 +36,7 @@ void NetworkMessageLogger::Attach(NetworkConnection* connection)
         LogSentMessage(messageId, data, type, debugInfo);
     });
 
-    connection->OnMessageReceived.SubscribeWithSender(connection,
+    connection->OnMessageReceived.SubscribeWithSender(receiver_.get(),
         [this](NetworkConnection* sender, NetworkMessageId messageId, ConstByteSpan data, bool& handled)
     {
         (void)sender;

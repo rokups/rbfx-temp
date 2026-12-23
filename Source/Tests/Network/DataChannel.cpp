@@ -7,6 +7,8 @@
 #include <Urho3D/Core/Timer.h>
 #include <Urho3D/Network/DataChannel/DataChannelConnection.h>
 #include <Urho3D/Network/DataChannel/DataChannelServer.h>
+#include <Urho3D/Network/NetworkMessageLogger.h>
+#include <Urho3D/Network/NetworkStatisticsCounter.h>
 
 #include <rtc/peerconnection.hpp>
 #include <rtc/websocket.hpp>
@@ -173,4 +175,21 @@ TEST_CASE("DataChannel server fails to listen on a used port")
 
     server->Stop();
 }
+
 #endif
+
+TEST_CASE("Network statistics and logger unsubscribe when they are destroyed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto connection = MakeShared<DataChannelConnection>(context);
+    {
+        NetworkStatisticsCounter counter(connection);
+        NetworkMessageLogger logger(connection);
+    }
+
+    const unsigned char data[4]{};
+    connection->NetworkConnection::SendData(data);
+    connection->NetworkConnection::SendMessage(MSG_USER, data);
+    CHECK_FALSE(connection->OnSendData.HasSubscriptions());
+    CHECK_FALSE(connection->OnSendMessage.HasSubscriptions());
+}

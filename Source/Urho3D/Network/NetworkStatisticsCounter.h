@@ -10,6 +10,8 @@
 #include "Urho3D/Network/PacketTypeFlags.h"
 #include "Urho3D/Network/NetworkConnection.h"
 
+#include <EASTL/unique_ptr.h>
+
 namespace Urho3D
 {
 
@@ -54,8 +56,10 @@ public:
             return;
 
         connection_ = connection;
+        // The handlers use "this". Thus the receiver must not live longer than this object.
+        receiver_ = ea::make_unique<RefCounted>();
 
-        connection->OnSendData.SubscribeWithSender(connection,
+        connection->OnSendData.SubscribeWithSender(receiver_.get(),
             [this](NetworkConnection* sender, ConstByteSpan data, PacketTypeFlags type, bool& handled)
         {
             (void)sender;
@@ -64,7 +68,7 @@ public:
                 AddOutgoingPacket(data.size());
         });
 
-        connection->OnDataReceived.SubscribeWithSender(connection,
+        connection->OnDataReceived.SubscribeWithSender(receiver_.get(),
             [this](NetworkConnection* sender, ConstByteSpan message, bool& handled)
         {
             (void)sender;
@@ -114,6 +118,7 @@ private:
     TimedCounter bytesCounterIncoming_;
     TimedCounter bytesCounterOutgoing_;
     WeakPtr<NetworkConnection> connection_{};
+    ea::unique_ptr<RefCounted> receiver_;
 };
 
 } // namespace Urho3D
