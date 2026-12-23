@@ -89,3 +89,23 @@ TEST_CASE("SerializableResource loads resources from memory"){
 };
 
 } // namespace Tests
+
+namespace Tests
+{
+
+TEST_CASE("SerializableResource reload with an empty type removes the value")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto guard = Tests::MakeScopedReflection<Tests::RegisterObject<TestSerializable>>(context);
+
+    VectorBuffer buffer;
+    REQUIRE(MakeShared<SerializableResource>(context)->Save(buffer, InternalResourceFormat::Json));
+    buffer.Seek(0);
+
+    auto resource = MakeShared<SerializableResource>(context);
+    resource->SetValue(MakeShared<TestSerializable>(context));
+    REQUIRE(resource->Load(buffer));
+    CHECK(!resource->GetValue());
+}
+
+} // namespace Tests

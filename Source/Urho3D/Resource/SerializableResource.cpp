@@ -27,6 +27,8 @@ void SerializableResource::SerializeInBlock(Archive& archive)
 {
     if (archive.IsInput())
     {
+        value_ = nullptr;
+
         ea::string typeName;
         SerializeOptionalValue(archive, "type", typeName);
         if (!typeName.empty())
