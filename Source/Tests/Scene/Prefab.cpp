@@ -1019,3 +1019,25 @@ TEST_CASE("Prefab id normalization keeps ids if there is an unknown component")
     CHECK(prefab.GetNode().GetId() == static_cast<SerializableId>(10));
     CHECK(prefab.GetComponents()[0].GetId() == static_cast<SerializableId>(20));
 }
+
+TEST_CASE("Removal of all components handles a PrefabReference that removes components")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto guard = Tests::MakeScopedReflection<Tests::RegisterObject<TestComponent>>(context);
+    auto scene = MakeShared<Scene>(context);
+
+    auto prefab = MakeShared<PrefabResource>(context);
+    prefab->GetMutableScenePrefab().GetMutableChildren().push_back(MakeTestPrefab());
+
+    Node* node = scene->CreateChild();
+    node->CreateComponent<StaticModel>();
+    auto reference = node->CreateComponent<PrefabReference>();
+    reference->SetPrefab(prefab);
+    REQUIRE(node->GetNumComponents() == 4);
+    node->ReorderComponent(reference, 3);
+
+    const unsigned id = node->GetComponents().front()->GetID();
+    node->RemoveAllComponents();
+    CHECK(node->GetNumComponents() == 0);
+    CHECK(!scene->GetComponent(id));
+}

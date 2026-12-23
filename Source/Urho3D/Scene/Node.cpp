@@ -1176,17 +1176,17 @@ void Node::RemoveComponent(StringHash type)
 
 void Node::RemoveComponents()
 {
-    for (unsigned i = components_.size() - 1; i < components_.size(); --i)
-    {
-        RemoveComponent(components_.begin() + i);
-    }
+    // A component destructor can remove more components, so read the size again each time
+    while (!components_.empty())
+        RemoveComponent(components_.end() - 1);
 }
 
 void Node::RemoveComponents(StringHash type)
 {
-    for (unsigned i = components_.size() - 1; i < components_.size(); --i)
+    for (unsigned i = components_.size(); i-- > 0;)
     {
-        if (components_[i]->GetType() == type)
+        // A component destructor can remove more components
+        if (i < components_.size() && components_[i]->GetType() == type)
             RemoveComponent(components_.begin() + i);
     }
 }
