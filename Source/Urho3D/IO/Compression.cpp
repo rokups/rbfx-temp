@@ -75,8 +75,9 @@ bool DecompressStream(Serializer& dest, Deserializer& src)
     if (!srcSize || !destSize)
         return true; // No data
 
-    if (srcSize > src.GetSize())
-        return false; // Illegal source (packed data) size reported, possibly not valid data
+    // LZ4 cannot expand data more than 255 times
+    if (srcSize > src.GetSize() - src.GetPosition() || destSize / 255 > srcSize || destSize > LZ4_MAX_INPUT_SIZE)
+        return false; // Illegal size reported, possibly not valid data
 
     ea::shared_array<unsigned char> srcBuffer(new unsigned char[srcSize]);
     ea::shared_array<unsigned char> destBuffer(new unsigned char[destSize]);
@@ -84,7 +85,10 @@ bool DecompressStream(Serializer& dest, Deserializer& src)
     if (src.Read(srcBuffer.get(), srcSize) != srcSize)
         return false;
 
-    LZ4_decompress_fast((const char*)srcBuffer.get(), (char*)destBuffer.get(), destSize);
+    if (LZ4_decompress_safe((const char*)srcBuffer.get(), (char*)destBuffer.get(), srcSize, destSize)
+        != static_cast<int>(destSize))
+        return false;
+
     return dest.Write(destBuffer.get(), destSize) == destSize;
 }
 

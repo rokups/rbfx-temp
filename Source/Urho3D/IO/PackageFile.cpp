@@ -88,6 +88,12 @@ bool PackageFile::Open(const ea::string& fileName, unsigned startOffset)
 
     for (unsigned i = 0; i < numFiles; ++i)
     {
+        if (file->IsEof())
+        {
+            URHO3D_LOGERROR(fileName + " has a truncated file list");
+            return false;
+        }
+
         ea::string entryName = file->ReadString();
         PackageEntry newEntry{};
         newEntry.offset_ = file->ReadUInt() + startOffset;

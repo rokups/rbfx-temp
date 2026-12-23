@@ -204,22 +204,30 @@ unsigned File::Read(void* dest, unsigned size)
         {
             if (!readBuffer_ || readBufferOffset_ >= readBufferSize_)
             {
-                unsigned char blockHeaderBytes[4];
-                ReadInternal(blockHeaderBytes, sizeof blockHeaderBytes);
+                unsigned char blockHeaderBytes[4]{};
+                const bool headerRead = ReadInternal(blockHeaderBytes, sizeof blockHeaderBytes);
 
                 MemoryBuffer blockHeader(&blockHeaderBytes[0], sizeof blockHeaderBytes);
-                unsigned unpackedSize = blockHeader.ReadUShort();
-                unsigned packedSize = blockHeader.ReadUShort();
+                const unsigned unpackedSize = blockHeader.ReadUShort();
+                const unsigned packedSize = blockHeader.ReadUShort();
 
+                // Block sizes are 16-bit, so buffers of the maximum size fit any block
                 if (!readBuffer_)
                 {
-                    readBuffer_ = new unsigned char[unpackedSize];
-                    inputBuffer_ = new unsigned char[LZ4_compressBound(unpackedSize)];
+                    readBuffer_ = new unsigned char[0xffff];
+                    inputBuffer_ = new unsigned char[0xffff];
                 }
 
-                /// \todo Handle errors
-                ReadInternal(inputBuffer_.get(), packedSize);
-                LZ4_decompress_fast((const char*)inputBuffer_.get(), (char*)readBuffer_.get(), unpackedSize);
+                if (!headerRead || !unpackedSize || !packedSize || !ReadInternal(inputBuffer_.get(), packedSize)
+                    || LZ4_decompress_safe((const char*)inputBuffer_.get(), (char*)readBuffer_.get(), packedSize,
+                           unpackedSize) != static_cast<int>(unpackedSize))
+                {
+                    URHO3D_LOGERROR("Error while reading from compressed file " + GetName());
+                    // Set end of file, so that loops over the file end
+                    position_ = size_;
+                    readBufferSize_ = 0;
+                    return size - sizeLeft;
+                }
 
                 readBufferSize_ = unpackedSize;
                 readBufferOffset_ = 0;
