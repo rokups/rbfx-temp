@@ -673,9 +673,6 @@ void BillboardSet::BuildAxisAngleVertexBuffer(unsigned enabledBillboards, float*
         if (fixedScreenSize_)
             size *= billboard.screenScaleFactor_;
 
-        float rotation_sin, rotation_cos;
-        SinCos(billboard.rotation_, rotation_sin, rotation_cos);
-
         Matrix3 rot(billboard.rotation_, billboard.direction_);
 
         *reinterpret_cast<Vector3*>(dest) = billboard.position_ + rot * Vector3(-size.x_, size.y_);
