@@ -477,6 +477,7 @@ void LineEdit::SetText(const ea::string& text)
     {
         line_ = text;
         cursorPosition_ = LengthUTF8(line_);
+        text_->ClearSelection();
         UpdateText();
         UpdateCursor();
     }

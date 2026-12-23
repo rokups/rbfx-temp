@@ -109,3 +109,13 @@ TEST_CASE("LineEdit paste removes line breaks")
     CHECK(edit->GetText() == "ab");
     CHECK(edit->GetCursorPosition() == 2);
 }
+
+TEST_CASE("LineEdit SetText clears the selection")
+{
+    auto edit = CreateLineEdit("abcdef");
+    edit->GetTextElement()->SetSelection(0);
+
+    edit->SetText("xyz");
+
+    CHECK(edit->GetTextElement()->GetSelectionLength() == 0);
+}
