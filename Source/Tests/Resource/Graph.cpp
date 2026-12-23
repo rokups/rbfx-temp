@@ -244,3 +244,20 @@ TEST_CASE("Graph pin reference stays valid after more pins are added")
         node->GetOrAddOutput(Format("{}", i));
     CHECK(first.GetPin() == node->GetOutput("first").GetPin());
 }
+
+TEST_CASE("Removed graph node has no incoming connections")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto graph = MakeShared<Graph>(context);
+    auto source = MakeShared<GraphNode>(context);
+    auto target = MakeShared<GraphNode>(context);
+    graph->Add(source);
+    graph->Add(target);
+    target->GetOrAddInput("in").GetPin()->ConnectTo(source->GetOrAddOutput("out"));
+    source->GetOrAddExit("exit").GetPin()->ConnectTo(target->GetOrAddEnter("enter"));
+    target->GetOrAddExit("exit").GetPin()->ConnectTo(source->GetOrAddEnter("enter"));
+
+    graph->Remove(source);
+    CHECK_FALSE(target->GetInput("in").GetPin()->IsConnected());
+    CHECK_FALSE(target->GetExit("exit").GetPin()->IsConnected());
+}

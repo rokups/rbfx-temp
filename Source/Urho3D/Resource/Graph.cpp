@@ -204,6 +204,21 @@ void Graph::Remove(GraphNode* node)
     unsigned id = node->GetID();
     nodes_.erase(id);
 
+    // The graph can use the ID again, so no connection must keep it
+    for (const auto& [_, other] : nodes_)
+    {
+        for (GraphInPin& pin : other->inputPins_)
+        {
+            if (pin.targetNode_ == id)
+                pin.Disconnect();
+        }
+        for (GraphExitPin& pin : other->exitPins_)
+        {
+            if (pin.targetNode_ == id)
+                pin.Disconnect();
+        }
+    }
+
     // Keep id after deletion.
     node->SetGraph(nullptr, id);
 }
