@@ -81,8 +81,12 @@ bool PackageFile::Open(const ea::string& fileName, unsigned startOffset)
         // * File list offset. New format writes file list in the end of the file. This allows PAK creation without knowing entire file list
         //   beforehand.
         unsigned version = file->ReadUInt();                        // Reserved for future use.
-        assert(version == 0);
         int64_t fileListOffset = file->ReadInt64();                 // New format has file list at the end of the file.
+        if (version != 0 || fileListOffset < 0 || fileListOffset > totalSize_)
+        {
+            URHO3D_LOGERROR("{} has an unsupported version or a damaged header", fileName);
+            return false;
+        }
         file->Seek(static_cast<unsigned>(fileListOffset));                                 // TODO: Serializer/Deserializer do not support files bigger than 4 GB
     }
 
