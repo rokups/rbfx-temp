@@ -160,8 +160,9 @@ ea::string Localization::Get(const ea::string& id, int index)
     }
 
     const ea::string& language = index < 0 ? GetLanguage() : languages_[index];
-    const ea::string& result = strings_[language][StringHash(id)];
-    if (result.empty())
+    const auto& strings = strings_[language];
+    const auto iter = strings.find(StringHash(id));
+    if (iter == strings.end() || iter->second.empty())
     {
         if (pattern_)
             URHO3D_LOGWARNING("Cannot get localized string for \"{}\" ({})", id, language);
@@ -169,7 +170,7 @@ ea::string Localization::Get(const ea::string& id, int index)
             URHO3D_LOGTRACE("Cannot get localized string for \"{}\" ({})", id, language);
         return id;
     }
-    return result;
+    return iter->second;
 }
 
 void Localization::Reset()
