@@ -606,7 +606,9 @@ void AnimationController::ReplaceAnimations(ea::span<const AnimationParameters> 
 
         if (!instance.state_)
         {
-            PlayNew(instance.params_, fadeTime);
+            // Keep the given index, the next replacement matches animations by it
+            const unsigned index = PlayNew(instance.params_, fadeTime);
+            animations_[index].params_.instanceIndex_ = instance.params_.instanceIndex_;
         }
         else
         {
@@ -621,12 +623,16 @@ void AnimationController::ReplaceAnimations(ea::span<const AnimationParameters> 
 
 void AnimationController::AddAnimation(const AnimationParameters& params)
 {
-    const auto instanceIndex = ea::count_if(animations_.begin(), animations_.end(),
-        [&](const AnimationInstance& instance) { return instance.params_.GetAnimation() == params.GetAnimation(); });
+    unsigned instanceIndex = 0;
+    for (const AnimationInstance& instance : animations_)
+    {
+        if (instance.params_.GetAnimation() == params.GetAnimation())
+            instanceIndex = ea::max(instanceIndex, instance.params_.instanceIndex_ + 1);
+    }
 
     AnimationInstance& instance = animations_.emplace_back();
     instance.params_ = params;
-    instance.params_.instanceIndex_ = static_cast<unsigned>(instanceIndex);
+    instance.params_.instanceIndex_ = instanceIndex;
 
     instance.state_ = MakeShared<AnimationState>(this);
     if (auto* model = GetComponent<AnimatedModel>())

@@ -903,3 +903,23 @@ TEST_CASE("Query of an unknown animation name returns zero")
     REQUIRE(animationController->GetWeight("typo") == 0.0f);
     REQUIRE(animationController->GetSpeed("typo") == 0.0f);
 }
+
+TEST_CASE("Instance index of an animation is unique")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animation = CreateTestTranslateXAnimation(context);
+
+    auto scene = MakeShared<Scene>(context);
+    auto animationController = scene->CreateChild("Node")->CreateComponent<AnimationController>();
+    animationController->PlayNew(AnimationParameters{animation});
+    animationController->PlayNew(AnimationParameters{animation});
+    animationController->RemoveAnimation(0);
+    animationController->PlayNew(AnimationParameters{animation});
+    REQUIRE(animationController->GetAnimationParameters(0).instanceIndex_ == 1);
+    REQUIRE(animationController->GetAnimationParameters(1).instanceIndex_ == 2);
+
+    const auto params = animationController->GetAnimationParameters();
+    auto otherController = scene->CreateChild("Node")->CreateComponent<AnimationController>();
+    otherController->ReplaceAnimations(params, 0.0f, 0.0f);
+    REQUIRE(otherController->GetAnimationParameters() == params);
+}
