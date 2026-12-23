@@ -887,6 +887,10 @@ bool DecalSet::GetBones(Drawable* target, unsigned batchIndex, const float* blen
                 return false;
             }
 
+            // A deleted or unassigned bone node cannot skin a decal
+            if (!bone->node_)
+                return false;
+
             bool found = false;
             unsigned index;
 
@@ -919,6 +923,8 @@ bool DecalSet::GetBones(Drawable* target, unsigned batchIndex, const float* blen
                     bones_[index] = *bone;
                     skinMatrices_.resize(skinMatrices_.size() + 1);
                     skinningDirty_ = true;
+                    // The matrices can move in memory, and a later influence can fail
+                    UpdateBatch();
 
                     // Start listening to bone transform changes to update skinning
                     bone->node_->AddListener(this);
@@ -931,8 +937,6 @@ bool DecalSet::GetBones(Drawable* target, unsigned batchIndex, const float* blen
             newBlendIndices[i] = 0;
     }
 
-    // Update amount of shader data in the decal batch
-    UpdateBatch();
     return true;
 }
 
