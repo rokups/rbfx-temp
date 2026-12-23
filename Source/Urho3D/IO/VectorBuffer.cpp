@@ -33,7 +33,7 @@ VectorBuffer::VectorBuffer(Deserializer& source, unsigned size)
 
 unsigned VectorBuffer::Read(void* dest, unsigned size)
 {
-    if (size + position_ > size_)
+    if (size > size_ - position_)
         size = size_ - position_;
     if (!size)
         return 0;

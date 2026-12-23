@@ -137,6 +137,10 @@ public:
     /// Read a text line.
     ea::string ReadLine();
 
+private:
+    /// Read VLE count of elements. Reject counts that do not fit into the rest of the stream.
+    unsigned ReadCount();
+
 protected:
     /// Stream position.
     unsigned position_;

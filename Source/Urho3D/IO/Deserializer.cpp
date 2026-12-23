@@ -307,7 +307,7 @@ ByteVector Deserializer::ReadBuffer()
 
 void Deserializer::ReadBuffer(ByteVector& byteVector)
 {
-    byteVector.resize(ReadVLE());
+    byteVector.resize(ReadCount());
     if (!byteVector.empty())
         Read(byteVector.data(), byteVector.size());
 }
@@ -324,7 +324,7 @@ ResourceRefList Deserializer::ReadResourceRefList()
 {
     ResourceRefList ret;
     ret.type_ = ReadStringHash();
-    ret.names_.resize(ReadVLE());
+    ret.names_.resize(ReadCount());
     for (unsigned i = 0; i < ret.names_.size(); ++i)
         ret.names_[i] = ReadString();
     return ret;
@@ -472,7 +472,7 @@ Variant Deserializer::ReadVariant(VariantType type, Context* context)
 
 VariantVector Deserializer::ReadVariantVector()
 {
-    VariantVector ret(ReadVLE());
+    VariantVector ret(ReadCount());
     for (unsigned i = 0; i < ret.size(); ++i)
         ret[i] = ReadVariant();
     return ret;
@@ -480,7 +480,7 @@ VariantVector Deserializer::ReadVariantVector()
 
 StringVector Deserializer::ReadStringVector()
 {
-    StringVector ret(ReadVLE());
+    StringVector ret(ReadCount());
     for (unsigned i = 0; i < ret.size(); ++i)
         ret[i] = ReadString();
     return ret;
@@ -489,7 +489,7 @@ StringVector Deserializer::ReadStringVector()
 VariantMap Deserializer::ReadVariantMap()
 {
     VariantMap ret;
-    unsigned num = ReadVLE();
+    unsigned num = ReadCount();
 
     for (unsigned i = 0; i < num; ++i)
     {
@@ -503,7 +503,7 @@ VariantMap Deserializer::ReadVariantMap()
 StringVariantMap Deserializer::ReadStringVariantMap()
 {
     StringVariantMap ret;
-    const unsigned num = ReadVLE();
+    const unsigned num = ReadCount();
 
     for (unsigned i = 0; i < num; ++i)
     {
@@ -526,6 +526,18 @@ unsigned Deserializer::ReadVLE()
     }
 
     return ret;
+}
+
+unsigned Deserializer::ReadCount()
+{
+    // Each element takes at least one byte, so a larger count means that the data is damaged.
+    const unsigned count = ReadVLE();
+    if (count <= size_ - position_)
+        return count;
+
+    URHO3D_LOGERROR("Invalid element count {} in '{}'", count, GetName());
+    Seek(size_);
+    return 0;
 }
 
 ea::string Deserializer::ReadLine()

@@ -129,7 +129,7 @@ bool LANDiscoveryManager::Start(unsigned short port, LANDiscoveryModeFlags mode)
                 args[P_ADDRESS] = ipv4;
                 args[P_PORT] = ntohs(addr.sin_port);
 
-                MemoryBuffer msg(buffer_);
+                MemoryBuffer msg(buffer_.GetData(), result);
                 if (msg.ReadStringHash() != MAGIC)
                     return;
                 args[P_BEACON] = msg.ReadVariantMap();
