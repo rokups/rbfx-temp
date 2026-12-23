@@ -116,3 +116,18 @@ TEST_CASE("Variant is assigned from its own child")
     variant = variant.GetVariantMap().begin()->second;
     CHECK(variant == Variant{5});
 }
+
+TEST_CASE("Equal variant maps have equal hashes")
+{
+    VariantMap first{{"a", 1}, {"b", 2}, {"c", 3}};
+    VariantMap second;
+    second.rehash(5);
+    second["c"] = 3;
+    second["b"] = 2;
+    second["a"] = 1;
+
+    // The maps must iterate in different orders, otherwise the test proves nothing
+    REQUIRE(first.begin()->first != second.begin()->first);
+    REQUIRE(Variant(first) == Variant(second));
+    CHECK(Variant(first).ToHash() == Variant(second).ToHash());
+}

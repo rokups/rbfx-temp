@@ -1420,7 +1420,7 @@ unsigned Variant::ToHash() const
     case Urho3D::VAR_VARIANTVECTOR:
         return MakeHash(Get<Urho3D::VariantVector>());
     case Urho3D::VAR_VARIANTMAP:
-        return MakeHash(Get<Urho3D::VariantMap>());
+        return MakeHash(GetVariantMap());
     case Urho3D::VAR_INTRECT:
         return MakeHash(Get<Urho3D::IntRect>());
     case Urho3D::VAR_INTVECTOR2:
@@ -1446,7 +1446,7 @@ unsigned Variant::ToHash() const
     case Urho3D::VAR_VARIANTCURVE:
         return MakeHash(Get<VariantCurve>());
     case Urho3D::VAR_STRINGVARIANTMAP:
-        return MakeHash(Get<StringVariantMap>());
+        return MakeHash(GetStringVariantMap());
     case Urho3D::VAR_CUSTOM:
     default:
         assert(false);

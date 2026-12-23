@@ -67,10 +67,13 @@ struct hash<unordered_map<Key, Value, Hash, Predicate, Allocator, bCacheHashCode
     size_t operator()(const unordered_map<Key, Value, Hash, Predicate, Allocator, bCacheHashCode>& value) const
     {
         size_t result = 0;
+        // Sum is order-independent: equal maps can iterate in a different order
         for (const auto& [key, elem] : value)
         {
-            Urho3D::CombineHash(result, hash<Key>{}(key));
-            Urho3D::CombineHash(result, hash<Value>{}(elem));
+            size_t itemHash = 0;
+            Urho3D::CombineHash(itemHash, hash<Key>{}(key));
+            Urho3D::CombineHash(itemHash, hash<Value>{}(elem));
+            result += itemHash;
         }
         return result;
     }
