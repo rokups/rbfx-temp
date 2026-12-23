@@ -68,6 +68,7 @@ void BackgroundLoader::ThreadFunction()
                 owner_->GetSourceFileName(resource, resource->GetName()), item.sendEventOnFailure_);
             if (file)
             {
+                resource->SetAbsoluteFileName(file->GetAbsoluteName());
                 resource->SetAsyncLoadState(ASYNC_LOADING);
                 success = resource->BeginLoad(*file);
             }

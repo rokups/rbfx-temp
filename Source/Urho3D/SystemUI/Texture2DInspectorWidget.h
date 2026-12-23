@@ -21,10 +21,14 @@ public:
     Texture2DInspectorWidget(Context* context, const ResourceVector& resources);
     ~Texture2DInspectorWidget() override;
 
+    void RenderContent() override;
     bool CanSave() const override { return false; }
 
 private:
     static const ea::vector<PropertyDesc> properties;
 };
+
+/// Render read-only information about the textures. All resources must be textures.
+void RenderTextureInfo(const ResourceInspectorWidget::ResourceVector& resources);
 
 } // namespace Urho3D

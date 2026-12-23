@@ -119,11 +119,13 @@ TEST_CASE("ResourceCache prefers compressed textures with the same name")
     copy("UASTC.ktx2", compiled + "Foo.ktx2");
     sendFileChanged("Foo.ktx2");
     CHECK(image->GetWidth() != 3);
+    CHECK(image->GetAbsoluteFileName().ends_with("Foo.ktx2"));
     CHECK(cache->Exists("Foo.png"));
 
     fs->Delete(compiled + "Foo.ktx2");
     sendFileChanged("Foo.ktx2");
     CHECK(image->GetWidth() == 3);
+    CHECK(image->GetAbsoluteFileName().ends_with("Foo.png"));
 
     copy("UASTC.ktx2", compiled + "Foo.ktx2");
     fs->Delete(source + "Foo.png");

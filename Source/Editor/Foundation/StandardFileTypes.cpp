@@ -75,7 +75,7 @@ void Foundation_StandardFileTypes(Context* context, Project* project)
 
     project->AddAnalyzeFileCallback([](ResourceFileDescriptor& desc, const AnalyzeFileContext& ctx)
     {
-        if (desc.HasExtension({".dds", ".bmp", ".jpg", ".jpeg", ".tga", ".png"}))
+        if (desc.HasExtension({".basis", ".dds", ".ktx2", ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".webp", ".hdr"}))
         {
             desc.AddObjectType<Texture>();
             desc.AddObjectType<Texture2D>();

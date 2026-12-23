@@ -18,6 +18,7 @@
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Resource/XMLFile.h"
 #include "Urho3D/SystemUI/SystemUI.h"
+#include "Urho3D/SystemUI/Texture2DInspectorWidget.h"
 
 namespace Urho3D
 {
@@ -276,6 +277,7 @@ TextureCubeInspectorWidget::~TextureCubeInspectorWidget()
 void TextureCubeInspectorWidget::RenderContent()
 {
     BaseClassName::RenderContent();
+    RenderTextureInfo(GetResources());
 
     if (ui::Button("Generate Spherical Harmonics"))
     {

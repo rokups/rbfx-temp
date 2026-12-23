@@ -4,6 +4,7 @@
 
 #include "EditorApplication.h"
 
+#include "Assets/CompressTextureTransformer.h"
 #include "Assets/DilateTextureTransformer.h"
 #include "Assets/ModelImporter.h"
 #include "Foundation/AnimationViewTab.h"
@@ -85,6 +86,7 @@ EditorApplication::EditorApplication(Context* context)
     , editorPluginManager_(MakeShared<EditorPluginManager>(context_))
 {
     editorPluginManager_->AddPlugin("Assets.DilateTextureTransformer", &Assets_DilateTextureTransformer);
+    editorPluginManager_->AddPlugin("Assets.CompressTextureTransformer", &Assets_CompressTextureTransformer);
     editorPluginManager_->AddPlugin("Assets.ModelImporter", &Assets_ModelImporter);
 
     editorPluginManager_->AddPlugin("Foundation.StandardFileTypes", &Foundation_StandardFileTypes);

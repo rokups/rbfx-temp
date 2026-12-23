@@ -25,6 +25,9 @@ target_include_directories(EditorLibrary PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/Tools>
 )
 target_link_libraries (EditorLibrary PUBLIC Urho3D)
+target_link_libraries (EditorLibrary PRIVATE basisu_encoder)
+# A prebuilt ThirdParty package does not contain the encoder headers.
+target_include_directories (EditorLibrary SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/basis_universal/encoder)
 
 # Unless forbidden by the user, add Editor executable(s).
 set (EDITOR_TARGETS "")

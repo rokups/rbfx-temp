@@ -591,6 +591,8 @@ void AssetManager::UpdateTransformHierarchy()
             for (const AssetTransformerDependency& link : pipeline.dependencies_)
                 transformerHierarchy->AddDependency(link.class_, link.dependsOn_);
         }
+        // Compression must see the dilated pixels, whatever the order in the pipeline is.
+        transformerHierarchy->AddDependency("CompressTextureTransformer", "DilateTextureTransformer");
         transformerHierarchy->CommitDependencies();
     }
 }

@@ -4,6 +4,8 @@
 
 #include "Urho3D/SystemUI/Texture2DInspectorWidget.h"
 
+#include "Urho3D/Graphics/Texture2D.h"
+#include "Urho3D/RenderAPI/RenderAPIUtils.h"
 #include "Urho3D/SystemUI/SystemUI.h"
 
 namespace Urho3D
@@ -87,6 +89,34 @@ Texture2DInspectorWidget::Texture2DInspectorWidget(Context* context, const Resou
 
 Texture2DInspectorWidget::~Texture2DInspectorWidget()
 {
+}
+
+void Texture2DInspectorWidget::RenderContent()
+{
+    BaseClassName::RenderContent();
+    RenderTextureInfo(GetResources());
+}
+
+void RenderTextureInfo(const ResourceInspectorWidget::ResourceVector& resources)
+{
+    static const ea::pair<const char*, ea::string (*)(const Texture*)> rows[] = {
+        {"GPU Format",
+            [](const Texture* texture) { return ea::string{GetTextureFormatInfo(texture->GetFormat()).Name}; }},
+        {"Size", [](const Texture* texture) { return Format("{} x {}", texture->GetWidth(), texture->GetHeight()); }},
+        {"Mip Levels", [](const Texture* texture) { return Format("{}", texture->GetLevels()); }},
+        {"Loaded File", [](const Texture* texture) { return texture->GetAbsoluteFileName(); }},
+    };
+
+    for (const auto& [name, getter] : rows)
+    {
+        const ea::string value = getter(static_cast<const Texture*>(resources[0].Get()));
+        const bool isUndefined = ea::any_of(resources.begin() + 1, resources.end(),
+            [&, getter = getter](const Resource* resource)
+            { return value != getter(static_cast<const Texture*>(resource)); });
+
+        Widgets::ItemLabel(name, Widgets::GetItemLabelColor(isUndefined, true));
+        ui::TextWrapped("%s", value.c_str());
+    }
 }
 
 } // namespace Urho3D

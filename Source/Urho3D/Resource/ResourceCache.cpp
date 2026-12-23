@@ -285,7 +285,11 @@ bool ResourceCache::ReloadResource(Resource* resource)
     bool success = false;
     const AbstractFilePtr file = GetFile(GetSourceFileName(resource, resource->GetName()));
     if (file)
+    {
+        // A texture can reload from a different file than before.
+        resource->SetAbsoluteFileName(file->GetAbsoluteName());
         success = resource->Load(*(file.Get()));
+    }
 
     if (success)
     {
