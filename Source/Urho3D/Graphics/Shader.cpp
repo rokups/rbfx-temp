@@ -24,6 +24,8 @@ namespace Urho3D
 namespace
 {
 
+constexpr unsigned maxIncludeDepth = 32;
+
 ea::array<bool, 128> GenerateAllowedCharacterMask()
 {
     ea::array<bool, 128> result;
@@ -205,7 +207,7 @@ ShaderVariation* Shader::GetVariation(ShaderType type, ea::string_view defines)
     return variation;
 }
 
-void Shader::ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& source)
+bool Shader::ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& source, unsigned depth)
 {
     auto* cache = GetSubsystem<ResourceCache>();
     auto* vfs = GetSubsystem<VirtualFileSystem>();
@@ -239,6 +241,14 @@ void Shader::ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& 
         {
             ea::string includeFileName = GetPath(source.GetName()) + line.substr(9).replaced("\"", "").trimmed();
 
+            // Only an include cycle goes this deep. Stop all processing, a cycle can branch without end.
+            if (depth >= maxIncludeDepth)
+            {
+                URHO3D_LOGERROR("Include depth limit exceeded at '{}' in shader '{}'", includeFileName, GetName());
+                code += Format("#error Include depth limit exceeded at <{}>\n", includeFileName);
+                return false;
+            }
+
             // Add included code or error directive
             AbstractFilePtr includeFile = cache->GetFile(includeFileName);
             if (includeFile)
@@ -246,7 +256,8 @@ void Shader::ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& 
                 code += "/// ";
                 code += includeFile->GetAbsoluteName();
                 code += "\n";
-                ProcessSource(code, timeStamp, *includeFile);
+                if (!ProcessSource(code, timeStamp, *includeFile, depth + 1))
+                    return false;
             }
             else
                 code += Format("#error Missing include file <{}>\n", includeFileName);
@@ -277,6 +288,7 @@ void Shader::ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& 
 
     // Finally insert an empty line to mark the space between files
     code += "\n";
+    return true;
 }
 
 void Shader::RefreshMemoryUse()

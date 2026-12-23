@@ -52,8 +52,8 @@ public:
 private:
     using ShaderVariationKey = ea::pair<ShaderType, StringHash>;
 
-    /// Process source code and include files. Return true if successful.
-    void ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& source);
+    /// Process source code and include files. Return false if the includes are nested too deep.
+    bool ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& source, unsigned depth = 0);
     /// Recalculate the memory used by the shader.
     void RefreshMemoryUse();
 
