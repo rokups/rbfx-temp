@@ -281,7 +281,7 @@ int TetrahedralMesh::SolveCubicEquation(double result[], double a, double b, dou
     double r = (a * (2 * a2 - 9 * b) + 27 * c) / 54;
     double r2 = r * r;
     double q3 = q * q * q;
-    if (r2 <= (q3 + eps))
+    if (q > 0 && r2 <= q3 * (1 + eps))
     {
         double t = r / std::sqrt(q3);
         if (t < -1)
