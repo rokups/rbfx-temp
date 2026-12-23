@@ -62,7 +62,8 @@ URHO3D_API ea::string SubstringUTF8(const ea::string_view& string, unsigned pos,
 /// Encode Unicode character to UTF8. Pointer will be incremented.
 URHO3D_API void EncodeUTF8(char*& dest, unsigned unicodeChar);
 /// Decode Unicode character from UTF8. Pointer will be incremented.
-URHO3D_API unsigned DecodeUTF8(const char*& src);
+/// Pointer does not pass `end`. Without `end`, the input must be null-terminated.
+URHO3D_API unsigned DecodeUTF8(const char*& src, const char* end = nullptr);
 /// Encode Unicode character to UTF16. Pointer will be incremented.
 URHO3D_API void EncodeUTF16(WideChar*& dest, unsigned unicodeChar);
 /// Decode Unicode character from UTF16. Pointer will be incremented.

@@ -25,3 +25,16 @@ TEST_CASE("Compare handles shared storage and empty strings")
     CHECK(Compare("", "") == 0);
     CHECK(Compare("", "a") < 0);
 }
+
+TEST_CASE("UTF-8 decode stops at the end of a view")
+{
+    // The view cuts the two-byte character
+    const ea::string_view view{"a\xc3\xa9", 2};
+    CHECK(LengthUTF8(view) == 2);
+
+    unsigned byteOffset = 1;
+    CHECK(NextUTF8Char(view, byteOffset) == '?');
+    CHECK(byteOffset == 2);
+    CHECK(NextUTF8Char(view, byteOffset) == 0);
+    CHECK(byteOffset == 2);
+}

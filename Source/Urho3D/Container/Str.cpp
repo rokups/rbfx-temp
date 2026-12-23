@@ -47,7 +47,7 @@ unsigned LengthUTF8(const ea::string_view& string)
 
     while (src < string.end())
     {
-        DecodeUTF8(src);
+        DecodeUTF8(src, string.end());
         ++ret;
     }
 
@@ -77,7 +77,7 @@ unsigned NextUTF8Char(const ea::string_view& string, unsigned& byteOffset)
         return ea::string::npos;
 
     const char* src = string.data() + byteOffset;
-    unsigned ret = DecodeUTF8(src);
+    unsigned ret = DecodeUTF8(src, string.data() + string.size());
     byteOffset = (unsigned)(src - string.data());
 
     return ret;
@@ -200,11 +200,11 @@ void EncodeUTF8(char*& dest, unsigned unicodeChar)
     }
 }
 
-#define GET_NEXT_CONTINUATION_BYTE(ptr) *(ptr); if ((unsigned char)*(ptr) < 0x80 || (unsigned char)*(ptr) >= 0xc0) return '?'; else ++(ptr);
+#define GET_NEXT_CONTINUATION_BYTE(ptr) (ptr) != end ? *(ptr) : 0; if ((ptr) == end || (unsigned char)*(ptr) < 0x80 || (unsigned char)*(ptr) >= 0xc0) return '?'; else ++(ptr);
 
-unsigned DecodeUTF8(const char*& src)
+unsigned DecodeUTF8(const char*& src, const char* end)
 {
-    if (src == nullptr)
+    if (src == nullptr || (end && src >= end))
         return 0;
 
     unsigned char char1 = *src++;
@@ -212,7 +212,7 @@ unsigned DecodeUTF8(const char*& src)
     // Check if we are in the middle of a UTF8 character
     if (char1 >= 0x80 && char1 < 0xc0)
     {
-        while ((unsigned char)*src >= 0x80 && (unsigned char)*src < 0xc0)
+        while (src != end && (unsigned char)*src >= 0x80 && (unsigned char)*src < 0xc0)
             ++src;
         return '?';
     }
