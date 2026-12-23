@@ -838,11 +838,12 @@ void ResourceCache::Scan(ea::vector<ea::string>& result, const ea::string& pathN
 
     const bool recursive = flags.Test(SCAN_RECURSIVE);
     const ea::string filterExtension = GetExtensionFromFilter(filter);
+    const ea::string path = RemoveTrailingSlash(pathName);
     for (const auto& [_, group] : resourceGroups_)
     {
         for (const auto& [_, resource] : group.resources_)
         {
-            if (!MatchFileName(resource->GetName(), pathName, filterExtension, recursive))
+            if (!MatchFileName(resource->GetName(), path, filterExtension, recursive))
                 continue;
 
             const FileIdentifier resourceName = FileIdentifier::FromUri(resource->GetName());

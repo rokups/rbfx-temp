@@ -290,3 +290,19 @@ TEST_CASE("ResourceCache loads resources with dependencies in background")
 }
 
 } // namespace Tests
+
+TEST_CASE("ResourceCache scan with a final slash lists manual resources")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto resourceCache = context->GetSubsystem<ResourceCache>();
+
+    auto resource = MakeShared<XMLFile>(context);
+    resource->SetName("ManualScan/File.xml");
+    REQUIRE(resourceCache->AddManualResource(resource));
+
+    ea::vector<ea::string> result;
+    resourceCache->Scan(result, "ManualScan/", "*.xml", SCAN_FILES);
+    CHECK(result == ea::vector<ea::string>{"File.xml"});
+
+    resourceCache->ReleaseResource("ManualScan/File.xml", true);
+}
