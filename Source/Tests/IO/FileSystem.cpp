@@ -4,7 +4,10 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
+
+#include <filesystem>
 
 TEST_CASE("ResolvePath handles /")
 {
@@ -50,3 +53,23 @@ TEST_CASE("ResolvePath handles .")
     // Eliminate trailing dot
     CHECK(ResolvePath("bla/.") == "bla");
 }
+
+#ifndef _WIN32
+TEST_CASE("RemoveDir does not follow symbolic links")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string root = fs->GetTemporaryDir() + "rbfx-test-remove-dir/";
+    fs->RemoveDir(root, true);
+    fs->CreateDirsRecursive(root + "shared");
+    fs->CreateDirsRecursive(root + "deleted");
+    File(context, root + "shared/file.txt", FILE_WRITE).WriteString("data");
+    std::filesystem::create_directory_symlink((root + "shared").c_str(), (root + "deleted/link").c_str());
+
+    CHECK(fs->RemoveDir(root + "deleted", true));
+    CHECK_FALSE(fs->DirExists(root + "deleted"));
+    CHECK(fs->FileExists(root + "shared/file.txt"));
+
+    fs->RemoveDir(root, true);
+}
+#endif

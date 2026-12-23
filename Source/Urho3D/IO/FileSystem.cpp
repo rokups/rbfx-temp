@@ -1447,6 +1447,26 @@ bool FileSystem::RemoveDir(const ea::string& directoryIn, bool recursive)
 {
     ea::string directory = AddTrailingSlash(directoryIn);
 
+    // Remove a link to a folder, never the content of its target
+    if (recursive && CheckAccess(directory))
+    {
+        const ea::string link = RemoveTrailingSlash(directory);
+#ifdef _WIN32
+        WIN32_FIND_DATAW data{};
+        const HANDLE handle = FindFirstFileW(GetWideNativePath(link).c_str(), &data);
+        if (handle != INVALID_HANDLE_VALUE)
+        {
+            FindClose(handle);
+            if ((data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(data.dwReserved0))
+                return RemoveDirectoryW(GetWideNativePath(link).c_str()) != 0;
+        }
+#else
+        struct stat st{};
+        if (lstat(GetNativePath(link).c_str(), &st) == 0 && S_ISLNK(st.st_mode))
+            return unlink(GetNativePath(link).c_str()) == 0;
+#endif
+    }
+
     if (!DirExists(directory))
         return false;
 
