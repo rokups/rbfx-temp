@@ -101,3 +101,17 @@ TEST_CASE("Async commands keep their arguments and have unique IDs")
     CHECK(finished.size() == 2);
 }
 #endif
+
+#ifndef _WIN32
+TEST_CASE("SystemRun does not spin while it waits for output")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    ea::string output;
+    const std::clock_t start = std::clock();
+    CHECK(fs->SystemRun("/bin/sh", {"-c", "sleep 1; echo text"}, output) == 0);
+    CHECK(std::clock() - start < CLOCKS_PER_SEC / 2);
+    CHECK(output == "text\n");
+}
+#endif

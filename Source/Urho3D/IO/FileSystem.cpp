@@ -9,6 +9,7 @@
 #include "Urho3D/Core/CoreEvents.h"
 #include "Urho3D/Core/StopToken.h"
 #include "Urho3D/Core/Thread.h"
+#include "Urho3D/Core/Timer.h"
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Engine/EngineEvents.h"
 #include "Urho3D/IO/File.h"
@@ -148,6 +149,9 @@ std::future<ea::string> ReadFileAsync(FileDescriptor fileHandle, StopToken& stop
         char buf[1024];
         while (true)
         {
+            // Check before the read, so that output written just before the stop is not lost
+            const bool stopped = stopToken.IsStopped();
+
             // Stop on error
 #ifdef _WIN32
             DWORD bytesRead = 0;
@@ -158,7 +162,7 @@ std::future<ea::string> ReadFileAsync(FileDescriptor fileHandle, StopToken& stop
             }
 
             // Stop on EOF if stop was requested
-            if (bytesRead == 0 && stopToken.IsStopped())
+            if (bytesRead == 0 && stopped)
                 break;
 #else
             ssize_t bytesRead = read(fileHandle, buf, sizeof(buf));
@@ -169,12 +173,14 @@ std::future<ea::string> ReadFileAsync(FileDescriptor fileHandle, StopToken& stop
             }
 
             // Stop on EOF if stop was requested
-            if (bytesRead <= 0 && stopToken.IsStopped())
+            if (bytesRead <= 0 && stopped)
                 break;
 #endif
 
             if (bytesRead > 0)
                 result.append(buf, static_cast<unsigned>(bytesRead));
+            else
+                Time::Sleep(1); // The pipe does not block, do not spin while it is empty
         }
         return result;
     });
