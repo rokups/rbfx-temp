@@ -228,7 +228,7 @@ void Texture::SetParameters(const XMLElement& element)
         if (name == "address")
         {
             ea::string coord = paramElem.GetAttributeLower("coord");
-            if (coord.length() >= 1)
+            if (coord.length() >= 1 && coord[0] >= 'u' && coord[0] <= 'w')
             {
                 auto coordIndex = (TextureCoordinate)(coord[0] - 'u');
                 ea::string mode = paramElem.GetAttributeLower("mode");
