@@ -423,3 +423,17 @@ TEST_CASE("Compressed subimage holds all pixels of the region")
 }
 
 } // namespace Tests
+
+namespace Tests
+{
+
+TEST_CASE("Inverted subimage region is rejected")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Image image(context);
+    image.SetSize(8, 8, 4);
+    CHECK_FALSE(image.GetSubimage(IntRect(4, 4, 0, 0)));
+    CHECK_FALSE(image.SetSubimage(&image, IntRect(4, 4, 0, 0)));
+}
+
+} // namespace Tests

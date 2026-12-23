@@ -1839,7 +1839,7 @@ SharedPtr<Image> Image::GetSubimage(const IntRect& rect) const
         return nullptr;
     }
 
-    if (rect.left_ < 0 || rect.top_ < 0 || rect.right_ > width_ || rect.bottom_ > height_ || !rect.Width() || !rect.Height())
+    if (rect.left_ < 0 || rect.top_ < 0 || rect.right_ > width_ || rect.bottom_ > height_ || rect.Width() <= 0 || rect.Height() <= 0)
     {
         URHO3D_LOGERROR("Can not get subimage from image " + GetName() + " with invalid region");
         return nullptr;
@@ -2104,7 +2104,7 @@ bool Image::SetSubimage(const Image* image, const IntRect& rect)
         return false;
     }
 
-    if (rect.left_ < 0 || rect.top_ < 0 || rect.right_ > width_ || rect.bottom_ > height_ || !rect.Width() || !rect.Height())
+    if (rect.left_ < 0 || rect.top_ < 0 || rect.right_ > width_ || rect.bottom_ > height_ || rect.Width() <= 0 || rect.Height() <= 0)
     {
         URHO3D_LOGERROR("Can not set subimage in image " + GetName() + " with invalid region");
         return false;
