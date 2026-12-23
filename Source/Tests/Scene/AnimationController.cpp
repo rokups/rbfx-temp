@@ -839,3 +839,20 @@ TEST_CASE("AnimationController merges result in smooth transition")
 
     animationController2->Update(0.25);
 }
+
+TEST_CASE("Animation fade-in survives a zero time step")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animation = CreateTestTranslateXAnimation(context);
+
+    auto scene = MakeShared<Scene>(context);
+    auto animationController = scene->CreateChild("Node")->CreateComponent<AnimationController>();
+    animationController->PlayNew(AnimationParameters{animation}.Looped().KeepOnZeroWeight(false), 0.3f);
+    animationController->UpdatePose();
+    REQUIRE(animationController->GetNumAnimations() == 1);
+
+    animationController->Update(0.3f);
+    animationController->Stop(animation, 0.3f);
+    animationController->Update(0.3f);
+    REQUIRE(animationController->GetNumAnimations() == 0);
+}

@@ -1183,7 +1183,8 @@ void AnimationController::ApplyInstanceRemoval(AnimationParameters& params, bool
 {
     if (params.removeOnCompletion_ && params.autoFadeOutTime_ == 0.0f && isCompleted)
         params.removed_ = true;
-    if (params.removeOnZeroWeight_ && params.weight_ < M_LARGE_EPSILON)
+    // A fade-in starts at zero weight, so the target weight must be zero too
+    if (params.removeOnZeroWeight_ && params.weight_ < M_LARGE_EPSILON && params.targetWeight_ < M_LARGE_EPSILON)
         params.removed_ = true;
 }
 
