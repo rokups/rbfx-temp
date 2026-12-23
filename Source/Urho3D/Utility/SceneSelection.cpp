@@ -105,6 +105,7 @@ void SceneSelection::Load(Scene* scene, const PackedSceneSelection& packedSelect
     {
         if (WeakPtr<Node> node{scene->GetNode(nodeId)})
         {
+            objects_.insert(node);
             nodesAndScenes_.emplace(node);
             if (node != scene)
                 nodes_.emplace(node);
@@ -114,7 +115,10 @@ void SceneSelection::Load(Scene* scene, const PackedSceneSelection& packedSelect
     for (unsigned componentId : packedSelection.componentIds_)
     {
         if (WeakPtr<Component> component{scene->GetComponent(componentId)})
+        {
+            objects_.insert(component);
             components_.emplace(component);
+        }
     }
 
     activeNodeOrScene_ = packedSelection.activeNodeOrSceneId_ != 0

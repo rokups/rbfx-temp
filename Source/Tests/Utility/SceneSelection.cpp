@@ -1,0 +1,25 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/Graphics/Light.h>
+#include <Urho3D/Scene/Scene.h>
+#include <Urho3D/Utility/SceneSelection.h>
+
+TEST_CASE("Scene selection keeps the selected objects after load")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Node");
+    Component* component = scene->CreateChild("Other")->CreateComponent<Light>();
+
+    SceneSelection source;
+    source.SetSelected(node, true);
+    source.SetSelected(component, true);
+
+    SceneSelection target;
+    target.Load(scene, source.Pack());
+    CHECK(target.IsSelected(static_cast<Object*>(node)));
+    CHECK(target.IsSelected(static_cast<Object*>(component)));
+}
