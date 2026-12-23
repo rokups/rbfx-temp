@@ -32,6 +32,7 @@ namespace Urho3D
 
 static const float DEFAULT_OCTREE_SIZE = 1000.0f;
 static const int DEFAULT_OCTREE_LEVELS = 8;
+static const int MAX_OCTREE_LEVELS = 16;
 
 inline bool CompareRayQueryResults(const RayQueryResult& lhs, const RayQueryResult& rhs)
 {
@@ -453,7 +454,8 @@ void Octree::SetSize(const BoundingBox& box, unsigned numLevels)
 
     worldBoundingBox_ = box;
     rootOctant_.SetRootSize(box);
-    numLevels_ = Max(numLevels, 1U);
+    // The attribute is signed, so a negative value arrives as a large number
+    numLevels_ = Clamp(static_cast<int>(numLevels), 1, MAX_OCTREE_LEVELS);
 }
 
 void Octree::Update(const FrameInfo& frame)

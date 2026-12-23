@@ -171,3 +171,14 @@ TEST_CASE("Removed drawables leave the octree update queue")
     CHECK(drawables[2]->numUpdates_ == 1);
     CHECK(drawables[3]->numUpdates_ == 0);
 }
+
+TEST_CASE("Octree clamps the number of levels")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto octree = scene->CreateComponent<Octree>();
+
+    octree->SetAttribute("Number of Levels", -1);
+    octree->ApplyAttributes();
+    CHECK(octree->GetNumLevels() == 1);
+}
