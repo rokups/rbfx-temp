@@ -54,3 +54,18 @@ TEST_CASE("AnimationController sends trigger events")
 
     CHECK(numTriggers == 1);
 }
+
+TEST_CASE("AnimationParameters keep the start bone when serialized")
+{
+    for (const char* startBone : {"", "Spine"})
+    {
+        AnimationParameters params{static_cast<Animation*>(nullptr)};
+        params.StartBone(startBone);
+
+        VectorBuffer buffer;
+        params.Serialize(buffer);
+        buffer.Seek(0);
+
+        CHECK(AnimationParameters::Deserialize(nullptr, buffer).startBone_ == startBone);
+    }
+}

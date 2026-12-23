@@ -328,7 +328,7 @@ void AnimationParameters::Serialize(Serializer& dest) const
     flags.Set(AnimationParameterMask::RemoveOnCompletion, removeOnCompletion_);
     flags.Set(AnimationParameterMask::Layer, layer_ != 0);
     flags.Set(AnimationParameterMask::Additive, blendMode_ == ABM_ADDITIVE);
-    flags.Set(AnimationParameterMask::StartBone, startBone_.empty());
+    flags.Set(AnimationParameterMask::StartBone, !startBone_.empty());
     flags.Set(AnimationParameterMask::AutoFadeOutTime, autoFadeOutTime_ != 0.0f);
     flags.Set(AnimationParameterMask::Time, time_.Value() != 0.0f);
     flags.Set(AnimationParameterMask::MinTime, time_.Min() != 0.0f);
