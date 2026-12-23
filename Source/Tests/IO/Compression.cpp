@@ -57,3 +57,29 @@ TEST_CASE("Damaged compressed package fails to read")
     file.Close();
     fs->Delete(fileName);
 }
+
+TEST_CASE("PackageFile finds files in a search from the package root")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+    const ea::string fileName = fs->GetTemporaryDir() + "rbfx-test-scan.pak";
+
+    VectorBuffer data;
+    data.WriteFileID("UPAK");
+    data.WriteUInt(1); // Number of files
+    data.WriteUInt(0); // Checksum
+    data.WriteString("folder/file.txt");
+    data.WriteUInt(data.GetSize() + 3 * sizeof(unsigned));
+    data.WriteUInt(0); // Size
+    data.WriteUInt(0);
+    File(context, fileName, FILE_WRITE).Write(data.GetData(), data.GetSize());
+
+    auto package = MakeShared<PackageFile>(context);
+    REQUIRE(package->Open(fileName));
+    StringVector result;
+    package->Scan(result, "", "*.txt", SCAN_FILES | SCAN_RECURSIVE);
+    CHECK(result == StringVector{"folder/file.txt"});
+
+    package = nullptr;
+    fs->Delete(fileName);
+}

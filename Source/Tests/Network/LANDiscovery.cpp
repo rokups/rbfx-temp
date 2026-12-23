@@ -1,0 +1,55 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/Core/CoreEvents.h>
+#include <Urho3D/IO/VectorBuffer.h>
+#include <Urho3D/Network/LANDiscoveryManager.h>
+#include <Urho3D/Network/NetworkEvents.h>
+#include <Urho3D/Scene/Node.h>
+
+// The test sends raw datagrams with POSIX sockets.
+#ifndef _WIN32
+
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+TEST_CASE("LANDiscoveryManager reports each host")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const unsigned short port = 27640;
+
+    auto discovery = MakeShared<LANDiscoveryManager>(context);
+    discovery->SetBroadcastTimeMs(0);
+    REQUIRE(discovery->Start(port, LANDiscoveryMode::Local));
+
+    ea::vector<ea::string> hosts;
+    auto listener = MakeShared<Node>(context);
+    listener->SubscribeToEvent(E_NETWORKHOSTDISCOVERED, [&](VariantMap& args)
+    {
+        hosts.push_back(args[NetworkHostDiscovered::P_BEACON].GetVariantMap().at("name").GetString());
+    });
+
+    VectorBuffer beacon;
+    beacon.WriteStringHash("rbfx-LANDiscovery-v1");
+    beacon.WriteVariantMap(VariantMap{{"name", "host"}});
+
+    const int sender = socket(AF_INET, SOCK_DGRAM, 0);
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = htons(port);
+    REQUIRE(sendto(sender, beacon.GetData(), beacon.GetSize(), 0, reinterpret_cast<sockaddr*>(&address),
+        sizeof(address)) == static_cast<ssize_t>(beacon.GetSize()));
+
+    discovery->SendEvent(E_UPDATE);
+    CHECK(hosts == ea::vector<ea::string>{"host"});
+
+    close(sender);
+    discovery->Stop();
+}
+
+#endif
