@@ -997,8 +997,8 @@ ea::string FileSystem::GetProgramFileName() const
     memset(exeName, 0, MAX_PATH);
     pid_t pid = getpid();
     ea::string link(ea::string::CtorSprintf{}, "/proc/%d/exe", pid);
-    readlink(link.c_str(), exeName, MAX_PATH);
-    return ea::string(exeName);
+    const ssize_t length = readlink(link.c_str(), exeName, MAX_PATH - 1);
+    return ea::string(exeName, length > 0 ? static_cast<unsigned>(length) : 0);
 #endif
     return "";
 }
