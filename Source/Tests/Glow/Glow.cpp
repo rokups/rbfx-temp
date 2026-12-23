@@ -9,6 +9,11 @@
 
 #if URHO3D_GLOW
 
+#include <Urho3D/Glow/BakedLightCache.h>
+#include <Urho3D/Glow/IncrementalLightBaker.h>
+#include <Urho3D/Graphics/GlobalIllumination.h>
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
 #include <Urho3D/Math/TetrahedralMesh.h>
@@ -355,6 +360,29 @@ TEST_CASE("LOD geometry gets indirect light in a scene without light probes")
         LightProbeCollectionBakedData{}, *raytracerScene, {M_MAX_UNSIGNED, 1}, {});
     bakedIndirect.NormalizeLight();
     CHECK(bakedIndirect.light_[0].x_ > 0.9f);
+}
+
+TEST_CASE("Light bake keeps the old probe data until the new data exists")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fileSystem = context->GetSubsystem<FileSystem>();
+    const ea::string directory = fileSystem->GetTemporaryDir() + "rbfx-glow-test/";
+    REQUIRE(fileSystem->CreateDirsRecursive(directory));
+    File(context, directory + "GI.bin", FILE_WRITE).WriteString("old");
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    scene->CreateComponent<GlobalIllumination>();
+
+    LightBakingSettings settings;
+    settings.incremental_.outputDirectory_ = "file://" + directory;
+    DefaultBakedSceneCollector collector;
+    BakedLightMemoryCache cache;
+    IncrementalLightBaker baker;
+    REQUIRE(baker.Initialize(settings, scene, &collector, &cache));
+    CHECK(File(context, directory + "GI.bin", FILE_READ).ReadString() == "old");
+
+    fileSystem->RemoveDir(directory, true);
 }
 
 #endif

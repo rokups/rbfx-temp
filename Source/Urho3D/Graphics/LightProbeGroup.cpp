@@ -14,6 +14,8 @@
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Scene/Node.h"
 #include "Urho3D/Scene/Scene.h"
+#include "Urho3D/IO/TemporaryFile.h"
+#include "Urho3D/IO/VirtualFileSystem.h"
 
 namespace Urho3D
 {
@@ -162,10 +164,17 @@ bool LightProbeGroup::SaveLightProbesBakedData(Context* context, const FileIdent
     if (!bakedDataFile.SaveObject("LightProbesBakedData", copy))
         return false;
 
-    if (!bakedDataFile.SaveFile(fileName))
+    // Write aside first, so that a failure keeps the previous bake
+    const FileIdentifier tempFileName{fileName.scheme_, fileName.fileName_ + ".tmp"};
+    const bool saved = bakedDataFile.SaveFile(tempFileName);
+
+    const ea::string tempPath =
+        context->GetSubsystem<VirtualFileSystem>()->GetAbsoluteNameFromIdentifier(tempFileName);
+    if (tempPath.empty())
         return false;
 
-    return true;
+    return CommitTemporaryFile(context->GetSubsystem<FileSystem>(), saved, tempPath,
+        tempPath.substr(0, tempPath.length() - 4));
 }
 
 void LightProbeGroup::ArrangeLightProbesInVolume()

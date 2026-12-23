@@ -779,7 +779,9 @@ bool FileSystem::Rename(const ea::string& srcFileName, const ea::string& destFil
 #ifdef UWP
     return false;
 #elif defined(_WIN32)
-    return MoveFileW(GetWideNativePath(srcFileName).c_str(), GetWideNativePath(destFileName).c_str()) != 0;
+    // Replace an existing file as POSIX rename does. MoveFileW also copies between volumes, keep that.
+    return MoveFileExW(GetWideNativePath(srcFileName).c_str(), GetWideNativePath(destFileName).c_str(),
+        MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) != 0;
 #else
     return rename(GetNativePath(srcFileName).c_str(), GetNativePath(destFileName).c_str()) == 0;
 #endif

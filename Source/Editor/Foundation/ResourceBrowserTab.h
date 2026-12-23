@@ -43,7 +43,7 @@ public:
 
     Selection GetSelection() const;
     void SetSelection(const Selection& selection);
-    void RenameOrMove(const ea::string& oldFileName, const ea::string& newFileName,
+    bool RenameOrMove(const ea::string& oldFileName, const ea::string& newFileName,
         const ea::string& oldResourceName, const ea::string& newResourceName, bool suppressUndo = false);
 
     /// Commands

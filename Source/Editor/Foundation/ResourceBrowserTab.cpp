@@ -1317,18 +1317,19 @@ void ResourceBrowserTab::RenameEntry(const FileSystemEntry& entry, const ea::str
 {
     const ea::string newFileName = GetPath(entry.absolutePath_) + newName;
     const ea::string newResourceName = GetPath(entry.resourceName_) + newName;
-    RenameOrMove(entry.absolutePath_, newFileName, entry.resourceName_, newResourceName);
+    if (!RenameOrMove(entry.absolutePath_, newFileName, entry.resourceName_, newResourceName))
+        return;
 
     const auto [_, satelliteDirectory] = IsCompositeFile(entry);
     if (satelliteDirectory && !IsEntryFromCache(*satelliteDirectory))
         RenameEntry(*satelliteDirectory, newName + satelliteDirectoryExtension);
 }
 
-void ResourceBrowserTab::RenameOrMove(const ea::string& oldFileName, const ea::string& newFileName,
+bool ResourceBrowserTab::RenameOrMove(const ea::string& oldFileName, const ea::string& newFileName,
     const ea::string& oldResourceName, const ea::string& newResourceName, bool suppressUndo)
 {
     if (oldFileName == newFileName)
-        return;
+        return true;
 
     auto fs = GetSubsystem<FileSystem>();
     auto project = GetProject();
@@ -1337,6 +1338,18 @@ void ResourceBrowserTab::RenameOrMove(const ea::string& oldFileName, const ea::s
     const unsigned newRootIndex = GetRootIndex(newFileName).value_or(0);
 
     const bool isFile = fs->FileExists(oldFileName);
+
+    // Rename replaces an existing file, do not lose it. A change of case is not another file on these platforms.
+#if defined(_WIN32) || defined(__APPLE__)
+    const bool sameFile = oldFileName.comparei(newFileName) == 0;
+#else
+    const bool sameFile = false;
+#endif
+    if (!sameFile && (fs->FileExists(newFileName) || fs->DirExists(newFileName)))
+    {
+        URHO3D_LOGERROR("Cannot rename '{}', '{}' already exists", oldFileName, newFileName);
+        return false;
+    }
 
     const bool renamed = fs->Rename(oldFileName, newFileName);
     if (renamed)
@@ -1358,6 +1371,7 @@ void ResourceBrowserTab::RenameOrMove(const ea::string& oldFileName, const ea::s
             undoManager->PushAction(action);
         }
     }
+    return renamed;
 }
 
 void ResourceBrowserTab::DeleteEntry(const FileSystemEntry& entry)

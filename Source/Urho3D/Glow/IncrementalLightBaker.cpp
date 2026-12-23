@@ -106,14 +106,15 @@ struct IncrementalLightBaker::Impl
         auto gi = scene_->GetComponent<GlobalIllumination>();
         const FileIdentifier giFileName = outputDirectory_ + settings_.incremental_.giDataFileName_;
 
+        // Keep the old data until the new light probes are compiled
+        auto vfs = context_->GetSubsystem<VirtualFileSystem>();
         BinaryFile file(context_);
-        if (!file.SaveFile(giFileName))
+        if (!vfs->Exists(giFileName) && !file.SaveFile(giFileName))
         {
             URHO3D_LOGERROR("Cannot allocate GI data file at '{}'", giFileName.ToUri());
             return false;
         }
 
-        auto vfs = context_->GetSubsystem<VirtualFileSystem>();
         const FileIdentifier giResourceName = vfs->GetCanonicalIdentifier(giFileName);
         gi->SetFileRef({BinaryFile::GetTypeStatic(), giResourceName.ToUri()});
 

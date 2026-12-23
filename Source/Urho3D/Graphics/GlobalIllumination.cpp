@@ -14,6 +14,7 @@
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Scene/Scene.h"
 #include "Urho3D/Scene/SceneEvents.h"
+#include "Urho3D/IO/TemporaryFile.h"
 
 namespace Urho3D
 {
@@ -95,11 +96,13 @@ void GlobalIllumination::CompileLightProbes()
     // Collect light probes
     LightProbeCollection collection;
     LightProbeGroup::CollectLightProbes(GetScene(), collection, &lightProbesBakedData_, true /*reload*/);
-    if (collection.Empty())
+    // Without probes, empty data replaces the old data in the file
+    if (collection.Empty() && fileRef_.name_.empty())
         return;
 
     // Add padding to avoid vertex collision
-    lightProbesMesh_.Define(collection.worldPositions_);
+    if (!collection.Empty())
+        lightProbesMesh_.Define(collection.worldPositions_);
 
     // Store in file
     auto cache = context_->GetSubsystem<ResourceCache>();
@@ -123,7 +126,9 @@ void GlobalIllumination::CompileLightProbes()
         return;
     }
 
-    if (!file->SaveFile(file->GetAbsoluteFileName()))
+    const ea::string fileName = file->GetAbsoluteFileName();
+    const bool saved = file->SaveFile(fileName + ".tmp");
+    if (!CommitTemporaryFile(GetSubsystem<FileSystem>(), saved, fileName + ".tmp", fileName))
     {
         URHO3D_LOGERROR("Cannot save Global Illumination data: cannot save file");
         return;

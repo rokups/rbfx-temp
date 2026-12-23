@@ -53,7 +53,7 @@ public:
     bool SystemOpen(const ea::string& fileName, const ea::string& mode = EMPTY_STRING);
     /// Copy a file. Return true if successful.
     bool Copy(const ea::string& srcFileName, const ea::string& destFileName);
-    /// Rename a file. Return true if successful.
+    /// Rename a file. Replace an existing destination file. Return true if successful.
     bool Rename(const ea::string& srcFileName, const ea::string& destFileName);
     /// Delete a file. Return true if successful.
     bool Delete(const ea::string& fileName);
