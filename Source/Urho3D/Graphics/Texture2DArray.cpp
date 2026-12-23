@@ -75,11 +75,19 @@ bool Texture2DArray::BeginLoad(Deserializer& source)
         if (GetPath(name).empty())
             name = texPath + name;
 
+        // Store the dependency first, so that a fixed file reloads the texture
+        cache->StoreResourceDependency(this, name);
+
         const auto loadImage = cache->GetTempResource<Image>(name);
+        if (!loadImage)
+        {
+            loadImages_.clear();
+            loadParameters_.Reset();
+            return false;
+        }
+
         loadImage->SetMipMapParams(mipMapParams);
         loadImages_.push_back(loadImage);
-
-        cache->StoreResourceDependency(this, name);
 
         layerElem = layerElem.GetNext("layer");
     }
