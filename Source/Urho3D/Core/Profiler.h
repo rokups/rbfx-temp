@@ -29,7 +29,7 @@ void SetProfilerThreadName(const char* name);
 #define URHO3D_PROFILE_ZONENAME(txt, len)           ZoneName(txt, len)
 #if URHO3D_PROFILING
 #   define URHO3D_PROFILE_SRC_LOCATION(title)       [] () -> const tracy::SourceLocationData* { static const tracy::SourceLocationData srcloc { nullptr, title, __FILE__, __LINE__, 0 }; return &srcloc; }()
-#   define URHO3D_PROFILE_MUTEX(name)               ProfiledMutex name{URHO3D_PROFILE_SRC_LOCATION_DATA(#name)}
+#   define URHO3D_PROFILE_MUTEX(name)               ProfiledMutex name{URHO3D_PROFILE_SRC_LOCATION(#name)}
 #else
 #   define URHO3D_PROFILE_SRC_LOCATION_DATA(title)
 #   define URHO3D_PROFILE_MUTEX(name)               Mutex name{}
