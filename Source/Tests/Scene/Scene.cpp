@@ -195,6 +195,16 @@ TEST_CASE("Failed async scene load does not stay in the loading state")
     CHECK_FALSE(scene->IsAsyncLoading());
 }
 
+TEST_CASE("Scene LoadXML returns false for invalid legacy XML")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto guard = Tests::MakeScopedReflection<Tests::RegisterObject<FailingComponent>>(context);
+    MemoryBuffer xml{R"(<scene><component type="FailingComponent"/></scene>)"};
+
+    auto scene = MakeShared<Scene>(context);
+    CHECK_FALSE(scene->LoadXML(xml));
+}
+
 TEST_CASE("Unknown component keeps its data on save")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

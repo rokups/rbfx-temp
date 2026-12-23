@@ -311,9 +311,9 @@ bool Scene::LoadXML(const XMLElement& source)
             FinishLoading(nullptr);
             return true;
         }
-        throw ArchiveException("Cannot load Scene from legacy XML format");
+        URHO3D_LOGERROR("Cannot load Scene from legacy XML format");
+        return false;
     }
-    return false;
 }
 
 bool Scene::LoadJSON(const JSONValue& source)
