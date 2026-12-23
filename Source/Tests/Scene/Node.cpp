@@ -234,3 +234,15 @@ TEST_CASE("Component list may change while node is enabled or disabled")
     CHECK_FALSE(node->HasComponent<SelfRemovingComponent>());
     CHECK(node->GetNumComponents() == 64);
 }
+
+TEST_CASE("Node is not cloned into itself or its descendant")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Node");
+    Node* child = node->CreateChild("Child");
+
+    CHECK(!node->Clone(node));
+    CHECK(!node->Clone(child));
+    CHECK(node->GetNumChildren() == 1);
+}

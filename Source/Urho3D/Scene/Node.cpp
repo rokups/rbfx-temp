@@ -1236,6 +1236,13 @@ Node* Node::Clone(Node* parent)
         return nullptr;
     }
 
+    // The clone would copy itself without end
+    if (destination == this || destination->IsChildOf(this))
+    {
+        URHO3D_LOGERROR("Can not clone node into itself or into its descendant");
+        return nullptr;
+    }
+
     URHO3D_PROFILE("CloneNode");
 
     SceneResolver resolver;
