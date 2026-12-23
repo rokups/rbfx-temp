@@ -8,6 +8,7 @@
 #include <EASTL/sort.h>
 
 #include "Urho3D/Core/Context.h"
+#include "Urho3D/Core/Mutex.h"
 #include "Urho3D/Graphics/Graphics.h"
 #include "Urho3D/Graphics/Shader.h"
 #include "Urho3D/Graphics/ShaderVariation.h"
@@ -25,6 +26,9 @@ namespace
 {
 
 constexpr unsigned maxIncludeDepth = 32;
+
+/// Protects Shader::fileToIndexMapping, shaders can load on worker threads.
+Mutex fileToIndexMutex;
 
 ea::array<bool, 128> GenerateAllowedCharacterMask()
 {
@@ -218,9 +222,14 @@ bool Shader::ProcessSource(ea::string& code, FileTime& timeStamp, Deserializer& 
     const bool isGLSL = true;
 
     // Add file to index
-    unsigned& fileIndex = fileToIndexMapping[fileName];
-    if (!fileIndex)
-        fileIndex = fileToIndexMapping.size();
+    unsigned fileIndex{};
+    {
+        MutexLock lock(fileToIndexMutex);
+        unsigned& index = fileToIndexMapping[fileName];
+        if (!index)
+            index = fileToIndexMapping.size();
+        fileIndex = index;
+    }
 
     // If the source if a non-packaged file, store the timestamp
     const FileTime sourceTimeStamp = vfs->GetLastModifiedTime(FileIdentifier::FromUri(source.GetName()), false);
@@ -307,7 +316,11 @@ void Shader::RefreshMemoryUse()
 
 ea::string Shader::GetShaderFileList()
 {
-    ea::vector<ea::pair<ea::string, unsigned>> fileList(fileToIndexMapping.begin(), fileToIndexMapping.end());
+    ea::vector<ea::pair<ea::string, unsigned>> fileList;
+    {
+        MutexLock lock(fileToIndexMutex);
+        fileList.assign(fileToIndexMapping.begin(), fileToIndexMapping.end());
+    }
     ea::sort(fileList.begin(), fileList.end(),
         [](const ea::pair<ea::string, unsigned>& lhs, const ea::pair<ea::string, unsigned>& rhs)
     {

@@ -6,6 +6,7 @@
 #include "Urho3D/Precompiled.h"
 
 #include "Urho3D/Core/Context.h"
+#include "Urho3D/Core/Mutex.h"
 #include "Urho3D/Core/ProcessUtils.h"
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Graphics/Graphics.h"
@@ -21,6 +22,14 @@
 
 namespace Urho3D
 {
+
+namespace
+{
+
+/// Protects Technique::passIndices, techniques can load on worker threads.
+Mutex passIndicesMutex;
+
+}
 
 Pass::Pass(const ea::string& name) :
     blendMode_(BLEND_REPLACE),
@@ -420,6 +429,7 @@ Pass* Technique::CreatePass(const ea::string& name)
 
 void Technique::RemovePass(const ea::string& name)
 {
+    MutexLock lock(passIndicesMutex);
     auto i = passIndices.find(name.to_lower());
     if (i == passIndices.end())
         return;
@@ -432,12 +442,12 @@ void Technique::RemovePass(const ea::string& name)
 
 bool Technique::HasPass(const ea::string& name) const
 {
-    auto i = passIndices.find(name.to_lower());
-    return i != passIndices.end() ? HasPass(i->second) : false;
+    return GetPass(name) != nullptr;
 }
 
 Pass* Technique::GetPass(const ea::string& name) const
 {
+    MutexLock lock(passIndicesMutex);
     auto i = passIndices.find(name.to_lower());
     return i != passIndices.end() ? GetPass(i->second) : nullptr;
 }
@@ -519,6 +529,8 @@ unsigned Technique::GetPassIndex(const ea::string& passName)
 {
     if (passName.empty())
         return M_MAX_UNSIGNED;
+
+    MutexLock lock(passIndicesMutex);
 
     // Initialize built-in pass indices on first call
     if (passIndices.empty())
