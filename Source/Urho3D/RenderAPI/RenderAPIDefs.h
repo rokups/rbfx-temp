@@ -208,7 +208,7 @@ struct URHO3D_API RenderDeviceCaps
 /// Statistics of the render device and/or context.
 struct URHO3D_API RenderDeviceStats
 {
-    /// Number of primitives drawn (triangles, lines, patches, etc.)
+    /// Number of triangles drawn. Lines and points are not counted.
     unsigned numPrimitives_{};
     /// Number of draw operations.
     unsigned numDraws_{};

@@ -271,6 +271,7 @@ void DrawCommandQueue::ExecuteInContext(RenderContext* renderContext)
 
         if (currentPipelineState->GetPipelineType() == PipelineStateType::Graphics)
         {
+            const PrimitiveType primitiveType = currentPipelineState->GetDesc().AsGraphics()->primitiveType_;
             if (currentIndexBuffer)
             {
                 Diligent::DrawIndexedAttribs drawAttrs;
@@ -285,7 +286,8 @@ void DrawCommandQueue::ExecuteInContext(RenderContext* renderContext)
                 deviceContext->DrawIndexed(drawAttrs);
 
                 stats.numDraws_ += 1;
-                stats.numPrimitives_ += drawAttrs.NumIndices * drawAttrs.NumInstances;
+                stats.numPrimitives_ +=
+                    GetTriangleCount(primitiveType, drawAttrs.NumIndices) * drawAttrs.NumInstances;
             }
             else
             {
@@ -299,7 +301,8 @@ void DrawCommandQueue::ExecuteInContext(RenderContext* renderContext)
                 deviceContext->Draw(drawAttrs);
 
                 stats.numDraws_ += 1;
-                stats.numPrimitives_ += drawAttrs.NumVertices * drawAttrs.NumInstances;
+                stats.numPrimitives_ +=
+                    GetTriangleCount(primitiveType, drawAttrs.NumVertices) * drawAttrs.NumInstances;
             }
         }
         else if (currentPipelineState->GetPipelineType() == PipelineStateType::Compute)

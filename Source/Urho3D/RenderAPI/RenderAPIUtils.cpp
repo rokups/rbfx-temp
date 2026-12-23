@@ -179,6 +179,17 @@ Diligent::SHADER_TYPE ToInternalShaderType(ShaderType type)
     return shaderTypes[type];
 }
 
+unsigned GetTriangleCount(PrimitiveType primitiveType, unsigned numElements)
+{
+    switch (primitiveType)
+    {
+    case TRIANGLE_LIST: return numElements / 3;
+    case TRIANGLE_STRIP:
+    case TRIANGLE_FAN: return numElements >= 3 ? numElements - 2 : 0;
+    default: return 0;
+    }
+}
+
 unsigned GetMipLevelCount(const IntVector3& size)
 {
     unsigned maxLevels = 1;
