@@ -389,7 +389,7 @@ void ClientReplica::OnInputReady(float timeStep)
         using namespace BeginClientNetworkFrame;
         auto& eventData = network_->GetEventDataMap();
         eventData[P_FRAME] = static_cast<long long>(GetInputTime().Frame());
-        network_->SendEvent(E_BEGINCLIENTNETWORKFRAME);
+        network_->SendEvent(E_BEGINCLIENTNETWORKFRAME, eventData);
     }
 }
 
@@ -402,7 +402,7 @@ void ClientReplica::OnNetworkUpdate()
         using namespace EndClientNetworkFrame;
         auto& eventData = network_->GetEventDataMap();
         eventData[P_FRAME] = static_cast<long long>(GetInputTime().Frame());
-        network_->SendEvent(E_ENDCLIENTNETWORKFRAME);
+        network_->SendEvent(E_ENDCLIENTNETWORKFRAME, eventData);
 
         SendObjectsFeedbackUnreliable(GetInputTime().Frame());
     }
