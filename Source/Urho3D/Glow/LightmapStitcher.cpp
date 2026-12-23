@@ -77,7 +77,7 @@ SharedPtr<Scene> CreateStitchingScene(Context* context,
         camera->SetOrthographic(true);
         camera->SetOrthoSize(1.0f);
         camera->SetNearClip(0.1f);
-        camera->SetNearClip(10.0f);
+        camera->SetFarClip(10.0f);
     }
 
     if (Node* backgroundNode = scene->CreateChild("Background"))
