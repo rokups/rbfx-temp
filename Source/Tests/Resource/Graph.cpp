@@ -233,3 +233,14 @@ TEST_CASE("Graph serialization roundtrip")
         CHECK(srcNode->GetName() == dstNode->GetName());
     }
 }
+
+TEST_CASE("Graph pin reference stays valid after more pins are added")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto node = MakeShared<GraphNode>(context);
+
+    auto first = node->GetOrAddOutput("first");
+    for (unsigned i = 0; i < 16; ++i)
+        node->GetOrAddOutput(Format("{}", i));
+    CHECK(first.GetPin() == node->GetOutput("first").GetPin());
+}

@@ -13,10 +13,12 @@
 namespace Urho3D
 {
 
-/// Container implementation that stores elements in a fixed vector.
-template <typename T, size_t nodeCount> struct GraphNodeMapHelper
+/// Named elements of a sequence container.
+template <typename Container> struct GraphNodeMapHelper
 {
-    GraphNodeMapHelper(ea::fixed_vector<T, nodeCount>& vector)
+    using T = typename Container::value_type;
+
+    GraphNodeMapHelper(Container& vector)
         : vector_(vector)
     {
     }
@@ -54,16 +56,15 @@ template <typename T, size_t nodeCount> struct GraphNodeMapHelper
         return true;
     }
 
-    ea::fixed_vector<T, nodeCount>& vector_;
+    Container& vector_;
 };
 
 namespace
 {
 
-template <typename T, size_t nodeCount>
-GraphNodeMapHelper<T, nodeCount> MakeMapHelper(ea::fixed_vector<T, nodeCount>& vector)
+template <typename Container> GraphNodeMapHelper<Container> MakeMapHelper(Container& vector)
 {
-    return GraphNodeMapHelper<T, nodeCount>(vector);
+    return GraphNodeMapHelper<Container>(vector);
 }
 
 } // namespace

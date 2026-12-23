@@ -6,12 +6,11 @@
 
 #include "Urho3D/Resource/Graph.h"
 #include "Urho3D/Core/Context.h"
-#include <EASTL/fixed_vector.h>
 
 namespace Urho3D
 {
 class GraphNode;
-template <typename T, size_t nodeCount> struct GraphNodeMapHelper;
+template <typename Container> struct GraphNodeMapHelper;
 template <typename PinType> class GraphPinRef;
 
 /// Abstract graph node pin.
@@ -37,7 +36,7 @@ protected:
     ea::string name_;
 
     friend class GraphNode;
-    template <typename T, size_t nodeCount> friend struct GraphNodeMapHelper;
+    template <typename Container> friend struct GraphNodeMapHelper;
 };
 
 /// Abstract graph data flow node pin. Has pin type.

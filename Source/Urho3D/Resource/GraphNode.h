@@ -6,6 +6,7 @@
 
 #include "Urho3D/Core/Context.h"
 #include "Urho3D/Resource/GraphPin.h"
+#include <EASTL/deque.h>
 #include <EASTL/fixed_vector.h>
 #include <EASTL/span.h>
 
@@ -170,15 +171,17 @@ private:
     /// User defined properties of the node.
     ea::fixed_vector<GraphNodeProperty, 1> properties_;
 
+    // Pins are in deques, as GraphPinRef needs stable addresses when pins are added
+
     /// Enter pins. Define execution flow.
-    ea::fixed_vector<GraphEnterPin, 1> enterPins_;
+    ea::deque<GraphEnterPin> enterPins_;
     /// Exit pins. Define next nodes in execution flow.
-    ea::fixed_vector<GraphExitPin, 1> exitPins_;
+    ea::deque<GraphExitPin> exitPins_;
 
     /// Input pins. Define source pin for the data flow.
-    ea::fixed_vector<GraphInPin, 3> inputPins_;
+    ea::deque<GraphInPin> inputPins_;
     /// Output pins. Define data flow.
-    ea::fixed_vector<GraphOutPin, 1> outputPins_;
+    ea::deque<GraphOutPin> outputPins_;
 
     friend class Graph;
 };
