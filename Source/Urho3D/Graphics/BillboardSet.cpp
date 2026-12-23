@@ -393,7 +393,7 @@ void BillboardSet::SetBillboardsAttr(const VariantVector& value)
     // New billboard format
     else
     {
-        for (auto i = billboards_.begin(); i != billboards_.end() && index < value.size(); ++i)
+        for (auto i = billboards_.begin(); i != billboards_.end() && index + 7 <= value.size(); ++i)
         {
             i->position_ = value[index++].GetVector3();
             i->size_ = value[index++].GetVector2();
