@@ -2034,8 +2034,13 @@ void Node::SetEnabled(bool enable, bool recursive, bool storeSelf)
             scene_->SendEvent(E_NODEENABLEDCHANGED, eventData);
         }
 
-        for (auto i = components_.begin(); i != components_.end(); ++i)
+        // Handlers can add or remove components, so iterate over a copy
+        const auto components = components_;
+        for (auto i = components.begin(); i != components.end(); ++i)
         {
+            if ((*i)->GetNode() != this)
+                continue;
+
             (*i)->OnSetEnabled();
 
             // Send change event for the component

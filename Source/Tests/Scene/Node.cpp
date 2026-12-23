@@ -197,3 +197,40 @@ TEST_CASE("Rejected SetParent does not move the node")
     CHECK(node->GetParent() == scene);
     CHECK(node->GetPosition() == Vector3{1.0f, 2.0f, 3.0f});
 }
+
+namespace
+{
+
+class SelfRemovingComponent : public Component
+{
+    URHO3D_OBJECT(SelfRemovingComponent, Component);
+
+public:
+    using Component::Component;
+    static void RegisterObject(Context* context) { context->AddFactoryReflection<SelfRemovingComponent>(); }
+
+    void OnSetEnabled() override
+    {
+        for (unsigned i = 0; i < 32; ++i)
+            GetNode()->CreateComponent<StaticModel>();
+        Remove();
+    }
+};
+
+} // namespace
+
+TEST_CASE("Component list may change while node is enabled or disabled")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto guard = Tests::MakeScopedReflection<Tests::RegisterObject<SelfRemovingComponent>>(context);
+    auto scene = MakeShared<Scene>(context);
+
+    auto node = scene->CreateChild("Node");
+    node->CreateComponent<SelfRemovingComponent>();
+    node->CreateComponent<SelfRemovingComponent>();
+
+    node->SetEnabled(false);
+
+    CHECK_FALSE(node->HasComponent<SelfRemovingComponent>());
+    CHECK(node->GetNumComponents() == 64);
+}
