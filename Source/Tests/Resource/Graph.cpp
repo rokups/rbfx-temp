@@ -261,3 +261,15 @@ TEST_CASE("Removed graph node has no incoming connections")
     CHECK_FALSE(target->GetInput("in").GetPin()->IsConnected());
     CHECK_FALSE(target->GetExit("exit").GetPin()->IsConnected());
 }
+
+TEST_CASE("Graph input pin value sets the pin type")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto node = MakeShared<GraphNode>(context);
+
+    auto pin = node->GetOrAddInput("in").GetPin();
+    pin->SetValue(2.0f);
+    CHECK(pin->GetType() == VAR_FLOAT);
+    pin->SetValue(Variant::EMPTY);
+    CHECK(pin->GetType() == VAR_FLOAT);
+}

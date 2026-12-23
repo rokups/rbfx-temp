@@ -65,6 +65,9 @@ void GraphInPin::SerializeInBlock(Archive& archive)
 void GraphInPin::SetValue(const Variant& variant)
 {
     value_ = variant;
+    // The value is saved according to the pin type, an empty value keeps the declared type
+    if (!variant.IsEmpty())
+        type_ = variant.GetType();
     Disconnect();
 }
 
