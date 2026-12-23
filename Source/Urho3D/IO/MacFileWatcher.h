@@ -20,7 +20,7 @@ void* CreateFileWatcher(const char* pathname, bool watchSubDirs);
 void CloseFileWatcher(void* watcher);
 
 /// Read changes queued by the file watcher.
-const char* ReadFileWatcher(void* watcher);
+char* ReadFileWatcher(void* watcher);
 
 #ifdef __cplusplus
 }

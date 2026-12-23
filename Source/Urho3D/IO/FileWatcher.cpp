@@ -22,6 +22,7 @@ extern "C"
 #include <unistd.h>
 }
 #elif defined(__APPLE__) && !defined(IOS) && !defined(TVOS)
+#include <cstdlib>
 extern "C"
 {
 #include "Urho3D/IO/MacFileWatcher.h"
@@ -370,7 +371,9 @@ void FileWatcher::ThreadFunction()
     {
         Time::Sleep(100);
 
-        ea::string changes = ReadFileWatcher(watcher_);
+        char* changesText = ReadFileWatcher(watcher_);
+        const ea::string changes = changesText;
+        free(changesText);
         if (!changes.empty())
         {
             ea::vector<ea::string> fileChanges = changes.split('\n');

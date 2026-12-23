@@ -168,10 +168,11 @@ void CloseFileWatcher(void* watcher)
     [(MacFileWatcher*)watcher release];
 }
 
-const char* ReadFileWatcher(void* watcher)
+char* ReadFileWatcher(void* watcher)
 {
     NSAutoreleasePool* pool = [[NSAutoreleasePool alloc] init];
-    const char* result = [(MacFileWatcher*)watcher readChanges];
+    // The UTF8String buffer is owned by the pool, so copy it. The caller frees the copy.
+    char* result = strdup([(MacFileWatcher*)watcher readChanges]);
     [pool release];
     pool = nil;
     return result;
