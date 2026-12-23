@@ -26,6 +26,9 @@ static const StringVector instanceNodesStructureElementNames =
     "   NodeID"
 };
 
+/// Max number of instances in the attribute that have no node ID.
+static const unsigned MaxEmptyInstanceSlots = 1024;
+
 StaticModelGroup::StaticModelGroup(Context* context) :
     StaticModel(context)
 {
@@ -315,6 +318,8 @@ void StaticModelGroup::SetNodeIDsAttr(const VariantVector& value)
         // Prevent crash on entering negative value in the editor
         if (numInstances > M_MAX_INT)
             numInstances = 0;
+        // shortcut: the editor adds empty slots with a larger count, raise the limit if one edit must add more
+        numInstances = Min(numInstances, value.size() - 1 + MaxEmptyInstanceSlots);
 
         nodeIDsAttr_.push_back(numInstances);
         while (numInstances--)

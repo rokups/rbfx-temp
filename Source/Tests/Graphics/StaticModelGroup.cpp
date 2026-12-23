@@ -24,3 +24,19 @@ TEST_CASE("StaticModelGroup drops destroyed instance nodes when a node is added"
     CHECK(group->GetNumInstanceNodes() == 2);
     CHECK(group->GetNodeIDsAttr() == VariantVector{2u, second->GetID(), third->GetID()});
 }
+
+TEST_CASE("StaticModelGroup limits the instance count that has no node IDs")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto group = MakeShared<StaticModelGroup>(context);
+
+    group->SetNodeIDsAttr({1000000u});
+    CHECK(group->GetNodeIDsAttr().size() <= 1025);
+
+    // The editor adds slots with a larger count
+    group->SetNodeIDsAttr({3u, 5u});
+    CHECK(group->GetNodeIDsAttr() == VariantVector{3u, 5u, 0u, 0u});
+
+    group->SetNodeIDsAttr({0u});
+    CHECK(group->GetNodeIDsAttr() == VariantVector{0u});
+}
