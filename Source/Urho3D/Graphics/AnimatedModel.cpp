@@ -446,7 +446,7 @@ void AnimatedModel::SetModel(Model* model, bool createBones)
                     batches_[i].numWorldTransforms_ = skinMatrices_.size();
                 }
             }
-            else if (softwareSkinning_)
+            else if (softwareSkinning_ && !skinMatrices_.empty())
             {
                 batches_[i].geometryType_ = GEOM_STATIC;
                 batches_[i].worldTransform_ = &Matrix3x4::IDENTITY;
