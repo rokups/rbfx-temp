@@ -114,3 +114,44 @@ TEST_CASE("BatchStateCache does not give the state of a deleted object to a new 
         CHECK(callback.numStates_ == 2);
     }
 }
+
+TEST_CASE("BatchStateCache recreates states after invalidation")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    TestCallback callback{context};
+
+    auto geometry = MakeShared<Geometry>(context);
+    auto material = MakeShared<Material>(context);
+    auto technique = MakeShared<Technique>(context);
+
+    BatchStateCache cache;
+    cache.SetOutputDesc({});
+
+    BatchStateCreateKey key;
+    key.geometry_ = geometry;
+    key.material_ = material;
+    key.pass_ = technique->CreatePass("base");
+    cache.GetOrCreatePipelineState(key, {}, &callback);
+    cache.GetOrCreatePipelineState(key, {}, &callback);
+    CHECK(callback.numStates_ == 1);
+
+    // Change of the material state
+    material->SetCullMode(CULL_NONE);
+    CHECK_FALSE(cache.GetPipelineState(key));
+    cache.GetOrCreatePipelineState(key, {}, &callback);
+    CHECK(callback.numStates_ == 2);
+    CHECK(cache.GetPipelineState(key));
+
+    // The placeholder state is not valid without a render device, but the cache keeps it
+    cache.GetOrCreatePlaceholderPipelineState(12, &callback);
+    cache.GetOrCreatePlaceholderPipelineState(12, &callback);
+    CHECK(callback.numPlaceholders_ == 1);
+
+    // Change of the output format
+    PipelineStateOutputDesc outputDesc;
+    outputDesc.depthStencilFormat_ = TextureFormat::TEX_FORMAT_D32_FLOAT;
+    cache.SetOutputDesc(outputDesc);
+    CHECK_FALSE(cache.GetPipelineState(key));
+    cache.GetOrCreatePlaceholderPipelineState(12, &callback);
+    CHECK(callback.numPlaceholders_ == 2);
+}
