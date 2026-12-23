@@ -869,14 +869,12 @@ void Node::Scale(float scale)
 
 void Node::Scale(const Vector3& scale)
 {
-    scale_ *= scale;
-    MarkDirty();
+    SetScale(scale_ * scale);
 }
 
 void Node::ScaleAround(const Vector3& point, const Vector3& scale, TransformSpace space)
 {
     Vector3 parentSpacePoint;
-    const Vector3 oldScale = scale_;
 
     switch (space)
     {
@@ -893,12 +891,10 @@ void Node::ScaleAround(const Vector3& point, const Vector3& scale, TransformSpac
         break;
     }
 
-    scale_ *= scale;
-
-    const Vector3 oldRelativePos = (Vector3::ONE / oldScale) * (position_ - parentSpacePoint);
-    position_ = scale_ * oldRelativePos + parentSpacePoint;
-
-    MarkDirty();
+    // Set the position first. SetScale notifies the listeners, and they read the full transform.
+    // The offset scales along the parent axes. The gizmo needs this for a group of nodes with different rotations.
+    position_ = scale * (position_ - parentSpacePoint) + parentSpacePoint;
+    SetScale(scale_ * scale);
 }
 
 void Node::SetEnabled(bool enable)

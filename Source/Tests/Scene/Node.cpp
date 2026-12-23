@@ -8,6 +8,8 @@
 #include <Urho3D/Graphics/AnimatedModel.h>
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/IO/VectorBuffer.h>
+#include <Urho3D/Physics/PhysicsWorld.h>
+#include <Urho3D/Physics/RigidBody.h>
 
 TEST_CASE("Load node from XML node file")
 {
@@ -280,4 +282,27 @@ TEST_CASE("Truncated binary node is not loaded")
     auto dest = MakeShared<Node>(context);
     CHECK(!dest->Load(truncated));
     CHECK(dest->GetNumChildren() == 0);
+}
+
+TEST_CASE("Node Scale and ScaleAround prevent zero scale and notify listeners last")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<PhysicsWorld>();
+    auto node = scene->CreateChild("Node");
+    auto body = node->CreateComponent<RigidBody>();
+    body->SetMass(1.0f);
+
+    node->Scale(0.0f);
+    CHECK(node->GetScale().x_ != 0.0f);
+
+    node->SetTransform(Vector3::RIGHT, Quaternion(90.0f, Vector3::UP), Vector3::ONE);
+    node->ScaleAround(Vector3::ZERO, Vector3(2.0f, 1.0f, 1.0f), TS_PARENT);
+    CHECK(node->GetPosition().Equals(Vector3(2.0f, 0.0f, 0.0f)));
+    // The body reads the world transform during the change
+    CHECK(node->GetWorldPosition().Equals(Vector3(2.0f, 0.0f, 0.0f)));
+    CHECK(body->GetPosition().Equals(Vector3(2.0f, 0.0f, 0.0f)));
+
+    node->ScaleAround(Vector3::ZERO, Vector3::ZERO, TS_PARENT);
+    CHECK(node->GetScale().x_ != 0.0f);
 }
