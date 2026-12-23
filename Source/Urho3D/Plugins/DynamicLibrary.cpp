@@ -408,13 +408,14 @@ ModuleType DynamicLibrary::ReadModuleInformation(Context* context, const ea::str
                                 };
 
                                 auto* codeViewData = reinterpret_cast<CodeViewData*>(data.data() + debugEntries[i].PointerToRawData);
-                                if (IsValidPtr(data, codeViewData, debugEntries[i].SizeOfData))
+                                if (debugEntries[i].SizeOfData > offsetof(CodeViewData, pdbPath)
+                                    && IsValidPtr(data, codeViewData, debugEntries[i].SizeOfData))
                                 {
                                     if (codeViewData->magic == 0x53445352)
                                     {
                                         *pdbPathOffset = (uintptr_t)&codeViewData->pdbPath - (uintptr_t)data.data();
                                         if (pdbPathLength != nullptr)
-                                            *pdbPathLength = strnlen(codeViewData->pdbPath, debugEntries[i].PointerToRawData - offsetof(CodeViewData, pdbPath));
+                                            *pdbPathLength = strnlen(codeViewData->pdbPath, debugEntries[i].SizeOfData - offsetof(CodeViewData, pdbPath));
                                     }
                                     else
                                     {
