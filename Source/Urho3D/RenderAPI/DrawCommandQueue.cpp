@@ -229,7 +229,10 @@ void DrawCommandQueue::ExecuteInContext(RenderContext* renderContext)
         if (currentShaderResources != cmd.shaderResources_)
         {
             for (unsigned i = cmd.shaderResources_.first; i < cmd.shaderResources_.second; ++i)
-                shaderResources_[i].variable_->Set(temp_.shaderResourceViews_[i]);
+            {
+                for (Diligent::IShaderResourceVariable* variable : shaderResources_[i].resource_->variables_)
+                    variable->Set(temp_.shaderResourceViews_[i]);
+            }
 
             currentShaderResources = cmd.shaderResources_;
         }
@@ -246,7 +249,8 @@ void DrawCommandQueue::ExecuteInContext(RenderContext* renderContext)
                 if (texture->GetLevelsDirty())
                     texture->GenerateLevels();
 
-                data.variable_->Set(data.view_);
+                for (Diligent::IShaderResourceVariable* variable : data.resource_->variables_)
+                    variable->Set(data.view_);
             }
 
             currentUnorderedAccessViews = cmd.unorderedAccessViews_;

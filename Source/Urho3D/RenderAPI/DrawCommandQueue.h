@@ -147,11 +147,11 @@ public:
     void AddShaderResource(StringHash name, Diligent::ITextureView* textureView)
     {
         const ShaderResourceReflection* shaderParameter = currentShaderProgramReflection_->GetShaderResource(name);
-        if (!shaderParameter || !shaderParameter->variable_)
+        if (!shaderParameter || shaderParameter->variables_.empty())
             return;
 
         shaderResources_.push_back(
-            ShaderResourceData{shaderParameter->variable_, nullptr, nullptr, TextureType::Count, textureView});
+            ShaderResourceData{shaderParameter, nullptr, nullptr, TextureType::Count, textureView});
         ++currentShaderResourceGroup_.second;
     }
 
@@ -166,10 +166,10 @@ public:
         StringHash name, TextureType type, RawTexture* texture, RawTexture* backupTexture = nullptr)
     {
         const ShaderResourceReflection* shaderParameter = currentShaderProgramReflection_->GetShaderResource(name);
-        if (!shaderParameter || !shaderParameter->variable_)
+        if (!shaderParameter || shaderParameter->variables_.empty())
             return;
 
-        shaderResources_.push_back(ShaderResourceData{shaderParameter->variable_, texture, backupTexture, type});
+        shaderResources_.push_back(ShaderResourceData{shaderParameter, texture, backupTexture, type});
         ++currentShaderResourceGroup_.second;
     }
 
@@ -185,7 +185,7 @@ public:
     void AddUnorderedAccessView(StringHash name, RawTexture* texture, const RawTextureUAVKey& key)
     {
         const ShaderResourceReflection* uav = currentShaderProgramReflection_->GetUnorderedAccessView(name);
-        if (!uav || !uav->variable_)
+        if (!uav || uav->variables_.empty())
             return;
 
         Diligent::ITextureView* view = texture->GetUAV(key);
@@ -195,7 +195,7 @@ public:
             return;
         }
 
-        unorderedAccessViews_.push_back(UnorderedAccessViewData{uav->variable_, texture, view});
+        unorderedAccessViews_.push_back(UnorderedAccessViewData{uav, texture, view});
         ++currentUnorderedAccessViewGroup_.second;
     }
 
@@ -341,7 +341,7 @@ private:
 
     struct ShaderResourceData
     {
-        Diligent::IShaderResourceVariable* variable_{};
+        const ShaderResourceReflection* resource_{};
         RawTexture* texture_{};
         RawTexture* backupTexture_{};
         TextureType type_{};
@@ -350,7 +350,7 @@ private:
 
     struct UnorderedAccessViewData
     {
-        Diligent::IShaderResourceVariable* variable_{};
+        const ShaderResourceReflection* resource_{};
         RawTexture* texture_{};
         Diligent::ITextureView* view_{};
     };

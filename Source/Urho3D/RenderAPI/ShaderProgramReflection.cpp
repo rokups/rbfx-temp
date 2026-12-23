@@ -447,25 +447,13 @@ void ShaderProgramReflection::AddUniform(ShaderParameterGroup group, const Dilig
 
 void ShaderProgramReflection::AddShaderResource(StringHash name, ea::string_view internalName)
 {
-    const ShaderResourceReflection* oldResource = GetShaderResource(name);
-    if (oldResource)
-    {
-        URHO3D_LOGWARNING("Shader resource '{}' is referenced by multiple shader stages", internalName);
-        return;
-    }
-
+    // Each shader stage reports the resource, the first one adds it
     shaderResources_.emplace(name, ShaderResourceReflection{ea::string{internalName}});
 }
 
 void ShaderProgramReflection::AddUnorderedAccessView(StringHash name, ea::string_view internalName)
 {
-    const ShaderResourceReflection* oldResource = GetUnorderedAccessView(name);
-    if (oldResource)
-    {
-        URHO3D_LOGWARNING("Unordered access view '{}' is referenced by multiple shader stages", internalName);
-        return;
-    }
-
+    // Each shader stage reports the resource, the first one adds it
     unorderedAccessViews_.emplace(name, ShaderResourceReflection{ea::string{internalName}});
 }
 
@@ -509,30 +497,16 @@ void ShaderProgramReflection::ConnectToShaderVariables(
         }
     }
 
-    for (auto& [nameHash, resource] : shaderResources_)
+    for (ShaderResourceReflectionMap* resources : {&shaderResources_, &unorderedAccessViews_})
     {
-        for (ShaderType shaderType : shaderTypes)
+        for (auto& [nameHash, resource] : *resources)
         {
-            Diligent::IShaderResourceVariable* shaderVariable =
-                binding->GetVariableByName(ToInternalShaderType(shaderType), resource.internalName_.c_str());
-            if (shaderVariable)
+            for (ShaderType shaderType : shaderTypes)
             {
-                resource.variable_ = shaderVariable;
-                break;
-            }
-        }
-    }
-
-    for (auto& [nameHash, resource] : unorderedAccessViews_)
-    {
-        for (ShaderType shaderType : shaderTypes)
-        {
-            Diligent::IShaderResourceVariable* shaderVariable =
-                binding->GetVariableByName(ToInternalShaderType(shaderType), resource.internalName_.c_str());
-            if (shaderVariable)
-            {
-                resource.variable_ = shaderVariable;
-                break;
+                Diligent::IShaderResourceVariable* shaderVariable =
+                    binding->GetVariableByName(ToInternalShaderType(shaderType), resource.internalName_.c_str());
+                if (shaderVariable)
+                    resource.variables_.push_back(shaderVariable);
             }
         }
     }

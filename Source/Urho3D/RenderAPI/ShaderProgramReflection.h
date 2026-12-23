@@ -52,7 +52,8 @@ using ShaderParameterReflectionMap = ea::unordered_map<StringHash, UniformReflec
 struct ShaderResourceReflection
 {
     ea::string internalName_;
-    Diligent::IShaderResourceVariable* variable_{};
+    /// One variable for each shader stage that uses the resource.
+    ea::fixed_vector<Diligent::IShaderResourceVariable*, MAX_SHADER_TYPES> variables_;
 };
 using ShaderResourceReflectionMap = ea::unordered_map<StringHash, ShaderResourceReflection>;
 
