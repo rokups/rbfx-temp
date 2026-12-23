@@ -143,8 +143,8 @@ bool CheckMinimalVersion(int major, int minor)
     NSDictionary* pListDict = [[[NSDictionary alloc] initWithContentsOfFile:plistPath] autorelease];
     NSString* productVersion = [pListDict valueForKey:@"ProductVersion"];
     NSArray* parts = [productVersion componentsSeparatedByString: @"."];
-    if ([[parts objectAtIndex:0] integerValue] < major)
-        return false;
+    if ([[parts objectAtIndex:0] integerValue] != major)
+        return [[parts objectAtIndex:0] integerValue] > major;
     if ([[parts objectAtIndex:1] integerValue] < minor)
         return false;
     return true;
