@@ -83,11 +83,16 @@ static float ExponentialOut(float time)
 
 static float ExponentialIn(float time)
 {
-    return time == 0.0f ? 0.0f : Pow(2.0f, 10.0f * (time / 1.0f - 1.0f)) - 1.0f * 0.001f;
+    if (time == 0.0f || time == 1.0f)
+        return time;
+    return Pow(2.0f, 10.0f * (time / 1.0f - 1.0f)) - 1.0f * 0.001f;
 }
 
 static float ExponentialInOut(float time)
 {
+    if (time == 0.0f || time == 1.0f)
+        return time;
+
     time /= 0.5f;
     if (time < 1)
         return 0.5f * (float)Pow(2.0f, 10.0f * (time - 1.0f));

@@ -103,16 +103,16 @@ TEST_CASE("ExponentialIn")
     CHECK(Equals(0.0045242715f, ExponentialIn(0.25f)));
     CHECK(Equals(0.03025f, ExponentialIn(0.5f)));
     CHECK(Equals(0.17577669f, ExponentialIn(0.75f)));
-    CHECK(Equals(0.999f, ExponentialIn(1.0f)));
+    CHECK(ExponentialIn(1.0f) == 1.0f);
 }
 
 TEST_CASE("ExponentialInOut")
 {
-    CHECK(Equals(0.00048828125f, ExponentialInOut(0.0f)));
+    CHECK(ExponentialInOut(0.0f) == 0.0f);
     CHECK(Equals(0.015625f, ExponentialInOut(0.25f)));
     CHECK(Equals(0.5f, ExponentialInOut(0.5f)));
     CHECK(Equals(0.984375f, ExponentialInOut(0.75f)));
-    CHECK(Equals(0.9995117f, ExponentialInOut(1.0f)));
+    CHECK(ExponentialInOut(1.0f) == 1.0f);
 }
 
 TEST_CASE("ElasticIn")
