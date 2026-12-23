@@ -258,7 +258,9 @@ template <class Iterator> inline auto Average(Iterator begin, Iterator end) -> t
         ++size;
     }
 
-    return size != 0 ? average / size : average;
+    // A signed integer sum must not become unsigned in the division.
+    using Divisor = std::conditional_t<std::is_integral_v<T> && std::is_signed_v<T>, long long, unsigned>;
+    return size != 0 ? static_cast<T>(average / static_cast<Divisor>(size)) : average;
 }
 #endif
 

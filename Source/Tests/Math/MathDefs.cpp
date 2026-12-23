@@ -44,3 +44,12 @@ TEST_CASE("Wrap fits a value in the half-open range")
     CHECK(Wrap<short>(-1, 2, 5) == 2);
     CHECK(Wrap<unsigned char>(7, 2, 5) == 4);
 }
+
+TEST_CASE("Average of signed integers keeps the sign")
+{
+    const int negative[] = {-2, -4};
+    CHECK(Average(ea::begin(negative), ea::end(negative)) == -3);
+    CHECK(Average(ea::begin(negative), ea::begin(negative)) == 0);
+    const float floats[] = {1.0f, 2.0f};
+    CHECK(Average(ea::begin(floats), ea::end(floats)) == 1.5f);
+}
