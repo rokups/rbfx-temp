@@ -217,7 +217,7 @@ int DoSystemCommand(const ea::string& commandLine, bool redirectToLog, Context* 
     if (prefPath)
     {
         stderrFilename = ea::string(prefPath) + "command-stderr";
-        adjustedCommandLine += " 2>" + stderrFilename;
+        adjustedCommandLine += " 2>\"" + stderrFilename + "\"";
         SDL_free(prefPath);
     }
 
