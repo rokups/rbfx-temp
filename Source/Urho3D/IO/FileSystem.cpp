@@ -1056,14 +1056,27 @@ bool FileSystem::SetLastModifiedTime(const ea::string& fileName, FileTime newTim
 
 bool FileSystem::Reveal(const ea::string& path)
 {
-#ifdef _WIN32
-    return SystemCommand(Format("start explorer.exe /select,{}", GetNativePath(path))) == 0;
+    // Never pass the path through a shell, a file name may contain shell commands
+#ifdef UWP
+    return false;
+#elif defined(_WIN32)
+    if (!allowedPaths_.empty())
+    {
+        URHO3D_LOGERROR("Executing an external command is not allowed");
+        return false;
+    }
+    const ea::wstring parameters = MultiByteToWide("/select,\"" + GetNativePath(path) + "\"");
+    return (size_t)ShellExecuteW(nullptr, nullptr, L"explorer.exe", parameters.c_str(), nullptr, SW_SHOW) > 32;
 #elif defined(__APPLE__)
-    return SystemCommand(Format("open -R {}", GetNativePath(path))) == 0;
+    return SystemRunAsync("open", {"-R", GetNativePath(path)}) != M_MAX_UNSIGNED;
 #elif defined(__linux__)
-    return SystemCommand(Format("dbus-send "
-        "--session --print-reply --dest=org.freedesktop.FileManager1 --type=method_call "
-        "/org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems array:string:\"file://{}\" string:\"\"", GetNativePath(path))) == 0;
+    // Escape characters that are special in a URI. dbus-send also splits the array at commas.
+    const ea::string uriPath = GetNativePath(path).replaced("%", "%25").replaced(",", "%2C").replaced("#", "%23")
+        .replaced("?", "%3F");
+    return SystemRunAsync("dbus-send",
+        {"--session", "--print-reply", "--dest=org.freedesktop.FileManager1", "--type=method_call",
+            "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", "array:string:file://" + uriPath,
+            "string:"}) != M_MAX_UNSIGNED;
 #else
     return false;
 #endif
