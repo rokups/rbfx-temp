@@ -756,6 +756,26 @@ TEST_CASE("Damaged model file is rejected")
     CHECK_FALSE(loads(badIndexData.GetBuffer()));
 }
 
+TEST_CASE("Model save fails when the destination is full")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = Tests::CreateSkinnedQuad_Model(context);
+    modelView->GetGeometries()[0].lods_[0].morphs_[0] = {{0, Vector3::UP, Vector3::ZERO, Vector3::ZERO}};
+    modelView->SetMorphs({{"Morph", 0.0f}});
+    const auto model = modelView->ExportModel();
+
+    VectorBuffer fileData;
+    REQUIRE(model->Save(fileData));
+
+    ByteVector bytes(fileData.GetSize());
+    for (unsigned size = 0; size < bytes.size(); ++size)
+    {
+        INFO(size);
+        MemoryBuffer dest(bytes.data(), size);
+        REQUIRE_FALSE(model->Save(dest));
+    }
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

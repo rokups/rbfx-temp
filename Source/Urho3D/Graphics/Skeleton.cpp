@@ -62,28 +62,27 @@ bool Skeleton::Load(Deserializer& source)
 
 bool Skeleton::Save(Serializer& dest) const
 {
-    if (!dest.WriteUInt(bones_.size()))
-        return false;
+    bool success = dest.WriteUInt(bones_.size());
 
     for (unsigned i = 0; i < bones_.size(); ++i)
     {
         const Bone& bone = bones_[i];
-        dest.WriteString(bone.name_);
-        dest.WriteUInt(bone.parentIndex_);
-        dest.WriteVector3(bone.initialPosition_);
-        dest.WriteQuaternion(bone.initialRotation_);
-        dest.WriteVector3(bone.initialScale_);
-        dest.Write(bone.offsetMatrix_.Data(), sizeof(Matrix3x4));
+        success &= dest.WriteString(bone.name_);
+        success &= dest.WriteUInt(bone.parentIndex_);
+        success &= dest.WriteVector3(bone.initialPosition_);
+        success &= dest.WriteQuaternion(bone.initialRotation_);
+        success &= dest.WriteVector3(bone.initialScale_);
+        success &= dest.Write(bone.offsetMatrix_.Data(), sizeof(Matrix3x4)) == sizeof(Matrix3x4);
 
         // Collision info
-        dest.WriteUByte(bone.collisionMask_);
+        success &= dest.WriteUByte(bone.collisionMask_);
         if (bone.collisionMask_ & BONECOLLISION_SPHERE)
-            dest.WriteFloat(bone.radius_);
+            success &= dest.WriteFloat(bone.radius_);
         if (bone.collisionMask_ & BONECOLLISION_BOX)
-            dest.WriteBoundingBox(bone.boundingBox_);
+            success &= dest.WriteBoundingBox(bone.boundingBox_);
     }
 
-    return true;
+    return success;
 }
 
 void Skeleton::Define(const Skeleton& src)

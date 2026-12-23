@@ -441,74 +441,77 @@ bool Model::Save(Serializer& dest) const
     // Write ID
     if (!dest.WriteFileID("UMD3"))
         return false;
-    dest.WriteUInt(currentVersion);
+
+    bool success = dest.WriteUInt(currentVersion);
 
     // Write vertex buffers
-    dest.WriteUInt(vertexBuffers_.size());
+    success &= dest.WriteUInt(vertexBuffers_.size());
     for (unsigned i = 0; i < vertexBuffers_.size(); ++i)
     {
         VertexBuffer* buffer = vertexBuffers_[i];
-        dest.WriteUInt(buffer->GetVertexCount());
+        success &= dest.WriteUInt(buffer->GetVertexCount());
         const ea::vector<VertexElement>& elements = buffer->GetElements();
-        dest.WriteUInt(elements.size());
+        success &= dest.WriteUInt(elements.size());
         for (unsigned j = 0; j < elements.size(); ++j)
         {
             unsigned elementDesc = ((unsigned)elements[j].type_) |
                 (((unsigned)elements[j].semantic_) << 8u) |
                 (((unsigned)elements[j].index_) << 16u);
-            dest.WriteUInt(elementDesc);
+            success &= dest.WriteUInt(elementDesc);
         }
-        dest.WriteUInt(morphRangeStarts_[i]);
-        dest.WriteUInt(morphRangeCounts_[i]);
-        dest.Write(buffer->GetShadowData(), buffer->GetVertexCount() * buffer->GetVertexSize());
+        success &= dest.WriteUInt(morphRangeStarts_[i]);
+        success &= dest.WriteUInt(morphRangeCounts_[i]);
+        const unsigned dataSize = buffer->GetVertexCount() * buffer->GetVertexSize();
+        success &= (dataSize == 0 || buffer->GetShadowData()) && dest.Write(buffer->GetShadowData(), dataSize) == dataSize;
     }
     // Write index buffers
-    dest.WriteUInt(indexBuffers_.size());
+    success &= dest.WriteUInt(indexBuffers_.size());
     for (unsigned i = 0; i < indexBuffers_.size(); ++i)
     {
         IndexBuffer* buffer = indexBuffers_[i];
-        dest.WriteUInt(buffer->GetIndexCount());
-        dest.WriteUInt(buffer->GetIndexSize());
-        dest.Write(buffer->GetShadowData(), buffer->GetIndexCount() * buffer->GetIndexSize());
+        success &= dest.WriteUInt(buffer->GetIndexCount());
+        success &= dest.WriteUInt(buffer->GetIndexSize());
+        const unsigned dataSize = buffer->GetIndexCount() * buffer->GetIndexSize();
+        success &= (dataSize == 0 || buffer->GetShadowData()) && dest.Write(buffer->GetShadowData(), dataSize) == dataSize;
     }
     // Write geometries
-    dest.WriteUInt(geometries_.size());
+    success &= dest.WriteUInt(geometries_.size());
     for (unsigned i = 0; i < geometries_.size(); ++i)
     {
         // Write bone mappings
-        dest.WriteUInt(geometryBoneMappings_[i].size());
+        success &= dest.WriteUInt(geometryBoneMappings_[i].size());
         for (unsigned j = 0; j < geometryBoneMappings_[i].size(); ++j)
-            dest.WriteUInt(geometryBoneMappings_[i][j]);
+            success &= dest.WriteUInt(geometryBoneMappings_[i][j]);
 
         // Write the LOD levels
-        dest.WriteUInt(geometries_[i].size());
+        success &= dest.WriteUInt(geometries_[i].size());
         for (unsigned j = 0; j < geometries_[i].size(); ++j)
         {
             Geometry* geometry = geometries_[i][j];
-            dest.WriteFloat(geometry->GetLodDistance());
-            dest.WriteUInt(geometry->GetPrimitiveType());
-            dest.WriteUInt(LookupVertexBuffer(geometry->GetVertexBuffer(0), vertexBuffers_));
-            dest.WriteUInt(LookupIndexBuffer(geometry->GetIndexBuffer(), indexBuffers_));
-            dest.WriteUInt(geometry->GetIndexStart());
-            dest.WriteUInt(geometry->GetIndexCount());
+            success &= dest.WriteFloat(geometry->GetLodDistance());
+            success &= dest.WriteUInt(geometry->GetPrimitiveType());
+            success &= dest.WriteUInt(LookupVertexBuffer(geometry->GetVertexBuffer(0), vertexBuffers_));
+            success &= dest.WriteUInt(LookupIndexBuffer(geometry->GetIndexBuffer(), indexBuffers_));
+            success &= dest.WriteUInt(geometry->GetIndexStart());
+            success &= dest.WriteUInt(geometry->GetIndexCount());
         }
     }
 
     // Write morphs
-    dest.WriteUInt(morphs_.size());
+    success &= dest.WriteUInt(morphs_.size());
     for (unsigned i = 0; i < morphs_.size(); ++i)
     {
-        dest.WriteString(morphs_[i].name_);
-        dest.WriteFloat(morphs_[i].weight_);
-        dest.WriteUInt(morphs_[i].buffers_.size());
+        success &= dest.WriteString(morphs_[i].name_);
+        success &= dest.WriteFloat(morphs_[i].weight_);
+        success &= dest.WriteUInt(morphs_[i].buffers_.size());
 
         // Write morph vertex buffers
         for (auto j = morphs_[i].buffers_.begin();
              j != morphs_[i].buffers_.end(); ++j)
         {
-            dest.WriteUInt(j->first);
-            dest.WriteUInt(j->second.elementMask_);
-            dest.WriteUInt(j->second.vertexCount_);
+            success &= dest.WriteUInt(j->first);
+            success &= dest.WriteUInt(j->second.elementMask_);
+            success &= dest.WriteUInt(j->second.vertexCount_);
 
             // Base size: size of each vertex index
             unsigned vertexSize = sizeof(unsigned);
@@ -520,19 +523,20 @@ bool Model::Save(Serializer& dest) const
             if (j->second.elementMask_ & MASK_TANGENT)
                 vertexSize += sizeof(Vector3);
 
-            dest.Write(j->second.morphData_.get(), vertexSize * j->second.vertexCount_);
+            const unsigned dataSize = vertexSize * j->second.vertexCount_;
+            success &= dest.Write(j->second.morphData_.get(), dataSize) == dataSize;
         }
     }
 
     // Write skeleton
-    skeleton_.Save(dest);
+    success &= skeleton_.Save(dest);
 
     // Write bounding box
-    dest.WriteBoundingBox(boundingBox_);
+    success &= dest.WriteBoundingBox(boundingBox_);
 
     // Write geometry centers
     for (unsigned i = 0; i < geometryCenters_.size(); ++i)
-        dest.WriteVector3(geometryCenters_[i]);
+        success &= dest.WriteVector3(geometryCenters_[i]);
 
     // Write metadata
     if (HasMetadata())
@@ -545,13 +549,15 @@ bool Model::Save(Serializer& dest) const
             XMLElement rootElem = xml->CreateRoot("model");
             SaveMetadataToXML(rootElem);
 
-            xml->Save(*destXmlFile);
+            success &= xml->Save(*destXmlFile);
         }
         else
             URHO3D_LOGWARNING("Can not save model metadata when not saving into a file");
     }
 
-    return true;
+    if (!success)
+        URHO3D_LOGERROR("Cannot write model file {}", dest.GetName());
+    return success;
 }
 
 void Model::SetBoundingBox(const BoundingBox& box)
