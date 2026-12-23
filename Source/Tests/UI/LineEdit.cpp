@@ -1,0 +1,50 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/UI/LineEdit.h>
+#include <Urho3D/UI/Text.h>
+#include <Urho3D/UI/UI.h>
+#include <Urho3D/UI/UIEvents.h>
+
+namespace
+{
+
+SharedPtr<LineEdit> CreateLineEdit(const ea::string& text)
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto edit = MakeShared<LineEdit>(context);
+    edit->SetText(text);
+    return edit;
+}
+
+void Press(LineEdit* edit, Key key, QualifierFlags qualifiers = QUAL_NONE)
+{
+    edit->OnKey(key, MOUSEB_NONE, qualifiers);
+}
+
+void Paste(LineEdit* edit, const ea::string& text)
+{
+    edit->GetSubsystem<UI>()->SetClipboardText(text);
+    Press(edit, KEY_V, QUAL_CTRL);
+}
+
+} // namespace
+
+TEST_CASE("LineEdit keeps a password when the attributes are applied")
+{
+    auto edit = CreateLineEdit("abc");
+    edit->SetEchoCharacter('*');
+    edit->ApplyAttributes();
+    CHECK(edit->GetText() == "abc");
+
+    // A layout sets the preset text and the echo character without the setters
+    auto loaded = CreateLineEdit("");
+    loaded->GetTextElement()->SetText("xyz");
+    loaded->SetAttribute("Echo Character", static_cast<int>('*'));
+    loaded->ApplyAttributes();
+    CHECK(loaded->GetText() == "xyz");
+    CHECK(loaded->GetTextElement()->GetText() == "***");
+}

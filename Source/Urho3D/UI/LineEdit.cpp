@@ -75,8 +75,11 @@ void LineEdit::ApplyAttributes()
     // Set the text's position to match clipping and indent width, so that text left edge is not left partially hidden
     text_->SetPosition(GetIndentWidth() + clipBorder_.left_, clipBorder_.top_);
 
-    // Sync the text line
-    line_ = text_->GetText();
+    // Sync the text line. With an echo character the Text element holds only the echo, except for preset text
+    if (!echoCharacter_ || line_.empty())
+        line_ = text_->GetText();
+    if (echoCharacter_)
+        UpdateText();
 }
 
 void LineEdit::Update(float timeStep)
