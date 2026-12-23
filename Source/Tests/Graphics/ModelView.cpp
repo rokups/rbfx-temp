@@ -920,6 +920,14 @@ TEST_CASE("Morph vertex comparison includes the vertex index")
     CHECK(ModelVertexMorph{1, Vector3::UP} == ModelVertexMorph{1, Vector3::UP});
 }
 
+TEST_CASE("Model clone keeps the metadata")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto model = MakeShared<Model>(context);
+    model->AddMetadata("Key", 42);
+    CHECK(model->Clone()->GetMetadata("Key").GetInt() == 42);
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

@@ -703,6 +703,7 @@ SharedPtr<Model> Model::Clone(const ea::string& cloneName) const
     SharedPtr<Model> ret(MakeShared<Model>(context_));
 
     ret->SetName(cloneName);
+    ret->SetMetadata(GetMetadata());
     ret->boundingBox_ = boundingBox_;
     ret->skeleton_ = skeleton_;
     ret->geometryBoneMappings_ = geometryBoneMappings_;
