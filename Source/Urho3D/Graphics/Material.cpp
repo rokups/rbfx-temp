@@ -633,6 +633,11 @@ void Material::SetShaderParameter(const ea::string& name, const Variant& value, 
             const Vector4& vec = value.GetVector4();
             specular_ = vec.x_ > 0.0f || vec.y_ > 0.0f || vec.z_ > 0.0f;
         }
+        else if (type == VAR_COLOR)
+        {
+            const Color& color = value.GetColor();
+            specular_ = color.r_ > 0.0f || color.g_ > 0.0f || color.b_ > 0.0f;
+        }
         if (oldSpecular != specular_)
             MarkPipelineStateHashDirty();
     }
