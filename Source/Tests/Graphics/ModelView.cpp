@@ -1005,6 +1005,20 @@ TEST_CASE("Tangents are generated from the start index")
     CHECK(vertices[3].tangent_.ToVector3().Equals(Vector3::DOWN));
 }
 
+TEST_CASE("Vertex packing clamps byte values")
+{
+    const Vector4 source{-1.0f, 2.0f, 0.5f, NAN};
+    for (VertexElementType type : {TYPE_UBYTE4, TYPE_UBYTE4_NORM})
+    {
+        unsigned char packed[4]{};
+        VertexBuffer::PackVertexData(&source, 1, packed, sizeof(packed), VertexElement{type, SEM_COLOR}, 0, 1);
+        CHECK(int{packed[0]} == 0);
+        CHECK(int{packed[1]} == (type == TYPE_UBYTE4 ? 2 : 255));
+        CHECK(int{packed[2]} == (type == TYPE_UBYTE4 ? 1 : 128));
+        CHECK(int{packed[3]} == 0);
+    }
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

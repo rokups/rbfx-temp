@@ -59,7 +59,8 @@ Vector4 Ubyte4ToVector4(const Ubyte4& value)
 /// Convert float to unsigned byte.
 unsigned char FloatToUByte(float value)
 {
-    return static_cast<unsigned char>(value + 0.5f);
+    // NaN fails the comparison and gives 0
+    return static_cast<unsigned char>(value > 0.0f ? ea::min(value + 0.5f, 255.0f) : 0.0f);
 }
 
 /// Convert float vector to unsigned byte vector.
