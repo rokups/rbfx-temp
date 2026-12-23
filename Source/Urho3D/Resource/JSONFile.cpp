@@ -16,6 +16,7 @@
 #include "Urho3D/Resource/ResourceCache.h"
 
 #include <rapidjson/document.h>
+#include <rapidjson/error/en.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/prettywriter.h>
 
@@ -264,7 +265,7 @@ bool JSONFile::ParseJSON(const ea::string& json, JSONValue& value, bool reportEr
     if (document.Parse<0>(json.c_str()).HasParseError())
     {
         if (reportError)
-            URHO3D_LOGERRORF("Could not parse JSON data from string with error: %s", document.GetParseError());
+            URHO3D_LOGERRORF("Could not parse JSON data from string with error: %s", rapidjson::GetParseError_En(document.GetParseError()));
 
         return false;
     }

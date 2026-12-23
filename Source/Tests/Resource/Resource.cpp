@@ -96,4 +96,10 @@ TEST_CASE("XMLElement keeps the precision of floating point numbers")
     CHECK(root.GetDouble("double") == 1.0 / 3.0);
 }
 
+TEST_CASE("JSONFile reports invalid JSON")
+{
+    JSONValue value;
+    CHECK_FALSE(JSONFile::ParseJSON("{", value, true));
+}
+
 } // namespace Tests
