@@ -115,3 +115,15 @@ TEST_CASE("SystemRun does not spin while it waits for output")
     CHECK(output == "text\n");
 }
 #endif
+
+TEST_CASE("MatchFileName handles case and empty path")
+{
+    CHECK(MatchFileName("Dir/File.TXT", "Dir", ".TXT"));
+    CHECK_FALSE(MatchFileName("Dir/File.TXT", "dir", ""));
+    CHECK_FALSE(MatchFileName("Dir/File.TXT", "Dir", ".txt"));
+    CHECK(MatchFileName("Dir/File.TXT", "dir", ".txt", true, false));
+
+    CHECK(MatchFileName("Dir/File.TXT", "", ".TXT"));
+    CHECK(MatchFileName("File.TXT", "", "", false));
+    CHECK_FALSE(MatchFileName("Dir/File.TXT", "", "", false));
+}

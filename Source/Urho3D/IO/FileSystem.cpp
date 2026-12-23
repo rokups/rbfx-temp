@@ -120,7 +120,7 @@ bool ResolvePathSegment(ea::string& sanitizedName, ea::string::size_type& segmen
 
 bool StartsWith(ea::string_view str, ea::string_view prefix, bool caseSensitive = true)
 {
-    if (!caseSensitive)
+    if (caseSensitive)
         return str.starts_with(prefix);
 
     return str.size() >= prefix.size() && ea::CompareI(str.data(), prefix.data(), prefix.size()) == 0;
@@ -128,7 +128,7 @@ bool StartsWith(ea::string_view str, ea::string_view prefix, bool caseSensitive 
 
 bool EndsWith(ea::string_view str, ea::string_view suffix, bool caseSensitive = true)
 {
-    if (!caseSensitive)
+    if (caseSensitive)
         return str.ends_with(suffix);
 
     return str.size() >= suffix.size()
@@ -1796,7 +1796,7 @@ bool MatchFileName(
     if (!StartsWith(fileName, path, caseSensitive))
         return false;
 
-    if (fileName.length() > path.length() && fileName[path.length()] != '/')
+    if (!path.empty() && fileName.length() > path.length() && fileName[path.length()] != '/')
         return false;
 
     if (!extension.empty() && !EndsWith(fileName, extension, caseSensitive))
