@@ -142,6 +142,8 @@ public:
     /// Mark that animation state tracks are dirty and should be reconnected.
     /// Should be called on every substantial change in animated structure.
     void MarkAnimationStateTracksDirty() override;
+    /// Connect to AnimatedModel in the same node if possible.
+    void ConnectToAnimatedModel();
 
     /// Update the animations. Is called from HandleScenePostUpdate().
     virtual void Update(float timeStep);
@@ -223,8 +225,6 @@ private:
     void SortAnimationStates();
     /// Update animation state tracks so they are connected to correct animatable objects.
     void UpdateAnimationStateTracks(AnimationState* state);
-    /// Connect to AnimatedModel if possible.
-    void ConnectToAnimatedModel();
     /// Parse animatable path from starting node.
     AnimatedAttributeReference ParseAnimatablePath(ea::string_view path, Node* startNode);
     /// Get animated node (bone or owner node) by track name hash

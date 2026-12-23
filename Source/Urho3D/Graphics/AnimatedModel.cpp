@@ -11,6 +11,7 @@
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Graphics/AnimatedModel.h"
 #include "Urho3D/Graphics/Animation.h"
+#include "Urho3D/Graphics/AnimationController.h"
 #include "Urho3D/Graphics/AnimationState.h"
 #include "Urho3D/Graphics/Camera.h"
 #include "Urho3D/Graphics/DebugRenderer.h"
@@ -802,6 +803,13 @@ void AnimatedModel::OnNodeSet(Node* previousNode, Node* currentNode)
     {
         // If this AnimatedModel is the first in the node, it is the master which controls animation & morphs
         isMaster_ = GetComponent<AnimatedModel>() == this;
+
+        // The controller may exist already, then only the model can connect the two
+        if (auto* controller = isMaster_ ? GetComponent<AnimationController>() : nullptr)
+        {
+            controller->ConnectToAnimatedModel();
+            controller->MarkAnimationStateTracksDirty();
+        }
     }
 }
 

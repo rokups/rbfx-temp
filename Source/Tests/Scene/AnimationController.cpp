@@ -923,3 +923,22 @@ TEST_CASE("Instance index of an animation is unique")
     otherController->ReplaceAnimations(params, 0.0f, 0.0f);
     REQUIRE(otherController->GetAnimationParameters() == params);
 }
+
+TEST_CASE("AnimatedModel created after the controller is animated")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto model = CreateTestSkinnedModel(context);
+    auto animation = CreateTestTranslateXAnimation(context);
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    auto node = scene->CreateChild("Node");
+    auto animationController = node->CreateComponent<AnimationController>();
+    animationController->PlayNew(AnimationParameters{animation}.Looped());
+    animationController->Update(0.0f);
+
+    node->CreateComponent<AnimatedModel>()->SetModel(model);
+    Tests::RunFrame(context, 0.5f, 0.05f);
+
+    REQUIRE(Abs(node->GetChild("Quad 2", true)->GetPosition().x_) > 0.5f);
+}
