@@ -200,7 +200,7 @@ public:
                     const IntVector2 bufferSize =
                         CalculateOcclusionBufferSize(settings_.occlusionBufferSize_, cameras[i]);
                     buff->SetSize(bufferSize.x_, bufferSize.y_, settings_.threadedOcclusion_);
-                    buff->SetView(frameInfo_.camera_);
+                    buff->SetView(cameras[i]);
                 }
 
                 DrawOccluders();
