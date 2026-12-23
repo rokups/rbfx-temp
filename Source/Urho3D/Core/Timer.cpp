@@ -169,7 +169,9 @@ ea::string Time::GetTimeStamp(time_t timestamp, const char* format)
 
     char dateTime[128];
     tm* timeInfo = localtime(&timestamp);
-    strftime(dateTime, sizeof(dateTime), format, timeInfo);
+    // strftime leaves the buffer undefined if the result does not fit
+    if (!timeInfo || !strftime(dateTime, sizeof(dateTime), format, timeInfo))
+        return {};
     return dateTime;
 }
 
