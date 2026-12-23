@@ -33,7 +33,7 @@ template <class T> ea::string NumberArrayToStringDouble(T* values, unsigned size
 
 ea::string NumberArrayToString(float* values, unsigned size)
 {
-    return NumberArrayToStringDouble(values, size, "%.6g");
+    return NumberArrayToStringDouble(values, size, "%.9g");
 }
 
 ea::string NumberArrayToString(double* values, unsigned size)

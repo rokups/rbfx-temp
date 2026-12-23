@@ -646,3 +646,14 @@ TEST_CASE("Binary archive rejects truncated data")
     BinaryInputArchive blockArchive{context, block};
     CHECK_THROWS_AS(blockArchive.OpenSafeUnorderedBlock("root"), ArchiveException);
 }
+
+TEST_CASE("Text archive keeps the precision of floats")
+{
+    float value[] = {12345.678f, -0.1f, 16777215.0f};
+    float result[3]{};
+    Detail::StringToNumberArray(Detail::NumberArrayToString(value, 3), result, 3);
+
+    CHECK(result[0] == value[0]);
+    CHECK(result[1] == value[1]);
+    CHECK(result[2] == value[2]);
+}
