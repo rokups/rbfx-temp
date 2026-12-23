@@ -166,6 +166,10 @@ bool LightBaker::UpdateSettings()
         &settings_.indirectProbesTracing_.maxSamples_})
         *value = ea::max(1u, *value);
 
+    // The filter has kernels up to radius 5
+    for (int* radius : {&settings_.directFilter_.kernelRadius_, &settings_.indirectFilter_.kernelRadius_})
+        *radius = Clamp(*radius, 0, 5);
+
     const unsigned numTasks = settings_.charting_.lightmapSize_;
     settings_.geometryBufferPreprocessing_.numTasks_ = numTasks;
     settings_.emissionTracing_.numTasks_ = numTasks;

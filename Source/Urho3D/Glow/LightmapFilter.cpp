@@ -66,7 +66,8 @@ void FilterArray(const ea::vector<T>& input, ea::vector<T>& output,
     const LightmapChartGeometryBuffer& geometryBuffer,
     const EdgeStoppingGaussFilterParameters& params, unsigned numTasks)
 {
-    const ea::span<const float> kernelWeights = GetKernel(params.kernelRadius_);
+    const int radius = Clamp(params.kernelRadius_, 0, 5);
+    const ea::span<const float> kernelWeights = GetKernel(radius);
     ParallelFor(input.size(), numTasks,
         [&](unsigned fromIndex, unsigned toIndex)
     {
@@ -88,9 +89,9 @@ void FilterArray(const ea::vector<T>& input, ea::vector<T>& output,
 
             float colorWeight = kernelWeights[0] * kernelWeights[0];
             T colorSum = centerColor * colorWeight;
-            for (int dy = -params.kernelRadius_; dy <= params.kernelRadius_; ++dy)
+            for (int dy = -radius; dy <= radius; ++dy)
             {
-                for (int dx = -params.kernelRadius_; dx <= params.kernelRadius_; ++dx)
+                for (int dx = -radius; dx <= radius; ++dx)
                 {
                     if (dx == 0 && dy == 0)
                         continue;
