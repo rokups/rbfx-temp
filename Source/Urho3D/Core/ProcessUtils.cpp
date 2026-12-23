@@ -371,16 +371,26 @@ ea::string GetConsoleInput()
         }
     }
 #elif !defined(__ANDROID__) && !defined(IOS) && !defined(TVOS)
-    int flags = fcntl(STDIN_FILENO, F_GETFL);
+    static ea::string partialLine;
+    const int flags = fcntl(STDIN_FILENO, F_GETFL);
     fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
     for (;;)
     {
-        int ch = fgetc(stdin);
+        const int ch = fgetc(stdin);
         if (ch >= 0 && ch != '\n')
-            ret += (char)ch;
+            partialLine += (char)ch;
         else
+        {
+            if (ch == '\n' || feof(stdin))
+            {
+                ret = ea::move(partialLine);
+                partialLine.clear();
+            }
             break;
+        }
     }
+    // The flags are shared with the parent terminal
+    fcntl(STDIN_FILENO, F_SETFL, flags);
 #endif
 
     return ret;
