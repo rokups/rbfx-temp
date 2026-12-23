@@ -743,6 +743,7 @@ private:
         if (EASTL_UNLIKELY(geometry->IsHeadless()))
         {
             LogHeadlessBuffersError(instancingGroup_.firstDrawable_);
+            instancingGroup_.count_ = 0;
             return;
         }
 
