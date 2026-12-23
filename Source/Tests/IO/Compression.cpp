@@ -42,6 +42,11 @@ TEST_CASE("Damaged compressed package fails to read")
 
     auto package = MakeShared<PackageFile>(context);
     REQUIRE(package->Open(fileName));
+
+    const FileIdentifier upperCase{package->GetName().to_upper(), "file"};
+    CHECK(package->Exists(upperCase));
+    CHECK(package->OpenFile(upperCase, FILE_READ));
+
     File file(context, package, "file");
     REQUIRE(file.IsOpen());
 

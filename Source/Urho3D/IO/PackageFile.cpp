@@ -206,7 +206,7 @@ AbstractFilePtr PackageFile::OpenFile(const FileIdentifier& fileName, FileMode m
         return {};
 
     // If scheme defined it should match package name. Otherwise this package can't open the file.
-    if (!fileName.scheme_.empty() && fileName.scheme_ != GetName())
+    if (!AcceptsScheme(fileName.scheme_))
         return {};
 
     // Quit if file doesn't exists in the package.
