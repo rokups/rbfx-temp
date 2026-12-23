@@ -61,8 +61,12 @@ public:
     ea::optional<unsigned> FrameToIndex(NetworkFrame frame) const
     {
         const auto capacity = GetCapacity();
-        const auto behind = lastFrame_ - frame;
-        if (behind >= 0 && behind < capacity)
+        if (frame > lastFrame_)
+            return ea::nullopt;
+
+        // Unsigned subtraction cannot overflow
+        const auto behind = static_cast<unsigned long long>(lastFrame_) - static_cast<unsigned long long>(frame);
+        if (behind < capacity)
             return (lastIndex_ + capacity - static_cast<unsigned>(behind)) % capacity;
         return ea::nullopt;
     }
@@ -103,11 +107,12 @@ public:
         if (frame > lastFrame_)
         {
             const unsigned capacity = GetCapacity();
-            const int offset = static_cast<int>(frame - lastFrame_);
+            // Unsigned subtraction cannot overflow
+            const auto offset = static_cast<unsigned long long>(frame) - static_cast<unsigned long long>(lastFrame_);
 
             // Compress old frames
             bool hasCompressedData = false;
-            for (unsigned i = 0; i <= ea::min(capacity - 1, static_cast<unsigned>(offset)); ++i)
+            for (unsigned i = 0; i <= ea::min<unsigned long long>(capacity - 1, offset); ++i)
             {
                 const unsigned index = (lastIndex_ + i + 1) % capacity;
                 if (hasFrameByIndex_[index])
@@ -119,10 +124,11 @@ public:
 
             // Roll ring buffer
             lastFrame_ = frame;
-            lastIndex_ = (lastIndex_ + offset) % capacity;
+            lastIndex_ = (lastIndex_ + offset % capacity) % capacity;
 
             // Reset skipped frames
-            const NetworkFrame firstSkippedFrame = ea::max(lastFrame_ - offset + 1, GetFirstFrame());
+            const NetworkFrame firstSkippedFrame =
+                offset < capacity ? lastFrame_ - static_cast<long long>(offset) + 1 : GetFirstFrame();
             for (NetworkFrame skippedFrame = firstSkippedFrame; skippedFrame != lastFrame_; ++skippedFrame)
                 hasFrameByIndex_[FrameToIndexUnchecked(skippedFrame)] = false;
 

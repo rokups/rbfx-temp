@@ -351,6 +351,17 @@ void ClientReplicationState::ProcessObjectsFeedbackUnreliable(MemoryBuffer& mess
     }
 
     const auto feedbackFrame = static_cast<NetworkFrame>(messageData.ReadInt64());
+
+    // A client sends input for a time near the server time: ahead by the input delay, behind after a stall.
+    // The server does not use values older than the trace duration, so it is a generous limit in both directions.
+    const long long maxFrameOffset =
+        CeilToInt(GetSetting(NetworkSettings::ServerTracingDuration).GetFloat() * updateFrequency_);
+    if (feedbackFrame < GetCurrentFrame() - maxFrameOffset || feedbackFrame > GetCurrentFrame() + maxFrameOffset)
+    {
+        URHO3D_LOGWARNING("Connection {}: Received feedback for unexpected frame", peer_->ToString());
+        return;
+    }
+
     OnInputReceived(feedbackFrame);
 
     while (!messageData.IsEof())

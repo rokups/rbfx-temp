@@ -167,6 +167,22 @@ TEST_CASE("NetworkValue is updated and sampled")
     REQUIRE(v.SampleValid(NetworkTime{NetworkFrame{6}, 0.5f}) == 6500.0f);
 }
 
+TEST_CASE("NetworkValue accepts a frame far ahead of the latest one")
+{
+    NetworkValue<float> v;
+    v.Resize(5);
+    v.Set(NetworkFrame{0}, 1.0f);
+
+    const NetworkFrame farFrame{1ll << 31};
+    v.Set(farFrame, 2.0f);
+    CHECK(v.GetRaw(farFrame) == 2.0f);
+    CHECK_FALSE(v.Has(NetworkFrame{0}));
+
+    v.Set(NetworkFrame::Max, 3.0f);
+    CHECK(v.GetRaw(NetworkFrame::Max) == 3.0f);
+    CHECK_FALSE(v.Has(NetworkFrame::Min));
+}
+
 TEST_CASE("NetworkValueSampler is smoothly sampled")
 {
     const unsigned maxExtrapolation = 10;
