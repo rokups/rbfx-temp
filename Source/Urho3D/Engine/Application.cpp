@@ -197,13 +197,7 @@ void Application::HandleLogMessage(StringHash eventType, VariantMap& eventData)
 
     if (!startupComplete_ && eventData[P_LEVEL].GetInt() == LOG_ERROR)
     {
-        // Strip the timestamp if necessary
-        ea::string error = eventData[P_MESSAGE].GetString();
-        unsigned bracketPos = error.find(']');
-        if (bracketPos != ea::string::npos)
-            error = error.substr(bracketPos + 2);
-
-        startupErrors_ += error + "\n";
+        startupErrors_ += eventData[P_MESSAGE].GetString() + "\n";
     }
 }
 #if DESKTOP
