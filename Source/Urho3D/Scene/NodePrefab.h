@@ -8,6 +8,7 @@
 #include "Urho3D/Scene/Serializable.h"
 
 #include <EASTL/unordered_map.h>
+#include <EASTL/unordered_set.h>
 #include <EASTL/vector.h>
 
 namespace Urho3D
@@ -155,6 +156,7 @@ private:
     void ScanSerializable(SerializablePrefab& prefab);
     void ScanAttribute(AttributePrefab& attributePrefab, const AttributeInfo& attr);
 
+    void RemoveExternalReferences();
     void RemapReferencedIds();
     void PatchAttributes();
     void PruneUnreferencedIds(NodePrefab& node);
@@ -166,6 +168,8 @@ private:
 
     ea::vector<AttributePrefab*> nodeIdAttributes_;
     ea::vector<AttributePrefab*> componentIdAttributes_;
+    ea::vector<AttributePrefab*> componentIdVectorAttributes_;
+    ea::unordered_set<SerializableId> componentIds_;
     ea::vector<SerializableId> referencedNodeIds_;
     ea::vector<SerializableId> referencedComponentIds_;
     ea::unordered_map<SerializableId, SerializableId> nodeIdRemap_;

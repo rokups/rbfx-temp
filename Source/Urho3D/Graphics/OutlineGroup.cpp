@@ -30,8 +30,8 @@ void OutlineGroup::RegisterObject(Context* context)
     URHO3D_ACCESSOR_ATTRIBUTE("Color", GetColor, SetColor, Color, Color::WHITE, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Render Order", GetRenderOrder, SetRenderOrder, unsigned, DEFAULT_RENDER_ORDER, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Is Debug", IsDebug, SetDebug, bool, false, AM_DEFAULT);
-    // TODO: Not resolved on load
-    URHO3D_ACCESSOR_ATTRIBUTE("Drawables", GetDrawablesAttr, SetDrawablesAttr, VariantVector, Variant::emptyVariantVector, AM_DEFAULT);
+    URHO3D_ACCESSOR_ATTRIBUTE("Drawables", GetDrawablesAttr, SetDrawablesAttr, VariantVector,
+        Variant::emptyVariantVector, AM_DEFAULT | AM_COMPONENTIDVECTOR);
 }
 
 void OutlineGroup::ApplyAttributes()
@@ -83,6 +83,10 @@ void OutlineGroup::SetDrawablesAttr(const VariantVector& drawables)
 
 const VariantVector& OutlineGroup::GetDrawablesAttr() const
 {
+    // SceneResolver reads the IDs before ApplyAttributes finds the drawables
+    if (drawablesDirty_)
+        return drawablesAttr_;
+
     drawablesAttr_.clear();
     for (Drawable* drawable : drawables_)
     {

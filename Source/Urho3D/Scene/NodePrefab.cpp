@@ -464,7 +464,10 @@ void PrefabNormalizer::ScanNode(NodePrefab& node)
     ScanSerializable(node.GetMutableNode());
 
     for (SerializablePrefab& component : node.GetMutableComponents())
+    {
+        componentIds_.insert(component.GetId());
         ScanSerializable(component);
+    }
 
     for (NodePrefab& child : node.GetMutableChildren())
         ScanNode(child);
@@ -525,10 +528,16 @@ void PrefabNormalizer::ScanAttribute(AttributePrefab& attributePrefab, const Att
         componentIdAttributes_.push_back(&attributePrefab);
         referencedComponentIds_.push_back(static_cast<SerializableId>(value.GetUInt()));
     }
+    else if ((attr.mode_ & AM_COMPONENTIDVECTOR) && value.GetType() == VAR_VARIANTVECTOR)
+    {
+        componentIdVectorAttributes_.push_back(&attributePrefab);
+    }
 }
 
 void PrefabNormalizer::RemapAndPrune(NodePrefab& node)
 {
+    RemoveExternalReferences();
+
     // Keep all IDs, unknown components may refer to any of them
     if (hasUnknownTypes_)
         return;
@@ -536,6 +545,26 @@ void PrefabNormalizer::RemapAndPrune(NodePrefab& node)
     RemapReferencedIds();
     PatchAttributes();
     PruneUnreferencedIds(node);
+}
+
+void PrefabNormalizer::RemoveExternalReferences()
+{
+    // A new ID for an object outside of the prefab would refer to an unrelated component after instantiation
+    for (AttributePrefab* attributePrefab : componentIdVectorAttributes_)
+    {
+        VariantVector ids;
+        for (const Variant& element : attributePrefab->GetValue().GetVariantVector())
+        {
+            const auto id = static_cast<SerializableId>(element.GetUInt());
+            if (id != SerializableId::None && componentIds_.contains(id))
+            {
+                ids.push_back(element);
+                referencedComponentIds_.push_back(id);
+            }
+        }
+        attributePrefab->SetValue(ids);
+        componentIdAttributes_.push_back(attributePrefab);
+    }
 }
 
 void PrefabNormalizer::RemapReferencedIds()
@@ -592,6 +621,17 @@ void PrefabNormalizer::PatchAttributes()
             const SerializableId oldComponentId = static_cast<SerializableId>(oldValue.GetUInt());
             URHO3D_ASSERT(componentIdRemap_.contains(oldComponentId));
             attributePrefab->SetValue(Variant(static_cast<unsigned>(componentIdRemap_[oldComponentId])));
+        }
+        else if (oldValue.GetType() == VAR_VARIANTVECTOR)
+        {
+            VariantVector newValue = oldValue.GetVariantVector();
+            for (Variant& element : newValue)
+            {
+                const SerializableId oldComponentId = static_cast<SerializableId>(element.GetUInt());
+                URHO3D_ASSERT(componentIdRemap_.contains(oldComponentId));
+                element = static_cast<unsigned>(componentIdRemap_[oldComponentId]);
+            }
+            attributePrefab->SetValue(newValue);
         }
     }
 }

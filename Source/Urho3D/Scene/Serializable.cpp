@@ -491,7 +491,7 @@ void Serializable::ResetToDefault()
     for (unsigned i = 0; i < attributes->size(); ++i)
     {
         const AttributeInfo& attr = attributes->at(i);
-        if (attr.mode_ & (AM_NOEDIT | AM_NODEID | AM_COMPONENTID | AM_NODEIDVECTOR))
+        if (attr.mode_ & (AM_NOEDIT | AM_NODEID | AM_COMPONENTID | AM_NODEIDVECTOR | AM_COMPONENTIDVECTOR))
             continue;
 
         Variant defaultValue = GetInstanceDefault(attr.name_);

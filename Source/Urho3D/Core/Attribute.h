@@ -35,6 +35,9 @@ enum AttributeMode
     /// Attribute should be saved in temporary storages even when other serialization is disabled.
     AM_TEMPORARY = 1 << 7,
 
+    /// Attribute is a vector of component IDs and may need rewriting.
+    AM_COMPONENTIDVECTOR = 1 << 8,
+
     /// Default mode, same as AM_FILE and AM_PREFAB.
     AM_DEFAULT = 1 << 0 | 1 << 6,
 };

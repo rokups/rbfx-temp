@@ -131,6 +131,21 @@ void SceneResolver::Resolve()
                     component->SetAttribute(j, newIDs);
                 }
             }
+            else if (info.mode_ & AM_COMPONENTIDVECTOR)
+            {
+                hasIDAttributes = true;
+                VariantVector ids = component->GetAttribute(j).GetVariantVector();
+
+                // IDs that are not found may refer to components outside of the loaded hierarchy, keep them
+                for (Variant& id : ids)
+                {
+                    const auto k = componentLookup_.find(id.GetUInt());
+                    if (k != componentLookup_.end() && k->second)
+                        id = k->second->GetID();
+                }
+
+                component->SetAttribute(j, ids);
+            }
         }
 
         // If component type had no ID attributes, cache this fact for optimization
