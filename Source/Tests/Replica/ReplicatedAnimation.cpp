@@ -137,6 +137,12 @@ TEST_CASE("Animation is synchronized between client and server")
             REQUIRE(clientParams.blendMode_ == ABM_ADDITIVE);
         }
     }
+
+    // An entry with a missing animation is not replicated and does not stop the server
+    serverAnimationController->PlayNew(AnimationParameters{});
+    sim.SimulateTime(1.0f);
+    CHECK(clientReplicatedAnimation->GetAnimationLookup().size() == 2);
+    CHECK(clientAnimationController->GetNumAnimations() == 2);
 }
 
 TEST_CASE("Animation trigger handler may remove the replicated node")

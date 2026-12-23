@@ -158,6 +158,10 @@ void ReplicatedAnimation::UpdateLookupsOnServer()
         if (animationLookup_.find(params.GetAnimationName()) != animationLookup_.end())
             continue;
 
+        // The resource can be missing
+        if (!params.GetAnimation())
+            continue;
+
         const ea::string& name = params.GetAnimation()->GetName();
         animationLookup_[StringHash{name}] = name;
         server_.newAnimationLookups_.push_back(name);
