@@ -43,7 +43,11 @@ enum JSONNumberType
     /// Unsigned integer.
     JSONNT_UINT,
     /// Float or double.
-    JSONNT_FLOAT_DOUBLE
+    JSONNT_FLOAT_DOUBLE,
+    /// Signed integer that does not fit 32 bits.
+    JSONNT_INT64,
+    /// Unsigned integer that does not fit a signed 64-bit integer.
+    JSONNT_UINT64
 };
 
 /// JSON value class.
@@ -77,6 +81,18 @@ public:
     }
     /// Construct with a unsigned integer.
     JSONValue(unsigned value) :     // NOLINT(google-explicit-constructor)
+        type_(0)
+    {
+        *this = value;
+    }
+    /// Construct with a 64-bit integer.
+    JSONValue(long long value) :    // NOLINT(google-explicit-constructor)
+        type_(0)
+    {
+        *this = value;
+    }
+    /// Construct with a 64-bit unsigned integer.
+    JSONValue(unsigned long long value) :   // NOLINT(google-explicit-constructor)
         type_(0)
     {
         *this = value;
@@ -141,6 +157,10 @@ public:
     JSONValue& operator =(int rhs);
     /// Assign from an unsigned integer.
     JSONValue& operator =(unsigned rhs);
+    /// Assign from a 64-bit integer.
+    JSONValue& operator =(long long rhs);
+    /// Assign from a 64-bit unsigned integer.
+    JSONValue& operator =(unsigned long long rhs);
     /// Assign from a float.
     JSONValue& operator =(float rhs);
     /// Assign from a double.
@@ -197,13 +217,27 @@ public:
     /// Return boolean value.
     bool GetBool(bool defaultValue = false) const { return IsBool() ? boolValue_ : defaultValue;}
     /// Return integer value.
-    int GetInt(int defaultValue = 0) const { return IsNumber() ? (int)numberValue_ : defaultValue; }
+    int GetInt(int defaultValue = 0) const { return IsNumber() ? (int)ToDouble() : defaultValue; }
     /// Return unsigned integer value.
-    unsigned GetUInt(unsigned defaultValue = 0) const { return IsNumber() ? (unsigned)numberValue_ : defaultValue; }
+    unsigned GetUInt(unsigned defaultValue = 0) const { return IsNumber() ? (unsigned)ToDouble() : defaultValue; }
+    /// Return 64-bit integer value.
+    long long GetInt64(long long defaultValue = 0) const
+    {
+        if (!IsNumber())
+            return defaultValue;
+        return IsInteger64() ? int64Value_ : (long long)numberValue_;
+    }
+    /// Return 64-bit unsigned integer value.
+    unsigned long long GetUInt64(unsigned long long defaultValue = 0) const
+    {
+        if (!IsNumber())
+            return defaultValue;
+        return IsInteger64() ? uint64Value_ : (unsigned long long)numberValue_;
+    }
     /// Return float value.
-    float GetFloat(float defaultValue = 0.0f) const { return IsNumber() ? (float)numberValue_ : defaultValue; }
+    float GetFloat(float defaultValue = 0.0f) const { return IsNumber() ? (float)ToDouble() : defaultValue; }
     /// Return double value.
-    double GetDouble(double defaultValue = 0.0) const { return IsNumber() ? numberValue_ : defaultValue; }
+    double GetDouble(double defaultValue = 0.0) const { return IsNumber() ? ToDouble() : defaultValue; }
     /// Return string value. The 'defaultValue' may potentially be returned as is, so it is the responsibility of the caller to ensure the 'defaultValue' remains valid while the return value is being referenced.
     const ea::string& GetString(const ea::string& defaultValue = EMPTY_STRING) const { return IsString() ? *stringValue_ : defaultValue;}
     /// Return C string value. Default to empty string literal.
@@ -298,6 +332,19 @@ public:
     static JSONNumberType GetNumberTypeFromName(const char* typeName);
 
 protected:
+    /// Return whether the number is stored as a 64-bit integer.
+    bool IsInteger64() const { return GetNumberType() == JSONNT_INT64 || GetNumberType() == JSONNT_UINT64; }
+    /// Return the number as double.
+    double ToDouble() const
+    {
+        switch (GetNumberType())
+        {
+        case JSONNT_INT64: return static_cast<double>(int64Value_);
+        case JSONNT_UINT64: return static_cast<double>(uint64Value_);
+        default: return numberValue_;
+        }
+    }
+
     /// type.
     unsigned type_;
 
@@ -310,6 +357,12 @@ protected:
         /// Number value.
         /// @nobind
         double numberValue_;
+        /// 64-bit integer value.
+        /// @nobind
+        long long int64Value_;
+        /// 64-bit unsigned integer value.
+        /// @nobind
+        unsigned long long uint64Value_;
         /// String value.
         /// @nobind
         ea::string* stringValue_;

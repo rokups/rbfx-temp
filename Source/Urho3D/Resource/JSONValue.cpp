@@ -33,6 +33,8 @@ static const char* numberTypeNames[] =
     "Int",
     "Unsigned",
     "Real",
+    "Int64",
+    "Unsigned64",
     nullptr
 };
 
@@ -60,6 +62,22 @@ JSONValue& JSONValue::operator =(unsigned rhs)
 {
     SetType(JSON_NUMBER, JSONNT_UINT);
     numberValue_ = rhs;
+
+    return *this;
+}
+
+JSONValue& JSONValue::operator =(long long rhs)
+{
+    SetType(JSON_NUMBER, JSONNT_INT64);
+    int64Value_ = rhs;
+
+    return *this;
+}
+
+JSONValue& JSONValue::operator =(unsigned long long rhs)
+{
+    SetType(JSON_NUMBER, JSONNT_UINT64);
+    uint64Value_ = rhs;
 
     return *this;
 }
@@ -126,7 +144,7 @@ JSONValue& JSONValue::operator =(const JSONValue& rhs)
         break;
 
     case JSON_NUMBER:
-        numberValue_ = rhs.numberValue_;
+        uint64Value_ = rhs.uint64Value_;
         break;
 
     case JSON_STRING:
@@ -160,7 +178,7 @@ JSONValue& JSONValue::operator=(JSONValue && rhs)
         break;
 
     case JSON_NUMBER:
-        numberValue_ = rhs.numberValue_;
+        uint64Value_ = rhs.uint64Value_;
         break;
 
     case JSON_STRING:
@@ -195,7 +213,10 @@ bool JSONValue::operator ==(const JSONValue& rhs) const
         return boolValue_ == rhs.boolValue_;
 
     case JSON_NUMBER:
-        return numberValue_ == rhs.numberValue_;
+        // Compare 64-bit integers without the rounding of double
+        if (IsInteger64() && GetNumberType() == rhs.GetNumberType())
+            return uint64Value_ == rhs.uint64Value_;
+        return ToDouble() == rhs.ToDouble();
 
     case JSON_STRING:
         return *stringValue_ == *rhs.stringValue_;

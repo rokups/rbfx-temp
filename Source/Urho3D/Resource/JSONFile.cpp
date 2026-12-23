@@ -62,6 +62,10 @@ static void ToJSONValue(JSONValue& jsonValue, const rapidjson::Value& rapidjsonV
             jsonValue = rapidjsonValue.GetInt();
         else if (rapidjsonValue.IsUint())
             jsonValue = rapidjsonValue.GetUint();
+        else if (rapidjsonValue.IsInt64())
+            jsonValue = static_cast<long long>(rapidjsonValue.GetInt64());
+        else if (rapidjsonValue.IsUint64())
+            jsonValue = static_cast<unsigned long long>(rapidjsonValue.GetUint64());
         else
             jsonValue = rapidjsonValue.GetDouble();
         break;
@@ -151,6 +155,14 @@ static void ToRapidjsonValue(rapidjson::Value& rapidjsonValue, const JSONValue& 
 
             case JSONNT_UINT:
                 rapidjsonValue.SetUint(jsonValue.GetUInt());
+                break;
+
+            case JSONNT_INT64:
+                rapidjsonValue.SetInt64(jsonValue.GetInt64());
+                break;
+
+            case JSONNT_UINT64:
+                rapidjsonValue.SetUint64(jsonValue.GetUInt64());
                 break;
 
             default:

@@ -77,7 +77,9 @@ Variant ToVariant(const JSONValue& json)
         case JSONNT_NAN: return Variant(NAN);
         case JSONNT_INT: return json.GetInt();
         case JSONNT_UINT: return json.GetUInt();
-        case JSONNT_FLOAT_DOUBLE: return json.GetFloat();
+        case JSONNT_FLOAT_DOUBLE:
+        case JSONNT_INT64:
+        case JSONNT_UINT64: return json.GetFloat();
         default: assert(0); break;
         }
         break;

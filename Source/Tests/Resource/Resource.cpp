@@ -75,6 +75,29 @@ TEST_CASE("Text resource with a UTF-8 byte order mark is loaded")
     CHECK(file.GetRoot()["a"].GetInt() == 1);
 }
 
+TEST_CASE("JSON integers above 32 bits keep their precision")
+{
+    const ea::string text = "[9007199254740993,18446744073709551615,-9223372036854775808,10000000000]";
+    JSONValue value;
+    REQUIRE(JSONFile::ParseJSON(text, value, true));
+    CHECK(value[0].GetInt64() == 9007199254740993ll);
+    CHECK(value[1].GetUInt64() == 18446744073709551615ull);
+    CHECK(value[2].GetInt64() == std::numeric_limits<long long>::min());
+    CHECK(value[3].GetDouble() == 10000000000.0);
+    CHECK(value[0] != JSONValue{9007199254740992ll});
+    CHECK(value[3] == JSONValue{10000000000.0});
+
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    JSONFile file(context);
+    file.GetRoot() = value;
+    VectorBuffer buffer;
+    REQUIRE(file.Save(buffer));
+    buffer.Seek(0);
+    JSONFile loadedFile(context);
+    REQUIRE(loadedFile.Load(buffer));
+    CHECK(loadedFile.GetRoot() == value);
+}
+
 TEST_CASE("JSONFile does not save non-finite numbers")
 {
     const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
