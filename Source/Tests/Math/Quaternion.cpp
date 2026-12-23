@@ -41,3 +41,9 @@ TEST_CASE("Quaternion from Gimbal lock position")
         CHECK(expectedMatrix.Equals(actualMatrix));
     }
 }
+
+TEST_CASE("Quaternion rotation from or to a zero vector is identity")
+{
+    CHECK(Quaternion(Vector3::ZERO, Vector3::UP) == Quaternion::IDENTITY);
+    CHECK(Quaternion(Vector3::UP, Vector3::ZERO) == Quaternion::IDENTITY);
+}

@@ -53,6 +53,13 @@ void Quaternion::FromEulerAngles(float x, float y, float z)
 
 void Quaternion::FromRotationTo(const Vector3& start, const Vector3& end)
 {
+    // A zero vector has no direction, so there is no rotation
+    if (start.LengthSquared() == 0.0f || end.LengthSquared() == 0.0f)
+    {
+        *this = IDENTITY;
+        return;
+    }
+
     Vector3 normStart = start.Normalized();
     Vector3 normEnd = end.Normalized();
     float d = normStart.DotProduct(normEnd);
