@@ -947,6 +947,44 @@ TEST_CASE("Software skinning of a vertex without weights gives no NaN")
     CHECK(*reinterpret_cast<const Vector3*>(data) == Vector3::ZERO);
 }
 
+TEST_CASE("Morph element that the vertex buffer does not have is skipped")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = Tests::CreateSkinnedQuad_Model(context);
+    modelView->GetGeometries()[0].lods_[0].vertexFormat_.normal_ = ModelVertexFormat::Undefined;
+    modelView->GetGeometries()[0].lods_[0].morphs_[0] = {{0, Vector3::UP}, {1, Vector3::UP}};
+    modelView->SetMorphs({{"Morph", 0.0f}});
+
+    // Make the morph data contain normals that the buffer does not have
+    auto morphs = modelView->ExportModel()->GetMorphs();
+    VertexBufferMorph& morph = morphs[0].buffers_.begin()->second;
+    morph.elementMask_ = MASK_POSITION | MASK_NORMAL;
+    VectorBuffer data;
+    for (unsigned index : {0u, 1u})
+    {
+        data.WriteUInt(index);
+        data.WriteVector3(Vector3::UP);
+        data.WriteVector3(Vector3::ONE);
+    }
+    morph.dataSize_ = data.GetSize();
+    morph.morphData_ = ea::shared_array<unsigned char>(new unsigned char[data.GetSize()]);
+    ea::copy_n(data.GetData(), data.GetSize(), morph.morphData_.get());
+    morphs[0].weight_ = 1.0f;
+
+    auto animator = MakeShared<SoftwareModelAnimator>(context);
+    animator->Initialize(modelView->ExportModel(), false, 4);
+    animator->ResetAnimation();
+    const VertexBuffer* buffer = animator->GetVertexBuffers()[0];
+    const auto position = [&](unsigned index) {
+        return *reinterpret_cast<const Vector3*>(buffer->GetShadowData() + index * buffer->GetVertexSize());
+    };
+    const Vector3 first = position(0);
+    const Vector3 second = position(1);
+    animator->ApplyMorphs(morphs);
+    CHECK(position(0).Equals(first + Vector3::UP));
+    CHECK(position(1).Equals(second + Vector3::UP));
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
