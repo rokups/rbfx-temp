@@ -77,8 +77,8 @@ GCHandleRef& GCHandleRef::operator=(void* handle)
 
 GCHandleRef& GCHandleRef::operator=(const GCHandleRef& rhs)
 {
-    handle_ = Script::GetRuntimeApi()->CloneGCHandle(rhs.handle_);
-    return *this;
+    // Clone before the old handle is freed, for self-assignment.
+    return *this = Script::GetRuntimeApi()->CloneGCHandle(rhs.handle_);
 }
 
 GCHandleRef& GCHandleRef::operator=(GCHandleRef&& rhs) noexcept
