@@ -327,11 +327,12 @@ WideString Utf8ToUcs2(const char* string)
     WideChar temp[3];
 
     unsigned byteOffset = 0;
-    auto length = CStringLength(string);
+    const unsigned length = CStringLength(string);
+    const ea::string_view view{string, length};
     while (byteOffset < length)
     {
         WideChar* dest = temp;
-        EncodeUTF16(dest, NextUTF8Char(string, byteOffset));
+        EncodeUTF16(dest, NextUTF8Char(view, byteOffset));
         neededSize += dest - temp;
     }
 
@@ -340,7 +341,7 @@ WideString Utf8ToUcs2(const char* string)
     byteOffset = 0;
     WideChar* dest = &result[0];
     while (byteOffset < length)
-        EncodeUTF16(dest, NextUTF8Char(string, byteOffset));
+        EncodeUTF16(dest, NextUTF8Char(view, byteOffset));
 
     return result;
 }
@@ -369,13 +370,14 @@ ea::wstring MultiByteToWide(const char* string)
     return Utf8ToUcs2(string);
 #else
     ea::wstring result{};
-    result.resize(LengthUTF8(string));
+    const unsigned length = CStringLength(string);
+    const ea::string_view view{string, length};
+    result.resize(LengthUTF8(view));
 
     unsigned byteOffset = 0;
     wchar_t* dest = &result[0];
-    unsigned length = CStringLength(string);
     while (byteOffset < length)
-        *dest++ = (wchar_t)NextUTF8Char(string, byteOffset);
+        *dest++ = (wchar_t)NextUTF8Char(view, byteOffset);
     return result;
 #endif
 }
