@@ -927,7 +927,7 @@ void RenderDevice::InitializeDevice()
         Diligent::EngineD3D11CreateInfo createInfo;
         createInfo.GraphicsAPIVersion = Diligent::Version{11, 0};
         createInfo.AdapterId = FindBestAdapter(factory_, createInfo.GraphicsAPIVersion, deviceSettings_.adapterId_);
-        createInfo.EnableValidation = true;
+        createInfo.EnableValidation = deviceSettings_.gpuDebug_;
         createInfo.D3D11ValidationFlags = Diligent::D3D11_VALIDATION_FLAG_VERIFY_COMMITTED_RESOURCE_RELEVANCE;
 
         factoryD3D11_->CreateDeviceAndContextsD3D11(createInfo, &renderDevice_, &deviceContext_);
@@ -955,6 +955,7 @@ void RenderDevice::InitializeDevice()
     {
         Diligent::EngineD3D12CreateInfo createInfo;
         CopyBackendDeviceSettings(createInfo, deviceSettings_.d3d12_);
+        createInfo.EnableValidation = deviceSettings_.gpuDebug_;
 
         createInfo.GraphicsAPIVersion = Diligent::Version{11, 0};
         createInfo.AdapterId = FindBestAdapter(factory_, createInfo.GraphicsAPIVersion, deviceSettings_.adapterId_);
@@ -984,6 +985,7 @@ void RenderDevice::InitializeDevice()
     {
         Diligent::EngineVkCreateInfo createInfo;
         CopyBackendDeviceSettings(createInfo, deviceSettings_.vulkan_);
+        createInfo.EnableValidation = deviceSettings_.gpuDebug_;
 
         const auto instanceExtensionsCStr = ToCStringVector(deviceSettings_.vulkan_.instanceExtensions_);
         const auto deviceExtensionsCStr = ToCStringVector(deviceSettings_.vulkan_.deviceExtensions_);
@@ -1025,6 +1027,7 @@ void RenderDevice::InitializeDevice()
     case RenderBackend::OpenGL:
     {
         Diligent::EngineGLCreateInfo createInfo;
+        createInfo.EnableValidation = deviceSettings_.gpuDebug_;
         createInfo.AdapterId = FindBestAdapter(factory_, createInfo.GraphicsAPIVersion, deviceSettings_.adapterId_);
 
         factoryOpenGL_->AttachToActiveGLContext(createInfo, &renderDevice_, &deviceContext_);
