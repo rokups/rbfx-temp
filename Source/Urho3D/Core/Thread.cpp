@@ -131,8 +131,9 @@ bool Thread::Run()
     pthread_attr_t type;
     pthread_attr_init(&type);
     pthread_attr_setdetachstate(&type, PTHREAD_CREATE_JOINABLE);
-    pthread_create((pthread_t*)&handle_, &type, ThreadFunctionStatic, this);
-
+    if (pthread_create((pthread_t*)&handle_, &type, ThreadFunctionStatic, this) != 0)
+        handle_ = nullptr;
+    pthread_attr_destroy(&type);
 #endif
     return handle_ != nullptr;
 #else
