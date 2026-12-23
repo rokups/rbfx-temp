@@ -203,6 +203,13 @@ void Image::RegisterObject(Context* context)
 
 bool Image::BeginLoad(Deserializer& source)
 {
+    // Drop the state of the previous load
+    cubemap_ = false;
+    array_ = false;
+    sRGB_ = false;
+    nextSibling_.Reset();
+    nextLevel_.Reset();
+
     // Check for DDS, KTX or PVR compressed format
     ea::string fileID = source.ReadFileID();
 
@@ -527,6 +534,7 @@ bool Image::BeginLoad(Deserializer& source)
         data_ = new unsigned char[dataSize]{};
         width_ = width;
         height_ = height;
+        depth_ = 1;
         numCompressedLevels_ = mipmaps;
 
         unsigned dataOffset = 0;
@@ -663,6 +671,7 @@ bool Image::BeginLoad(Deserializer& source)
         data_ = new unsigned char[dataSize];
         width_ = width;
         height_ = height;
+        depth_ = 1;
         numCompressedLevels_ = mipmapCount;
 
         if (source.Read(data_.get(), dataSize) != dataSize)
@@ -818,7 +827,7 @@ bool Image::SetSize(int width, int height, unsigned components)
 
 bool Image::SetSize(int width, int height, int depth, unsigned components)
 {
-    if (width == width_ && height == height_ && depth == depth_ && components == components_)
+    if (width == width_ && height == height_ && depth == depth_ && components == components_ && !IsCompressed())
         return true;
 
     if (width <= 0 || height <= 0 || depth <= 0)

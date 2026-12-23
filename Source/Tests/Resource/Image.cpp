@@ -437,3 +437,39 @@ TEST_CASE("Inverted subimage region is rejected")
 }
 
 } // namespace Tests
+
+namespace Tests
+{
+
+TEST_CASE("Image reload drops the state of the previous load")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    DDSurfaceDesc2 ddsd{};
+    ddsd.dwSize_ = sizeof(ddsd);
+    ddsd.dwWidth_ = 16;
+    ddsd.dwHeight_ = 16;
+    ddsd.ddsCaps_.dwCaps2_ = 0x0000fc00; // Cube map with all faces
+    ddsd.ddpfPixelFormat_.dwSize_ = sizeof(ddsd.ddpfPixelFormat_);
+    ddsd.ddpfPixelFormat_.dwFourCC_ = MakeFourCC('D', 'X', 'T', '5');
+
+    VectorBuffer cube;
+    cube.WriteFileID("DDS ");
+    cube.Write(&ddsd, sizeof(ddsd));
+    for (unsigned i = 0; i < 6 * 256; ++i)
+        cube.WriteUByte(0);
+    cube.Seek(0);
+
+    Image image(context);
+    REQUIRE(image.Load(cube));
+    REQUIRE(image.IsCubemap());
+
+    // PNG of the same size and component count
+    auto bytes = DecodeBase64(PNG);
+    MemoryBuffer png(bytes);
+    REQUIRE(image.Load(png));
+    CHECK_FALSE(image.IsCubemap());
+    CHECK_FALSE(image.IsCompressed());
+    CHECK_FALSE(image.GetNextSibling());
+}
+
+} // namespace Tests
