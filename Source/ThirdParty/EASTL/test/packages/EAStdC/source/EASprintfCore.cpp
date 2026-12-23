@@ -921,6 +921,11 @@ const CharT* ReadFormat(const CharT* EA_RESTRICT pFormat, SprintfLocal::FormatDa
 	return pFormatCurrent + 1;
 }
 
+// EASprintfOrdered.cpp uses these. An optimized build can inline the implicit instantiations away.
+template const char* ReadFormat<char>(const char* EA_RESTRICT, SprintfLocal::FormatData* EA_RESTRICT, va_list* EA_RESTRICT);
+template const char16_t* ReadFormat<char16_t>(const char16_t* EA_RESTRICT, SprintfLocal::FormatData* EA_RESTRICT, va_list* EA_RESTRICT);
+template const char32_t* ReadFormat<char32_t>(const char32_t* EA_RESTRICT, SprintfLocal::FormatData* EA_RESTRICT, va_list* EA_RESTRICT);
+
 
 ///////////////////////////////////////////////////////////////////////////////
 // WriteLongHelper

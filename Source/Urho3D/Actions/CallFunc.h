@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <cassert>
 #include "Urho3D/Actions/ActionInstant.h"
 #include "Urho3D/Actions/FiniteTimeAction.h"
 
