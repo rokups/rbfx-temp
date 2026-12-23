@@ -86,3 +86,10 @@ TEST_CASE("Rotation of a mirrored Matrix4 matches Matrix3x4")
     CHECK(transform.ToMatrix4().Rotation().Equivalent(transform.Rotation()));
     CHECK(transform.ToMatrix4().RotationMatrix().Equals(transform.RotationMatrix()));
 }
+
+TEST_CASE("Negative and positive zero have the same hash")
+{
+    CHECK(MakeHash(-0.0f) == MakeHash(0.0f));
+    CHECK(MakeHash(-0.0) == MakeHash(0.0));
+    CHECK(MakeHash(Vector3{-0.0f, 0.0f, 0.0f}) == MakeHash(Vector3::ZERO));
+}

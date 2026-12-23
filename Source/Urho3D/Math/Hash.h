@@ -65,7 +65,8 @@ inline unsigned MakeHash(float value)
 {
     unsigned uintValue{};
     std::memcpy(&uintValue, &value, sizeof(float));
-    return uintValue;
+    // -0 equals 0, so it needs the same hash. Compare the bits, because -ffast-math ignores the sign of zero.
+    return uintValue == 0x80000000u ? 0 : uintValue;
 }
 
 /// Make hash for `double` with zero error tolerance.
@@ -73,7 +74,7 @@ inline unsigned MakeHash(double value)
 {
     unsigned long long ulongValue{};
     std::memcpy(&ulongValue, &value, sizeof(double));
-    return FoldHash(ulongValue);
+    return FoldHash(ulongValue == 0x8000000000000000ull ? 0ull : ulongValue);
 }
 
 /// Make hash template helper.
