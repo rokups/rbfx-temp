@@ -16,6 +16,7 @@
 #include <Urho3D/Replica/BehaviorNetworkObject.h>
 #include <Urho3D/Physics/PredictedKinematicController.h>
 #include <Urho3D/Replica/ReplicatedTransform.h>
+#include <Urho3D/Replica/ServerReplicator.h>
 #include <Urho3D/Scene/PrefabResource.h>
 
 namespace
@@ -288,6 +289,86 @@ TEST_CASE("Client-side prediction is stable when latency is stable")
         REQUIRE(serverPosition[i].GetVector3() == clientPosition[i].GetVector3());
         REQUIRE(serverRotation[i].GetQuaternion() == clientRotation[i].GetQuaternion());
     }
+}
+
+TEST_CASE("Server survives bad messages from a client")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    context->GetSubsystem<Network>()->SetUpdateFps(Tests::NetworkSimulator::FramesInSecond);
+
+    auto prefab = Tests::GetOrCreateResource<PrefabResource>(context, "@/PredictedKinematicController/Test.prefab", CreateTestPrefab);
+
+    auto serverScene = CreateTestScene(context);
+    auto clientScene = CreateTestScene(context);
+
+    Tests::NetworkSimulator sim(serverScene);
+    sim.AddClient(clientScene, Tests::ConnectionQuality{0.08f, 0.12f, 0.20f, 0.02f, 0.02f});
+
+    Node* serverNode = Tests::SpawnOnServer<BehaviorNetworkObject>(serverScene, prefab, "Player", {0.0f, 1.0f, 0.0f});
+    auto serverObject = serverNode->GetComponent<BehaviorNetworkObject>();
+    serverObject->SetOwner(sim.GetServerToClientConnection(clientScene));
+
+    ServerReplicator* serverReplicator = serverScene->GetComponent<ReplicationManager>()->GetServerReplicator();
+    ReplicatedPeer* peer = sim.GetServerToClientConnection(clientScene);
+
+    RandomEngine random{1u};
+    const auto send = [&](NetworkMessageId messageId, const ByteVector& data)
+    {
+        MemoryBuffer buffer{data.data(), static_cast<unsigned>(data.size())};
+        serverReplicator->ProcessMessage(peer, messageId, buffer);
+    };
+    const auto randomBytes = [&](unsigned size)
+    {
+        ByteVector data(size);
+        for (unsigned char& value : data)
+            value = static_cast<unsigned char>(random.GetUInt(0, 256));
+        return data;
+    };
+    const auto makeFeedback = [&](const ByteVector& componentData)
+    {
+        VectorBuffer buffer;
+        buffer.WriteInt64(static_cast<long long>(serverReplicator->GetCurrentFrame()) + random.GetInt(-10, 10));
+        buffer.WriteUInt(static_cast<unsigned>(serverObject->GetNetworkId()));
+        buffer.WriteBuffer(componentData);
+        return buffer.GetBuffer();
+    };
+    const auto sendBadMessages = [&]
+    {
+        for (NetworkMessageId messageId : {MSG_SYNCHRONIZED, MSG_OBJECTS_FEEDBACK_UNRELIABLE})
+        {
+            send(messageId, {});
+
+            const ByteVector valid = makeFeedback(randomBytes(64));
+            for (unsigned size = 0; size < valid.size(); ++size)
+                send(messageId, ByteVector(valid.begin(), valid.begin() + size));
+
+            send(messageId, randomBytes(100000));
+            send(messageId, ByteVector(100000, 0xff));
+            send(messageId, makeFeedback(randomBytes(100000)));
+            send(messageId, makeFeedback(ByteVector(100000, 0xff)));
+
+            for (unsigned i = 0; i < 500; ++i)
+            {
+                send(messageId, randomBytes(random.GetUInt(0, 64)));
+                send(messageId, makeFeedback(randomBytes(random.GetUInt(0, 200))));
+            }
+        }
+    };
+
+    // Before and after the synchronization
+    sendBadMessages();
+    sim.SimulateTime(10.0f);
+    for (unsigned i = 0; i < 10; ++i)
+    {
+        sendBadMessages();
+        sim.SimulateTime(0.1f);
+    }
+    sim.SimulateTime(5.0f);
+
+    CHECK_FALSE(serverNode->GetWorldPosition().IsNaN());
+    CHECK_FALSE(serverNode->GetWorldPosition().IsInf());
+    CHECK(serverNode->GetWorldRotation().LengthSquared() == Catch::Approx(1.0f));
+    CHECK(clientScene->GetChild("Player", true));
 }
 
 TEST_CASE("PredictedKinematicController works standalone")
