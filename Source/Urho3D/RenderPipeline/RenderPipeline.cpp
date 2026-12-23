@@ -90,7 +90,6 @@ RenderPipeline::RenderPipeline(Context* context)
     // Enable instancing by default for default render pipeline
     settings_.instancingBuffer_.enableInstancing_ = true;
     settings_.Validate();
-    settings_.AdjustToSupported(context_);
 }
 
 RenderPipeline::~RenderPipeline()
@@ -141,7 +140,6 @@ void RenderPipeline::SetSettings(const RenderPipelineSettings& settings)
 {
     settings_ = settings;
     settings_.Validate();
-    settings_.AdjustToSupported(context_);
     MarkSettingsDirty();
 }
 
@@ -299,7 +297,6 @@ SharedPtr<RenderPipelineView> RenderPipeline::Instantiate()
 void RenderPipeline::MarkSettingsDirty()
 {
     settings_.Validate();
-    settings_.AdjustToSupported(context_);
     OnSettingsChanged(this, settings_);
 }
 
