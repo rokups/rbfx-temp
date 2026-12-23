@@ -74,12 +74,21 @@ struct BatchStateCreateKey : public BatchStateLookupKey
     unsigned pixelLightIndex_{};
 };
 
+/// Number of frames between sweeps that remove entries of deleted objects from pipeline state caches.
+static constexpr unsigned PipelineStateSweepPeriod = 600;
+
 /// Pipeline state cache entry. May be invalid.
 struct CachedBatchState
 {
     /// Whether the PipelineState is invalidated and should be recreated.
     mutable std::atomic_bool invalidated_{ true };
     SharedPtr<PipelineState> pipelineState_;
+    /// Objects of the key. A new object can have the address of a deleted one.
+    /// @{
+    WeakPtr<RefCounted> geometry_;
+    WeakPtr<RefCounted> material_;
+    WeakPtr<RefCounted> pass_;
+    /// @}
 
     /// Hashes of corresponding objects at the moment of pipeline state creation
     /// @{
@@ -105,6 +114,9 @@ class URHO3D_API BatchStateCache : public NonCopyable
 public:
     /// Invalidate cache.
     void Invalidate();
+    /// Advance the frame counter and remove entries of deleted objects. Not thread safe.
+    /// Pipeline states returned before this call may be destroyed.
+    void BeginFrame();
     /// Set currently used output description. Invalidates cache if it has changed.
     void SetOutputDesc(const PipelineStateOutputDesc& outputDesc);
 
@@ -126,6 +138,8 @@ private:
     ea::unordered_map<BatchStateLookupKey, CachedBatchState> cache_;
     /// Cached placeholder states.
     ea::unordered_map<unsigned, SharedPtr<PipelineState>> placeholderCache_;
+    /// Number of BeginFrame calls.
+    unsigned frame_{};
 };
 
 /// Key used to lookup cached pipeline states for UI batches.
@@ -173,6 +187,11 @@ struct CachedUIBatchState
     /// Whether the PipelineState is invalidated and should be recreated.
     SharedPtr<PipelineState> pipelineState_;
     mutable std::atomic_bool invalidated_{ true };
+    /// Objects of the key. A new object can have the address of a deleted one.
+    /// @{
+    WeakPtr<RefCounted> material_;
+    WeakPtr<RefCounted> pass_;
+    /// @}
 
     /// Hashes of corresponding objects at the moment of pipeline state creation
     /// @{
@@ -195,6 +214,8 @@ class URHO3D_API UIBatchStateCache : public NonCopyable
 public:
     /// Invalidate cache.
     void Invalidate();
+    /// Advance the frame counter and remove entries of deleted objects. Not thread safe.
+    void BeginFrame();
     /// Return existing pipeline state or nullptr if not found. Thread-safe.
     /// Resulting state may be invalid.
     PipelineState* GetPipelineState(const UIBatchStateKey& key) const;
@@ -206,6 +227,8 @@ public:
 private:
     /// Cached states, possibly invalid.
     ea::unordered_map<UIBatchStateKey, CachedUIBatchState> cache_;
+    /// Number of BeginFrame calls.
+    unsigned frame_{};
 };
 
 /// Default implementation of UIBatchStateCache.

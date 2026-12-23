@@ -457,6 +457,8 @@ void UI::Render()
     RenderDevice* renderDevice = GetSubsystem<RenderDevice>();
     const RenderScope renderScope(renderDevice->GetRenderContext(), "UI::Render");
 
+    batchStateCache_->BeginFrame();
+
     // If the OS cursor is visible, apply its shape now if changed
     bool osCursorVisible = GetSubsystem<Input>()->IsMouseVisible();
     if (cursor_ && osCursorVisible)

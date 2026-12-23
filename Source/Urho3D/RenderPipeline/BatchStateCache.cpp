@@ -18,6 +18,41 @@
 namespace Urho3D
 {
 
+namespace
+{
+
+bool IsAnyObjectDeleted(const CachedBatchState& entry)
+{
+    return entry.geometry_.Expired() || entry.material_.Expired() || entry.pass_.Expired();
+}
+
+bool IsAnyObjectDeleted(const CachedUIBatchState& entry)
+{
+    return entry.material_.Expired() || entry.pass_.Expired();
+}
+
+/// Sweep from time to time, not on each frame.
+template <class T> void RemoveDeadEntries(T& cache, unsigned frame)
+{
+    if (frame % PipelineStateSweepPeriod != 0)
+        return;
+
+    for (auto iter = cache.begin(); iter != cache.end();)
+    {
+        if (IsAnyObjectDeleted(iter->second))
+            iter = cache.erase(iter);
+        else
+            ++iter;
+    }
+}
+
+} // namespace
+
+void BatchStateCache::BeginFrame()
+{
+    RemoveDeadEntries(cache_, ++frame_);
+}
+
 void BatchStateCache::Invalidate()
 {
     cache_.clear();
@@ -43,6 +78,7 @@ PipelineState* BatchStateCache::GetPipelineState(const BatchStateLookupKey& key)
 
     const CachedBatchState& entry = iter->second;
     if (!entry.pipelineState_
+        || IsAnyObjectDeleted(entry)
         || key.geometry_->GetPipelineStateHash() != entry.geometryHash_
         || key.material_->GetPipelineStateHash() != entry.materialHash_
         || key.pass_->GetPipelineStateHash() != entry.passHash_)
@@ -61,11 +97,15 @@ PipelineState* BatchStateCache::GetOrCreatePipelineState(const BatchStateCreateK
 
     CachedBatchState& entry = cache_[key];
     if (!entry.pipelineState_ || entry.invalidated_.load(std::memory_order_relaxed)
+        || IsAnyObjectDeleted(entry)
         || key.geometry_->GetPipelineStateHash() != entry.geometryHash_
         || key.material_->GetPipelineStateHash() != entry.materialHash_
         || key.pass_->GetPipelineStateHash() != entry.passHash_)
     {
         entry.pipelineState_ = callback->CreateBatchPipelineState(key, ctx, *outputDesc_);
+        entry.geometry_ = key.geometry_;
+        entry.material_ = key.material_;
+        entry.pass_ = key.pass_;
         entry.geometryHash_ = key.geometry_->GetPipelineStateHash();
         entry.materialHash_ = key.material_->GetPipelineStateHash();
         entry.passHash_ = key.pass_->GetPipelineStateHash();
@@ -84,6 +124,11 @@ PipelineState* BatchStateCache::GetOrCreatePlaceholderPipelineState(
     return entry && entry->IsValid() ? entry : nullptr;
 }
 
+void UIBatchStateCache::BeginFrame()
+{
+    RemoveDeadEntries(cache_, ++frame_);
+}
+
 void UIBatchStateCache::Invalidate()
 {
     cache_.clear();
@@ -97,6 +142,7 @@ PipelineState* UIBatchStateCache::GetPipelineState(const UIBatchStateKey& key) c
 
     const CachedUIBatchState& entry = iter->second;
     if (!entry.pipelineState_
+        || IsAnyObjectDeleted(entry)
         || key.material_->GetPipelineStateHash() != entry.materialHash_
         || key.pass_->GetPipelineStateHash() != entry.passHash_)
     {
@@ -112,10 +158,13 @@ PipelineState* UIBatchStateCache::GetOrCreatePipelineState(const UIBatchStateKey
 {
     CachedUIBatchState& entry = cache_[key];
     if (!entry.pipelineState_ || entry.invalidated_.load(std::memory_order_relaxed)
+        || IsAnyObjectDeleted(entry)
         || key.material_->GetPipelineStateHash() != entry.materialHash_
         || key.pass_->GetPipelineStateHash() != entry.passHash_)
     {
         entry.pipelineState_ = callback->CreateUIBatchPipelineState(key, ctx);
+        entry.material_ = key.material_;
+        entry.pass_ = key.pass_;
         entry.materialHash_ = key.material_->GetPipelineStateHash();
         entry.passHash_ = key.pass_->GetPipelineStateHash();
         entry.invalidated_.store(false, std::memory_order_relaxed);

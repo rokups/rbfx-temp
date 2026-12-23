@@ -63,6 +63,11 @@ void BatchCompositorPass::OnUpdateBegin(const CommonFrameInfo& frameInfo)
 {
     BaseClassName::OnUpdateBegin(frameInfo);
 
+    deferredCache_.BeginFrame();
+    unlitBaseCache_.BeginFrame();
+    litBaseCache_.BeginFrame();
+    lightCache_.BeginFrame();
+
     deferredBatches_.Clear();
     baseBatches_.Clear();
     lightBatches_.Clear();
@@ -320,6 +325,9 @@ void BatchCompositor::ComposeLightVolumeBatches()
 
 void BatchCompositor::OnUpdateBegin(const CommonFrameInfo& frameInfo)
 {
+    shadowCache_.BeginFrame();
+    lightVolumeCache_.BeginFrame();
+
     delayedShadowBatches_.Clear();
     lightVolumeBatches_.clear();
     sortedLightVolumeBatches_.clear();
