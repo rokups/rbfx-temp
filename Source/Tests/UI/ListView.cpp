@@ -83,3 +83,14 @@ TEST_CASE("Tree ListView accepts a child added to the container directly")
 
     CHECK(list->GetNumItems() == 1);
 }
+
+TEST_CASE("ListView changes the selection of an empty list")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 0);
+
+    list->ChangeSelection(5);
+    list->ChangeSelection(-5);
+
+    CHECK(list->GetSelections().empty());
+}

@@ -655,7 +655,7 @@ void ListView::ChangeSelection(int delta, bool additive)
         // Select first item if there is no selection yet
         if (numItems > 0)
             SetSelection(0);
-        if (abs(delta) == 1)
+        if (abs(delta) == 1 || selections_.empty())
             return;
     }
     if (!multiselect_)
