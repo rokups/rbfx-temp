@@ -355,7 +355,6 @@ int DoSystemRun(const ea::string& fileName, const ea::vector<ea::string>& argume
         if (pipe(desc) == -1)
             return -1;
         fcntl(desc[0], F_SETFL, O_NONBLOCK);
-        fcntl(desc[1], F_SETFL, O_NONBLOCK);
     }
 
     const auto pipeGuard = ea::make_finally(

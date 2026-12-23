@@ -114,6 +114,16 @@ TEST_CASE("SystemRun does not spin while it waits for output")
     CHECK(std::clock() - start < CLOCKS_PER_SEC / 2);
     CHECK(output == "text\n");
 }
+
+TEST_CASE("SystemRun reads output that is larger than the pipe")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    ea::string output;
+    CHECK(fs->SystemRun("/bin/sh", {"-c", "sleep 0.1; head -c 4000000 /dev/zero | tr '\\0' x"}, output) == 0);
+    CHECK(output.size() == 4000000);
+}
 #endif
 
 TEST_CASE("MatchFileName handles case and empty path")
