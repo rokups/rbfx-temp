@@ -51,3 +51,12 @@ TEST_CASE("Perlin noise 3D")
     CHECK(min >= 0.0);
     CHECK(max <= 1.0);
 }
+
+TEST_CASE("Perlin noise accepts a zero repeat")
+{
+    RandomEngine randomEngine{0};
+    const PerlinNoise noise{randomEngine};
+
+    CHECK(noise.GetDouble(1.5, 0) == noise.GetDouble(1.5, 1));
+    CHECK(noise.GetDouble(1.5, 2.5, 3.5, 0) == noise.GetDouble(1.5, 2.5, 3.5, 1));
+}

@@ -20,7 +20,7 @@ PerlinNoise::PerlinNoise(RandomEngine& engine)
 
 double PerlinNoise::GetDouble(double x, double y, double z, int repeat) const
 {
-    repeat = Clamp(repeat, 0, static_cast<int>(NumPer));
+    repeat = Clamp(repeat, 1, static_cast<int>(NumPer));
 
     const int hX = AbsMod(static_cast<int>(floor(x)), repeat);
     const int hY = AbsMod(static_cast<int>(floor(y)), repeat);
@@ -57,7 +57,7 @@ double PerlinNoise::GetDouble(double x, double y, double z, int repeat) const
 
 double PerlinNoise::GetDouble(double x, int repeat) const
 {
-    repeat = Clamp(repeat, 0, static_cast<int>(NumPer));
+    repeat = Clamp(repeat, 1, static_cast<int>(NumPer));
 
     const int hX = AbsMod(static_cast<int>(floor(x)), repeat);
 
