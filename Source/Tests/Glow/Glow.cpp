@@ -14,6 +14,7 @@
 #include <Urho3D/Graphics/GlobalIllumination.h>
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
+#include <Urho3D/Glow/LightmapCharter.h>
 #include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
 #include <Urho3D/Math/TetrahedralMesh.h>
@@ -399,6 +400,22 @@ TEST_CASE("Geometry preprocessing moves the position along the ray that hit")
     CHECK(geometryBuffer.positions_[0].x_ > 0.05f);
     CHECK(geometryBuffer.positions_[0].y_ == 0.0f);
     CHECK(geometryBuffer.positions_[0].z_ == 0.0f);
+}
+
+TEST_CASE("Lightmap charting gives each object its own region")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto first = AddQuad(scene, Vector3::ZERO, Vector3::BACK, Vector2::ONE);
+    auto second = AddQuad(scene, Vector3::ONE, Vector3::BACK, {2.0f, 2.0f});
+
+    const LightmapChartVector charts = GenerateLightmapCharts({first, second}, {}, 3);
+    REQUIRE(charts.size() == 1);
+    CHECK(charts[0].index_ == 3);
+    REQUIRE(charts[0].elements_.size() == 2);
+    const IntRect a = charts[0].elements_[0].region_.rectTexels_;
+    const IntRect b = charts[0].elements_[1].region_.rectTexels_;
+    CHECK((a.right_ <= b.left_ || b.right_ <= a.left_ || a.bottom_ <= b.top_ || b.bottom_ <= a.top_));
 }
 
 #endif
