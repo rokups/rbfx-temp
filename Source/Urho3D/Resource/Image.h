@@ -5,11 +5,13 @@
 
 #pragma once
 
+#include "Urho3D/Container/ByteVector.h"
 #include "Urho3D/RenderAPI/RenderAPIDefs.h"
 #include "Urho3D/Resource/Resource.h"
 #include "Urho3D/Resource/ResourceDefs.h"
 
 #include <EASTL/shared_array.h>
+#include <EASTL/shared_ptr.h>
 
 struct SDL_Surface;
 
@@ -193,6 +195,10 @@ public:
     void GetLevels(ea::vector<const Image*>& levels) const;
 
 private:
+    /// Load KTX2, .basis or DDS data and transcode it.
+    bool LoadTranscoded(Deserializer& source);
+    /// Transcode one mip level of the source file data to RGBA8.
+    bool DecompressSourceLevel(unsigned level, unsigned char* dest) const;
     /// Decode an image using stb_image.
     static unsigned char* GetImageData(Deserializer& source, int& width, int& height, unsigned& components);
     /// Free an image file's pixel data.
@@ -224,6 +230,12 @@ private:
     SharedPtr<Image> nextLevel_;
     /// Next texture array or cube map image.
     SharedPtr<Image> nextSibling_;
+    /// Bytes of the source file, shared by all siblings. Set only for transcoded images.
+    ea::shared_ptr<const ByteVector> sourceData_;
+    /// Array layer of this image in the source file.
+    unsigned sourceLayer_{};
+    /// Cubemap face of this image in the source file.
+    unsigned sourceFace_{};
 };
 
 }

@@ -13,6 +13,8 @@
 #include "Urho3D/IO/VirtualFileSystem.h"
 #include "Urho3D/RenderAPI/RenderAPIUtils.h"
 #include "Urho3D/Resource/Decompress.h"
+#include "Urho3D/Resource/Image.h"
+#include "Urho3D/Resource/ImageBasis.h"
 #include "Urho3D/Resource/ImageDDS.h"
 
 #include <STB/stb_image.h>
@@ -39,26 +41,51 @@ namespace
 
 static constexpr unsigned FOURCC_DX10 = MakeFourCC('D', 'X', '1', '0');
 
-static const unsigned DDSCAPS_COMPLEX = 0x00000008U;
-static const unsigned DDSCAPS_TEXTURE = 0x00001000U;
-static const unsigned DDSCAPS_MIPMAP = 0x00400000U;
-static const unsigned DDSCAPS2_VOLUME = 0x00200000U;
-static const unsigned DDSCAPS2_CUBEMAP = 0x00000200U;
-
-static const unsigned DDSCAPS2_CUBEMAP_POSITIVEX = 0x00000400U;
-static const unsigned DDSCAPS2_CUBEMAP_NEGATIVEX = 0x00000800U;
-static const unsigned DDSCAPS2_CUBEMAP_POSITIVEY = 0x00001000U;
-static const unsigned DDSCAPS2_CUBEMAP_NEGATIVEY = 0x00002000U;
-static const unsigned DDSCAPS2_CUBEMAP_POSITIVEZ = 0x00004000U;
-static const unsigned DDSCAPS2_CUBEMAP_NEGATIVEZ = 0x00008000U;
 static const unsigned DDSCAPS2_CUBEMAP_ALL_FACES = 0x0000FC00U;
 
 // DX10 flags
-static const unsigned DDS_DIMENSION_TEXTURE1D = 2;
-static const unsigned DDS_DIMENSION_TEXTURE2D = 3;
-static const unsigned DDS_DIMENSION_TEXTURE3D = 4;
-
 static const unsigned DDS_RESOURCE_MISC_TEXTURECUBE = 0x4;
+
+/// Return the format of a DDS file that the transcoder cannot read, else unknown.
+TextureFormat GetRawDDSFormat(const DDPixelFormat& pixelFormat, unsigned dxgiFormat)
+{
+    const unsigned fourCC = pixelFormat.dwFourCC_;
+    const bool hasFourCC = (pixelFormat.dwFlags_ & 0x4 /*DDPF_FOURCC*/) != 0;
+
+    // Legacy bit masks that the transcoder cannot read. The bytes match the GPU format.
+    if (!hasFourCC && pixelFormat.dwRGBBitCount_ == 32)
+    {
+        const unsigned r = pixelFormat.dwRBitMask_;
+        const unsigned g = pixelFormat.dwGBitMask_;
+        const unsigned b = pixelFormat.dwBBitMask_;
+        if (r == 0x000003ff && g == 0x000ffc00 && b == 0x3ff00000)
+            return TextureFormat::TEX_FORMAT_RGB10A2_UNORM;
+        if (r == 0x0000ffff && g == 0xffff0000 && b == 0)
+            return TextureFormat::TEX_FORMAT_RG16_UNORM;
+    }
+
+    if (hasFourCC && fourCC == FOURCC_DX10)
+    {
+        switch (dxgiFormat)
+        {
+        case 2: return TextureFormat::TEX_FORMAT_RGBA32_FLOAT;
+        case 10: return TextureFormat::TEX_FORMAT_RGBA16_FLOAT;
+        case 11: return TextureFormat::TEX_FORMAT_RGBA16_UNORM;
+        case 24: return TextureFormat::TEX_FORMAT_RGB10A2_UNORM;
+        case 67: return TextureFormat::TEX_FORMAT_RGB9E5_SHAREDEXP;
+        default: return TextureFormat::TEX_FORMAT_UNKNOWN;
+        }
+    }
+
+    // D3DFMT values that legacy headers store as FourCC.
+    switch (fourCC)
+    {
+    case 36: return TextureFormat::TEX_FORMAT_RGBA16_UNORM;
+    case 113: return TextureFormat::TEX_FORMAT_RGBA16_FLOAT;
+    case 116: return TextureFormat::TEX_FORMAT_RGBA32_FLOAT;
+    default: return TextureFormat::TEX_FORMAT_UNKNOWN;
+    }
+}
 
 IntVector3 ToIntVector3(unsigned x, unsigned y, unsigned z)
 {
@@ -137,6 +164,14 @@ bool CompressedLevel::Decompress(unsigned char* dest) const
         memcpy(dest, data_, width_ * height_ * depth_ * 4);
         return true;
 
+    case TextureFormat::TEX_FORMAT_RGBA16_FLOAT:
+        for (int i = 0; i < width_ * height_ * depth_ * 4; ++i)
+        {
+            const float value = HalfToFloat(reinterpret_cast<const unsigned short*>(data_)[i]);
+            dest[i] = static_cast<unsigned char>(value > 0.0f ? ea::min(value, 1.0f) * 255.0f + 0.5f : 0.0f);
+        }
+        return true;
+
     case TextureFormat::TEX_FORMAT_BC1_UNORM:
     case TextureFormat::TEX_FORMAT_BC2_UNORM:
     case TextureFormat::TEX_FORMAT_BC3_UNORM:
@@ -179,78 +214,88 @@ void Image::RegisterObject(Context* context)
 
 bool Image::BeginLoad(Deserializer& source)
 {
-    // Check for DDS, KTX or PVR compressed format
+    // The object is reused on reload. Reset the old state only when the new data is valid.
+    const auto resetState = [&]
+    {
+        nextSibling_.Reset();
+        nextLevel_.Reset();
+        sourceData_.reset();
+        cubemap_ = array_ = sRGB_ = false;
+    };
+
+    // Check for KTX2, .basis, DDS, KTX or PVR compressed format
+    static const unsigned char ktx2Identifier[12] = {0xab, 'K', 'T', 'X', ' ', '2', '0', 0xbb, '\r', '\n', 0x1a, '\n'};
+    unsigned char identifier[12]{};
+    const unsigned identifierSize = source.Read(identifier, sizeof(identifier));
+    // Compressed package files can seek backward only to the start.
+    source.Seek(0);
     ea::string fileID = source.ReadFileID();
+
+    if ((identifierSize == sizeof(identifier) && memcmp(identifier, ktx2Identifier, sizeof(identifier)) == 0)
+        || fileID.starts_with("sB"))
+        return LoadTranscoded(source);
 
     if (fileID == "DDS ")
     {
         // DDS compressed format
-        DDSurfaceDesc2 ddsd;        // NOLINT(hicpp-member-init)
+        DDSurfaceDesc2 ddsd{};
         source.Read(&ddsd, sizeof(ddsd));
 
         // DDS DX10+
-        const bool hasDXGI = ddsd.ddpfPixelFormat_.dwFourCC_ == FOURCC_DX10;
+        const DDPixelFormat& pixelFormat = ddsd.ddpfPixelFormat_;
+        const bool hasDXGI = (pixelFormat.dwFlags_ & 0x4 /*DDPF_FOURCC*/) != 0 && pixelFormat.dwFourCC_ == FOURCC_DX10;
         DDSHeader10 dxgiHeader{};
         if (hasDXGI)
             source.Read(&dxgiHeader, sizeof(dxgiHeader));
 
-        const TextureFormat originalTextureFormat = PickTextureFormat(ddsd.ddpfPixelFormat_, dxgiHeader.dxgiFormat);
-        if (originalTextureFormat == TextureFormat::TEX_FORMAT_UNKNOWN)
+        const TextureFormat format = GetRawDDSFormat(pixelFormat, dxgiHeader.dxgiFormat);
+        if (format == TextureFormat::TEX_FORMAT_UNKNOWN)
+            return LoadTranscoded(source);
+
+        // Is it a cube map or texture array? If so determine the size of the image chain.
+        const bool cubemap = (ddsd.ddsCaps_.dwCaps2_ & DDSCAPS2_CUBEMAP_ALL_FACES) != 0
+            || (hasDXGI && (dxgiHeader.miscFlag & DDS_RESOURCE_MISC_TEXTURECUBE) != 0);
+        const unsigned numLayers = hasDXGI ? ea::max(1u, dxgiHeader.arraySize) : 1;
+
+        const unsigned width = ddsd.dwWidth_;
+        const unsigned height = ddsd.dwHeight_;
+        const unsigned depth = ea::max(1u, ddsd.dwDepth_);
+        const unsigned numLevels = ea::max(1u, ddsd.dwMipMapCount_);
+        const unsigned maxSize = ea::max({width, height, depth});
+        if (width == 0 || height == 0 || maxSize > MaxImageDimension || numLevels > 32
+            || (numLevels > 1 && (maxSize >> (numLevels - 1)) == 0) || numLayers > MaxImages || (cubemap && numLayers > 1))
         {
-            URHO3D_LOGERROR("Unsupported DDS image format");
+            URHO3D_LOGERROR("Image {} has an invalid or unsupported size", source.GetName());
             return false;
         }
 
-        compressedFormat_ = SetTextureFormatSRGB(originalTextureFormat, false);
-        sRGB_ = compressedFormat_ != originalTextureFormat;
-
-        const auto& formatAttribs = GetTextureFormatInfo(compressedFormat_);
-        components_ = formatAttribs.NumComponents;
-
-        // Is it a cube map or texture array? If so determine the size of the image chain.
-        cubemap_ = (ddsd.ddsCaps_.dwCaps2_ & DDSCAPS2_CUBEMAP_ALL_FACES) != 0 || (hasDXGI && (dxgiHeader.miscFlag & DDS_RESOURCE_MISC_TEXTURECUBE) != 0);
-        unsigned imageChainCount = 1;
-        if (cubemap_)
-            imageChainCount = 6;
-        else if (hasDXGI && dxgiHeader.arraySize > 1)
+        // Do not use GetMipLevelSizeInBytes() for whole levels, it can overflow here.
+        const IntVector3 dimensions = ToIntVector3(width, height, depth);
+        const unsigned long long pixelSize = GetMipLevelSizeInBytes(format, IntVector3::ONE, 0);
+        unsigned long long dataSize = 0;
+        for (unsigned level = 0; level < numLevels; ++level)
         {
-            imageChainCount = dxgiHeader.arraySize;
-            array_ = true;
+            const IntVector3 levelSize = GetMipLevelSize(dimensions, level);
+            dataSize += pixelSize * levelSize.x_ * levelSize.y_ * levelSize.z_;
         }
 
-        // Calculate the size of the data
-        const IntVector3 dimensions = ToIntVector3(ddsd.dwWidth_, ddsd.dwHeight_, ddsd.dwDepth_);
-        const unsigned numLevels = ea::max(1u, ddsd.dwMipMapCount_);
-        unsigned dataSize = 0;
-        for (unsigned level = 0; level < numLevels; ++level)
-            dataSize += GetMipLevelSizeInBytes(compressedFormat_, dimensions, level);
+        const unsigned numImages = cubemap ? 6 : numLayers;
+        const unsigned long long totalSize = dataSize * numImages;
+        if (totalSize > MaxImageBytes || totalSize > source.GetSize() - source.GetPosition())
+        {
+            URHO3D_LOGERROR("Image {} is truncated or too large", source.GetName());
+            return false;
+        }
+
+        resetState();
 
         // Do not use a shared ptr here, in case nothing is refcounting the image outside this function.
         // A raw pointer is fine as the image chain (if needed) uses shared ptr's properly
         Image* currentImage = this;
 
-        for (unsigned faceIndex = 0; faceIndex < imageChainCount; ++faceIndex)
+        for (unsigned index = 0; index < numImages; ++index)
         {
-            currentImage->data_ = new unsigned char[dataSize];
-            currentImage->cubemap_ = cubemap_;
-            currentImage->array_ = array_;
-            currentImage->components_ = components_;
-            currentImage->compressedFormat_ = compressedFormat_;
-            currentImage->width_ = ddsd.dwWidth_;
-            currentImage->height_ = ddsd.dwHeight_;
-            currentImage->depth_ = ddsd.dwDepth_;
-
-            currentImage->numCompressedLevels_ = numLevels;
-            if (!currentImage->numCompressedLevels_)
-                currentImage->numCompressedLevels_ = 1;
-
-            // Memory use needs to be exact per image as it's used for verifying the data size in GetCompressedLevel()
-            // even though it would be more proper for the first image to report the size of all siblings combined
-            currentImage->SetMemoryUse(dataSize);
-
-            source.Read(currentImage->data_.get(), dataSize);
-
-            if (faceIndex < imageChainCount - 1)
+            if (index != 0)
             {
                 // Build the image chain
                 SharedPtr<Image> nextImage(MakeShared<Image>(context_));
@@ -258,102 +303,25 @@ bool Image::BeginLoad(Deserializer& source)
                 currentImage->nextSibling_ = nextImage;
                 currentImage = nextImage;
             }
-        }
 
-        // If uncompressed DDS, convert the data to 8bit RGBA as the texture classes can not currently use eg. RGB565 format
-        if (compressedFormat_ == TextureFormat::TEX_FORMAT_RGBA8_UNORM
-            && !AreTextureComponentsMatching(ddsd.ddpfPixelFormat_, compressedFormat_))
-        {
-            URHO3D_PROFILE("ConvertDDSToRGBA");
+            currentImage->data_ = new unsigned char[dataSize];
+            currentImage->cubemap_ = cubemap;
+            currentImage->array_ = numLayers > 1;
+            currentImage->components_ = GetTextureFormatInfo(format).NumComponents;
+            currentImage->compressedFormat_ = format;
+            currentImage->width_ = width;
+            currentImage->height_ = height;
+            currentImage->depth_ = depth;
+            currentImage->numCompressedLevels_ = numLevels;
 
-            currentImage = this;
+            // Memory use needs to be exact per image as it's used for verifying the data size in GetCompressedLevel()
+            // even though it would be more proper for the first image to report the size of all siblings combined
+            currentImage->SetMemoryUse(static_cast<unsigned>(dataSize));
 
-            while (currentImage)
+            if (source.Read(currentImage->data_.get(), static_cast<unsigned>(dataSize)) != dataSize)
             {
-                unsigned sourcePixelByteSize = ddsd.ddpfPixelFormat_.dwRGBBitCount_ >> 3;
-                unsigned numPixels = dataSize / sourcePixelByteSize;
-
-#define ADJUSTSHIFT(mask, l, r) \
-                if ((mask) >= 0x100) \
-                { \
-                    while (((mask) >> (r)) >= 0x100) \
-                    ++(r); \
-                } \
-                else if ((mask) && (mask) < 0x80) \
-                { \
-                    while (((mask) << (l)) < 0x80) \
-                    ++(l); \
-                }
-
-                unsigned rShiftL = 0, gShiftL = 0, bShiftL = 0, aShiftL = 0;
-                unsigned rShiftR = 0, gShiftR = 0, bShiftR = 0, aShiftR = 0;
-                unsigned rMask = ddsd.ddpfPixelFormat_.dwRBitMask_;
-                unsigned gMask = ddsd.ddpfPixelFormat_.dwGBitMask_;
-                unsigned bMask = ddsd.ddpfPixelFormat_.dwBBitMask_;
-                unsigned aMask = ddsd.ddpfPixelFormat_.dwRGBAlphaBitMask_;
-                ADJUSTSHIFT(rMask, rShiftL, rShiftR)
-                ADJUSTSHIFT(gMask, gShiftL, gShiftR)
-                ADJUSTSHIFT(bMask, bShiftL, bShiftR)
-                ADJUSTSHIFT(aMask, aShiftL, aShiftR)
-
-                ea::shared_array<unsigned char> rgbaData(new unsigned char[numPixels * 4]);
-
-                switch (sourcePixelByteSize)
-                {
-                case 4:
-                {
-                    auto* src = (unsigned*)currentImage->data_.get();
-                    unsigned char* dest = rgbaData.get();
-
-                    while (numPixels--)
-                    {
-                        unsigned pixels = *src++;
-                        *dest++ = ((pixels & rMask) << rShiftL) >> rShiftR;
-                        *dest++ = ((pixels & gMask) << gShiftL) >> gShiftR;
-                        *dest++ = ((pixels & bMask) << bShiftL) >> bShiftR;
-                        *dest++ = ((pixels & aMask) << aShiftL) >> aShiftR;
-                    }
-                }
-                break;
-
-                case 3:
-                {
-                    unsigned char* src = currentImage->data_.get();
-                    unsigned char* dest = rgbaData.get();
-
-                    while (numPixels--)
-                    {
-                        unsigned pixels = src[0] | (src[1] << 8) | (src[2] << 16);
-                        src += 3;
-                        *dest++ = ((pixels & rMask) << rShiftL) >> rShiftR;
-                        *dest++ = ((pixels & gMask) << gShiftL) >> gShiftR;
-                        *dest++ = ((pixels & bMask) << bShiftL) >> bShiftR;
-                        *dest++ = ((pixels & aMask) << aShiftL) >> aShiftR;
-                    }
-                }
-                break;
-
-                default:
-                {
-                    auto* src = (unsigned short*)currentImage->data_.get();
-                    unsigned char* dest = rgbaData.get();
-
-                    while (numPixels--)
-                    {
-                        unsigned short pixels = *src++;
-                        *dest++ = ((pixels & rMask) << rShiftL) >> rShiftR;
-                        *dest++ = ((pixels & gMask) << gShiftL) >> gShiftR;
-                        *dest++ = ((pixels & bMask) << bShiftL) >> bShiftR;
-                        *dest++ = ((pixels & aMask) << aShiftL) >> aShiftR;
-                    }
-                }
-                break;
-                }
-
-                // Replace with converted data
-                currentImage->data_ = rgbaData;
-                currentImage->SetMemoryUse(numPixels * 4);
-                currentImage = currentImage->GetNextSibling();
+                URHO3D_LOGERROR("Could not read image {}", source.GetName());
+                return false;
             }
         }
     }
@@ -461,6 +429,7 @@ bool Image::BeginLoad(Deserializer& source)
         source.Seek(source.GetPosition() + keyValueBytes);
         auto dataSize = (unsigned)(source.GetSize() - source.GetPosition() - mipmaps * sizeof(unsigned));
 
+        resetState();
         data_ = new unsigned char[dataSize];
         width_ = width;
         height_ = height;
@@ -578,6 +547,7 @@ bool Image::BeginLoad(Deserializer& source)
         source.Seek(source.GetPosition() + metaDataSize);
         unsigned dataSize = source.GetSize() - source.GetPosition();
 
+        resetState();
         data_ = new unsigned char[dataSize];
         width_ = width;
         height_ = height;
@@ -651,6 +621,7 @@ bool Image::BeginLoad(Deserializer& source)
             return false;
         }
 
+        resetState();
         SetSize(features.width, features.height, features.has_alpha ? 4 : 3);
         SetData(pixelData.get());
     }
@@ -667,6 +638,7 @@ bool Image::BeginLoad(Deserializer& source)
             URHO3D_LOGERROR("Could not load image " + source.GetName() + ": " + ea::string(stbi_failure_reason()));
             return false;
         }
+        resetState();
         SetSize(width, height, components);
         SetData(pixelData);
         FreeImageData(pixelData);
@@ -735,7 +707,7 @@ bool Image::SetSize(int width, int height, unsigned components)
 
 bool Image::SetSize(int width, int height, int depth, unsigned components)
 {
-    if (width == width_ && height == height_ && depth == depth_ && components == components_)
+    if (width == width_ && height == height_ && depth == depth_ && components == components_ && !IsCompressed())
         return true;
 
     if (width <= 0 || height <= 0 || depth <= 0)
@@ -755,6 +727,8 @@ bool Image::SetSize(int width, int height, int depth, unsigned components)
     compressedFormat_ = TextureFormat::TEX_FORMAT_UNKNOWN;
     numCompressedLevels_ = 0;
     nextLevel_.Reset();
+    sourceData_.reset();
+    sourceLayer_ = sourceFace_ = 0;
 
     SetMemoryUse(width * height * depth * components);
     return true;
@@ -823,7 +797,8 @@ bool Image::LoadColorLUT(Deserializer& source)
 {
     ea::string fileID = source.ReadFileID();
 
-    if (fileID == "DDS " || fileID == "\253KTX" || fileID == "PVR\3")
+    // KTX2 starts with the same 4 bytes as KTX1. .basis starts with "sB".
+    if (fileID == "DDS " || fileID == "\253KTX" || fileID == "PVR\3" || fileID.starts_with("sB"))
     {
         URHO3D_LOGERROR("Invalid image format, can not load image");
         return false;
@@ -911,6 +886,9 @@ bool Image::FlipHorizontal()
         ea::vector<unsigned char> tempBlock1(blockSize);
         ea::vector<unsigned char> tempBlock2(blockSize);
 
+        // The source file data does not match the flipped blocks.
+        sourceData_.reset();
+
         for (unsigned i = 0; i < numCompressedLevels_; ++i)
         {
             CompressedLevel level = GetCompressedLevel(i);
@@ -986,6 +964,9 @@ bool Image::FlipVertical()
     {
         const unsigned blockSize = formatAttribs.GetElementSize();
         ea::vector<unsigned char> tempBlock(blockSize);
+
+        // The source file data does not match the flipped blocks.
+        sourceData_.reset();
 
         for (unsigned i = 0; i < numCompressedLevels_; ++i)
         {
@@ -1715,12 +1696,24 @@ SharedPtr<Image> Image::GetDecompressedImageLevel(unsigned index) const
     }
     else
     {
-        const CompressedLevel compressedLevel = GetCompressedLevel(ea::min(index, numCompressedLevels_));
+        const unsigned level = ea::min(index, ea::max(1u, numCompressedLevels_) - 1);
+        const CompressedLevel compressedLevel = GetCompressedLevel(level);
+        if (!compressedLevel.data_)
+            return nullptr;
 
         auto decompressedImage = MakeShared<Image>(context_);
         decompressedImage->SetMipMapParams(GetMipMapParams());
-        decompressedImage->SetSize(compressedLevel.width_, compressedLevel.height_, 4);
-        if (!compressedLevel.Decompress(decompressedImage->GetData()))
+        decompressedImage->SetSize(compressedLevel.width_, compressedLevel.height_, compressedLevel.depth_, 4);
+
+        bool success = true;
+        if (compressedFormat_ == TextureFormat::TEX_FORMAT_RGBA8_UNORM)
+            memcpy(decompressedImage->GetData(), compressedLevel.data_, compressedLevel.dataSize_);
+        else if (sourceData_)
+            success = DecompressSourceLevel(level, decompressedImage->GetData());
+        else
+            success = compressedLevel.Decompress(decompressedImage->GetData());
+
+        if (!success)
         {
             URHO3D_LOGERROR("Failed to decompress image level");
             return nullptr;
@@ -1773,6 +1766,11 @@ SharedPtr<Image> Image::GetSubimage(const IntRect& rect) const
         }
 
         return image;
+    }
+    else if (GetTextureFormatInfo(compressedFormat_).BlockWidth > 1)
+    {
+        const auto decompressedImage = GetDecompressedImage();
+        return decompressedImage ? decompressedImage->GetSubimage(rect) : nullptr;
     }
     else
     {

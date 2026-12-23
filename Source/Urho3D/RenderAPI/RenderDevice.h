@@ -114,6 +114,8 @@ public:
     bool IsMultiSampleSupported(TextureFormat format, int multiSample) const;
     /// Select supported multi-sample level for given format.
     int GetSupportedMultiSample(TextureFormat format, int multiSample) const;
+    /// Check if compressed texture data can be transcoded to the format. Safe to call from any thread.
+    bool IsTranscodeTargetSupported(TextureFormat format) const;
 
     /// Getters.
     /// @{
@@ -188,6 +190,7 @@ private:
     int defaultTextureAnisotropy_{4};
 
     RenderDeviceCaps caps_;
+    ea::unordered_set<TextureFormat> transcodeTargets_;
     TextureFormat defaultDepthStencilFormat_{};
     TextureFormat defaultDepthFormat_{};
 

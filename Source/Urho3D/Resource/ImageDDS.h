@@ -4,8 +4,6 @@
 
 #pragma once
 
-#include "Urho3D/RenderAPI/RenderAPIDefs.h"
-
 namespace Urho3D
 {
 
@@ -141,11 +139,5 @@ constexpr unsigned MakeFourCC(char ch0, char ch1, char ch2, char ch3)
     return static_cast<unsigned>(ch0) | (static_cast<unsigned>(ch1) << 8) | (static_cast<unsigned>(ch2) << 16)
         | (static_cast<unsigned>(ch3) << 24);
 }
-
-/// Deduce texture format from DDS file format.
-URHO3D_API TextureFormat PickTextureFormat(const DDPixelFormat& pixelFormat, unsigned dxgiFormat);
-
-/// Return whether the RGBA components in pixel format match texture format.
-URHO3D_API bool AreTextureComponentsMatching(const DDPixelFormat& pixelFormat, TextureFormat textureFormat);
 
 } // namespace Urho3D

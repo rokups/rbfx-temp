@@ -1105,6 +1105,29 @@ void RenderDevice::InitializeCaps()
     {
         caps_.clipDistance_ = true;
     }
+
+    // sRGB variants are separate entries because OpenGL and WebGL expose them with separate extensions.
+    static const TextureFormat transcodeTargets[] = {
+        TextureFormat::TEX_FORMAT_BC1_UNORM,
+        TextureFormat::TEX_FORMAT_BC1_UNORM_SRGB,
+        TextureFormat::TEX_FORMAT_BC3_UNORM,
+        TextureFormat::TEX_FORMAT_BC3_UNORM_SRGB,
+        TextureFormat::TEX_FORMAT_BC4_UNORM,
+        TextureFormat::TEX_FORMAT_BC5_UNORM,
+        TextureFormat::TEX_FORMAT_BC6H_UF16,
+        TextureFormat::TEX_FORMAT_BC7_UNORM,
+        TextureFormat::TEX_FORMAT_BC7_UNORM_SRGB,
+        TextureFormat::TEX_FORMAT_ETC2_RGB8_UNORM,
+        TextureFormat::TEX_FORMAT_ETC2_RGB8_UNORM_SRGB,
+        TextureFormat::TEX_FORMAT_ETC2_RGBA8_UNORM,
+        TextureFormat::TEX_FORMAT_ETC2_RGBA8_UNORM_SRGB,
+        TextureFormat::TEX_FORMAT_RGBA16_FLOAT,
+    };
+    for (const TextureFormat format : transcodeTargets)
+    {
+        if (IsTextureFormatSupported(format))
+            transcodeTargets_.insert(format);
+    }
 }
 
 Diligent::RefCntAutoPtr<Diligent::ISwapChain> RenderDevice::CreateSecondarySwapChain(
@@ -1774,6 +1797,12 @@ void RenderDevice::SendDeviceObjectEvent(DeviceObjectEvent event)
 bool RenderDevice::IsTextureFormatSupported(TextureFormat format) const
 {
     return renderDevice_->GetTextureFormatInfoExt(format).BindFlags != Diligent::BIND_NONE;
+}
+
+bool RenderDevice::IsTranscodeTargetSupported(TextureFormat format) const
+{
+    // Loader threads call this, and Diligent format queries are lazy and can call OpenGL.
+    return transcodeTargets_.contains(format);
 }
 
 bool RenderDevice::IsRenderTargetFormatSupported(TextureFormat format) const

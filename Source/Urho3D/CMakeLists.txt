@@ -192,6 +192,8 @@ set (PUBLIC_THIRD_PARTY_DEPENDENCIES
     spdlog
     EASTL
     ETCPACK
+    basisu_transcoder
+    zstd
     xatlas
     embree
     RmlUi
