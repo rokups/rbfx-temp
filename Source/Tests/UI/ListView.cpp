@@ -46,3 +46,15 @@ TEST_CASE("ListView keeps the selection when a tree item with children is remove
     CHECK(list->GetNumItems() == 1);
     CHECK(list->GetSelections() == ea::vector<unsigned>{0});
 }
+
+TEST_CASE("ListView highlights the correct item after removal")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 3);
+    list->SetSelection(2);
+
+    list->RemoveItem(0u);
+
+    CHECK_FALSE(list->GetItem(0)->IsSelected());
+    CHECK(list->GetItem(1)->IsSelected());
+}

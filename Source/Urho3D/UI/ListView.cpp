@@ -469,8 +469,6 @@ void ListView::RemoveItem(UIElement* item, unsigned index)
                     if (selections_[j] > i)
                         selections_[j] -= removed;
                 }
-
-                UpdateSelectionEffect();
             }
 
             contentElement_->RemoveChildAtIndex(i);
