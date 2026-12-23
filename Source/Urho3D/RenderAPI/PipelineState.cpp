@@ -520,6 +520,17 @@ void PipelineState::CreateGPU(const GraphicsPipelineStateDesc& desc)
 
     DestroyGPU();
 
+    // Subscribe before the check below: a failed shader can recover on reload
+    for (RawShader* shader :
+        {desc.vertexShader_, desc.pixelShader_, desc.domainShader_, desc.hullShader_, desc.geometryShader_})
+    {
+        if (shader)
+        {
+            shader->OnReloaded.Unsubscribe(this);
+            shader->OnReloaded.Subscribe(this, &PipelineState::Invalidate);
+        }
+    }
+
     for (RawShader* shader :
         {desc.vertexShader_, desc.pixelShader_, desc.domainShader_, desc.hullShader_, desc.geometryShader_})
     {
@@ -549,16 +560,6 @@ void PipelineState::CreateGPU(const GraphicsPipelineStateDesc& desc)
     Diligent::IShader* hullShader = desc.hullShader_ ? desc.hullShader_->GetHandle() : nullptr;
     Diligent::IShader* geometryShader = desc.geometryShader_ ? desc.geometryShader_->GetHandle() : nullptr;
     Diligent::IShader* const shaderHandles[] = {vertexShader, pixelShader, domainShader, hullShader, geometryShader};
-
-    for (RawShader* shader :
-        {desc.vertexShader_, desc.pixelShader_, desc.domainShader_, desc.hullShader_, desc.geometryShader_})
-    {
-        if (shader)
-        {
-            shader->OnReloaded.Unsubscribe(this);
-            shader->OnReloaded.Subscribe(this, &PipelineState::Invalidate);
-        }
-    }
 
     VertexShaderAttributeVector vertexAttributes;
     StringVector vertexAttributeNames;
@@ -703,6 +704,13 @@ void PipelineState::CreateGPU(const ComputePipelineStateDesc& desc)
 {
     DestroyGPU();
 
+    // Subscribe before the check below: a failed shader can recover on reload
+    if (desc.computeShader_)
+    {
+        desc.computeShader_->OnReloaded.Unsubscribe(this);
+        desc.computeShader_->OnReloaded.Subscribe(this, &PipelineState::Invalidate);
+    }
+
     if (desc.computeShader_ && !desc.computeShader_->GetHandle())
     {
         URHO3D_LOGERROR("Failed to create PipelineState '{}' due to failed {} shader compilation", GetDebugName(),
@@ -721,8 +729,6 @@ void PipelineState::CreateGPU(const ComputePipelineStateDesc& desc)
 
     Diligent::IShader* computeShader = desc.computeShader_->GetHandle();
     Diligent::IShader* const shaderHandles[] = {computeShader};
-    desc.computeShader_->OnReloaded.Unsubscribe(this);
-    desc.computeShader_->OnReloaded.Subscribe(this, &PipelineState::Invalidate);
 
     if (hasSeparableShaderPrograms)
     {
