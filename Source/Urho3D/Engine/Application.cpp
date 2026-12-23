@@ -128,6 +128,10 @@ int Application::Run()
             return exitCode_;
         }
 
+        // Not unsubscribed: a subclass can replace the handler of this event.
+        startupComplete_ = true;
+        startupErrors_.clear();
+
         // Platforms other than iOS/tvOS and Emscripten run a blocking main loop
 #if !defined(IOS) && !defined(TVOS) && !defined(__EMSCRIPTEN__)
         while (!engine_->IsExiting())
@@ -191,7 +195,7 @@ void Application::HandleLogMessage(StringHash eventType, VariantMap& eventData)
 {
     using namespace LogMessage;
 
-    if (eventData[P_LEVEL].GetInt() == LOG_ERROR)
+    if (!startupComplete_ && eventData[P_LEVEL].GetInt() == LOG_ERROR)
     {
         // Strip the timestamp if necessary
         ea::string error = eventData[P_MESSAGE].GetString();

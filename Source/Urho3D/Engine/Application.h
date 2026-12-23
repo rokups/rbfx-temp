@@ -57,6 +57,8 @@ protected:
     StringVariantMap commandLineParameters_;
     /// Collected startup error log messages.
     ea::string startupErrors_;
+    /// Whether the startup is over and error messages are not collected anymore.
+    bool startupComplete_{};
     /// Application exit code.
     int exitCode_;
 };
