@@ -70,6 +70,20 @@ void RenderContext::SetRenderTargets(OptionalRawTextureRTV depthStencil, ea::spa
         return;
     }
 
+    // GetView returns null for a texture that failed to create
+    Diligent::ITextureView* depthStencilView = depthStencil ? depthStencil->GetView() : nullptr;
+    ea::fixed_vector<Diligent::ITextureView*, MaxRenderTargets> renderTargetViews;
+    for (const RenderTargetView& renderTarget : renderTargets)
+        renderTargetViews.push_back(renderTarget.GetView());
+
+    if ((depthStencil && !depthStencilView) || ea::count(renderTargetViews.begin(), renderTargetViews.end(), nullptr))
+    {
+        URHO3D_LOGERROR("Cannot set render targets: a render target texture is not created");
+        // Do not let the next clear or draw change the previous targets
+        ResetRenderTargets();
+        return;
+    }
+
     // It's pointless to mark swap chain views as dirty because they cannot be read.
     isSwapChain_ = isDepthStencilSwapChain || isRenderTargetsSwapChain;
     if (!isSwapChain_)
@@ -80,10 +94,8 @@ void RenderContext::SetRenderTargets(OptionalRawTextureRTV depthStencil, ea::spa
             renderTarget.MarkDirty();
     }
 
-    currentDepthStencil_ = depthStencil ? depthStencil->GetView() : nullptr;
-    currentRenderTargets_.clear();
-    for (const RenderTargetView& renderTarget : renderTargets)
-        currentRenderTargets_.push_back(renderTarget.GetView());
+    currentDepthStencil_ = depthStencilView;
+    currentRenderTargets_.assign(renderTargetViews.begin(), renderTargetViews.end());
 
     UpdateCurrentRenderTargetInfo();
 
@@ -94,11 +106,9 @@ void RenderContext::SetRenderTargets(OptionalRawTextureRTV depthStencil, ea::spa
 void RenderContext::SetFullViewport()
 {
     const IntVector2 currentSize = GetCurrentRenderTargetSize();
+    // Nothing is bound after SetRenderTargets failed. It logs the error.
     if (currentSize == IntVector2::ZERO)
-    {
-        URHO3D_ASSERTLOG(false, "Depth-stencil buffer or render target must be bound to call SetFullViewport");
         return;
-    }
 
     SetViewport({IntVector2::ZERO, currentSize});
 }
@@ -124,6 +134,8 @@ void RenderContext::ClearDepthStencil(ClearTargetFlags flags, float depth, unsig
         URHO3D_ASSERTLOG(false, "At least one of CLEAR_DEPTH or CLEAR_STENCIL must be set to call ClearDepthStencil");
         return;
     }
+    if (currentDimensions_ == IntVector2::ZERO)
+        return;
     if (!currentDepthStencil_)
     {
         URHO3D_ASSERTLOG(false, "Depth-stencil buffer must be bound to call ClearDepthStencil");
@@ -141,6 +153,8 @@ void RenderContext::ClearDepthStencil(ClearTargetFlags flags, float depth, unsig
 
 void RenderContext::ClearRenderTarget(unsigned index, const Color& color)
 {
+    if (currentDimensions_ == IntVector2::ZERO)
+        return;
     if (index >= currentRenderTargets_.size())
     {
         URHO3D_ASSERTLOG(false, "Render target must be bound to call ClearRenderTarget");

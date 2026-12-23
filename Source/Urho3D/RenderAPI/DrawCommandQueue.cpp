@@ -130,6 +130,9 @@ void DrawCommandQueue::ExecuteInContext(RenderContext* renderContext)
     deviceContext->SetBlendFactors(blendFactors);
     renderContext->SetClipPlaneMask(clipPlaneMask_);
 
+    // No target is bound after SetRenderTargets failed
+    const bool hasRenderTarget = renderContext->GetCurrentRenderTargetSize() != IntVector2::ZERO;
+
     for (const DrawCommandDescription& cmd : drawCommands_)
     {
         if (cmd.baseVertexIndex_ != 0 && !caps.drawBaseVertex_)
@@ -137,6 +140,10 @@ void DrawCommandQueue::ExecuteInContext(RenderContext* renderContext)
             URHO3D_LOGWARNING("Base vertex index is not supported by current graphics API");
             continue;
         }
+
+        // Compute commands need no render target
+        if (!hasRenderTarget && cmd.pipelineState_->GetPipelineType() == PipelineStateType::Graphics)
+            continue;
 
         // Set pipeline state
         if (cmd.pipelineState_ != currentPipelineState)
