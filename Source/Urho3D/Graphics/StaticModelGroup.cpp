@@ -108,6 +108,8 @@ void StaticModelGroup::ProcessRayQuery(const RayOctreeQuery& query, ea::vector<R
         float distance = distanceAndNormal.distance_;
         Vector3 normal =  distanceAndNormal.normal_;
 
+        Vector2 geometryUV;
+
         // Then proceed to OBB and triangle-level tests if necessary
         if (level >= RAY_OBB && distance < query.maxDistance_)
         {
@@ -115,7 +117,7 @@ void StaticModelGroup::ProcessRayQuery(const RayOctreeQuery& query, ea::vector<R
             Ray localRay = query.ray_.Transformed(inverse);
             distance = localRay.HitDistance(boundingBox_);
 
-            if (level == RAY_TRIANGLE && distance < query.maxDistance_)
+            if (level >= RAY_TRIANGLE && distance < query.maxDistance_)
             {
                 distance = M_INFINITY;
 
@@ -125,10 +127,13 @@ void StaticModelGroup::ProcessRayQuery(const RayOctreeQuery& query, ea::vector<R
                     if (geometry)
                     {
                         Vector3 geometryNormal;
-                        const float geometryDistance = geometry->GetHitDistance(localRay, &geometryNormal);
+                        Vector2 hitUV;
+                        const float geometryDistance = geometry->GetHitDistance(
+                            localRay, &geometryNormal, level == RAY_TRIANGLE_UV ? &hitUV : nullptr);
                         if (geometryDistance < query.maxDistance_ && geometryDistance < distance)
                         {
                             distance = geometryDistance;
+                            geometryUV = hitUV;
                             normal = (worldTransforms_[i] * geometryNormal.ToVector4()).Normalized();
                         }
                     }
@@ -141,6 +146,7 @@ void StaticModelGroup::ProcessRayQuery(const RayOctreeQuery& query, ea::vector<R
             RayQueryResult result;
             result.position_ = query.ray_.origin_ + distance * query.ray_.direction_;
             result.normal_ = normal;
+            result.textureUV_ = geometryUV;
             result.distance_ = distance;
             result.drawable_ = this;
             result.node_ = node_;
