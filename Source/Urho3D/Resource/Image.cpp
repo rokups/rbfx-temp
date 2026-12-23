@@ -1723,7 +1723,7 @@ SharedPtr<Image> Image::GetDecompressedImageLevel(unsigned index) const
 
         auto decompressedImage = MakeShared<Image>(context_);
         decompressedImage->SetMipMapParams(GetMipMapParams());
-        decompressedImage->SetSize(compressedLevel.width_, compressedLevel.height_, 4);
+        decompressedImage->SetSize(compressedLevel.width_, compressedLevel.height_, compressedLevel.depth_, 4);
         if (!compressedLevel.Decompress(decompressedImage->GetData()))
         {
             URHO3D_LOGERROR("Failed to decompress image level");

@@ -116,6 +116,22 @@ TEST_CASE("Volume DDS image is decompressed with all slices")
     CHECK(decompressed->GetPixelInt(0, 0, 3) == 0x33323130);
 }
 
+TEST_CASE("3D image mip level is filled")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    for (const IntVector3 size : {IntVector3{4, 4, 4}, IntVector3{1, 4, 4}, IntVector3{4, 1, 4}})
+    {
+        Image image(context);
+        image.SetSize(size.x_, size.y_, size.z_, 4);
+        image.ClearInt(0x64646464);
+
+        const auto mip = image.GetNextLevel();
+        REQUIRE(mip);
+        for (int i = 0; i < mip->GetWidth() * mip->GetHeight() * mip->GetDepth() * 4; ++i)
+            CHECK(mip->GetData()[i] == 0x64);
+    }
+}
+
 TEST_CASE("DXT, ETC and PVRTC images are decompressed")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
