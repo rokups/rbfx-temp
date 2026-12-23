@@ -8,6 +8,7 @@
 #include "Urho3D/Core/Context.h"
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Graphics/DrawableEvents.h"
+#include "Urho3D/Graphics/Graphics.h"
 #include "Urho3D/Graphics/ParticleEffect.h"
 #include "Urho3D/Graphics/ParticleEmitter.h"
 #include "Urho3D/Resource/ResourceCache.h"
@@ -559,8 +560,13 @@ void ParticleEmitter::HandleScenePostUpdate(StringHash eventType, VariantMap& ev
 
     lastTimeStep_ = eventData[P_TIMESTEP].GetFloat();
 
+    // A headless application has no views, but an emitter that can finish must finish. Skip endless ones to save time.
+    const bool updateHeadless = effect_ && !GetSubsystem<Graphics>()
+        && (!emitting_ || autoRemove_ != REMOVE_DISABLED
+            || (effect_->GetActiveTime() > 0.0f && effect_->GetActiveTime() < M_INFINITY));
+
     // If no invisible update, check that the billboardset is in view (framenumber has changed)
-    if ((effect_ && effect_->GetUpdateInvisible()) || viewFrameNumber_ != lastUpdateFrameNumber_)
+    if (updateHeadless || (effect_ && effect_->GetUpdateInvisible()) || viewFrameNumber_ != lastUpdateFrameNumber_)
     {
         lastUpdateFrameNumber_ = viewFrameNumber_;
         needUpdate_ = true;
