@@ -23,6 +23,7 @@
 #include "Urho3D/Math/TetrahedralMesh.h"
 #include "Urho3D/Resource/Image.h"
 #include "Urho3D/Resource/ResourceCache.h"
+#include "Urho3D/IO/TemporaryFile.h"
 #include "Urho3D/IO/VirtualFileSystem.h"
 
 #include <EASTL/algorithm.h>
@@ -403,7 +404,15 @@ struct IncrementalLightBaker::Impl
 
                 // Save image to destination folder
                 const FileIdentifier fileName = GetLightmapFileName(lightmapIndex);
-                lightmapImage->SaveFile(fileName);
+                // Keep the extension of the temporary file, it selects the image format
+                const FileIdentifier tempFileName{fileName.scheme_,
+                    GetPath(fileName.fileName_) + "tmp-" + GetFileNameAndExtension(fileName.fileName_, false)};
+                const bool saved = lightmapImage->SaveFile(tempFileName);
+                if (!CommitTemporaryFile(context_->GetSubsystem<FileSystem>(), saved,
+                    tempFileName.fileName_, fileName.fileName_))
+                {
+                    URHO3D_LOGERROR("Cannot save lightmap '{}'", fileName.ToUri());
+                }
             }
         }
     }
