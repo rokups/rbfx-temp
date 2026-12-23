@@ -71,6 +71,11 @@ template <class T> struct KeyFrameSet
         GetKeyFrameIndex(time, frameIndex);
 
         const unsigned numFrames = keyFrames_.size();
+        // Before the first key of a looped track, blend from the last key across the wrap
+        const bool beforeFirst = isLooped && time < GetKeyFrameTime(keyFrames_.front());
+        if (beforeFirst)
+            frameIndex = numFrames - 1;
+
         nextFrameIndex = isLooped //
             ? (frameIndex + 1) % numFrames // Wrap around if looped
             : ea::min(frameIndex + 1, numFrames - 1); // Trim if not looped
@@ -83,7 +88,7 @@ template <class T> struct KeyFrameSet
             float timeInterval = nextFrameTime - frameTime;
             if (timeInterval < 0.0f)
                 timeInterval += duration;
-            blendFactor = timeInterval > 0.0f ? (time - frameTime) / timeInterval : 1.0f;
+            blendFactor = timeInterval > 0.0f ? (time - frameTime + (beforeFirst ? duration : 0.0f)) / timeInterval : 1.0f;
         }
         else
         {

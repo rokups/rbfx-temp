@@ -131,3 +131,15 @@ TEST_CASE("Equal variant maps have equal hashes")
     REQUIRE(Variant(first) == Variant(second));
     CHECK(Variant(first).ToHash() == Variant(second).ToHash());
 }
+
+TEST_CASE("Looped VariantCurve blends across the wrap before the first key")
+{
+    VariantCurve curve;
+    curve.AddKeyFrame({0.5f, 10.0f});
+    curve.AddKeyFrame({1.0f, 20.0f});
+
+    unsigned frameIndex{};
+    // Wrap segment is from 1.0 to 2.0, time 0.2 is at 1.7
+    CHECK(curve.Sample(0.2f, 1.5f, true, frameIndex).GetFloat() == Catch::Approx(13.0f));
+    CHECK(curve.Sample(1.2f, 1.5f, true, frameIndex).GetFloat() == Catch::Approx(18.0f));
+}
