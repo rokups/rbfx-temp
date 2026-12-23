@@ -609,8 +609,8 @@ ShaderVariation* Graphics::GetShader(ShaderType type, const char* name, const ch
 
 IntVector2 Graphics::GetRenderTargetDimensions() const
 {
-    URHO3D_ASSERT(false);
-    return IntVector2::ZERO;
+    RenderContext* renderContext = renderDevice_ ? renderDevice_->GetRenderContext() : nullptr;
+    return renderContext ? renderContext->GetCurrentRenderTargetSize() : IntVector2::ZERO;
 }
 
 void Graphics::OnWindowResized()

@@ -192,12 +192,15 @@ public:
     bool GetSRGB() const { return GetWindowSettings().sRGB_; }
 
     /// Return dummy color texture format for shadow maps. Is "NULL" (consume no video memory) if supported.
+    /// Always returns TEX_FORMAT_UNKNOWN.
     TextureFormat GetDummyColorFormat() const { return TextureFormat::TEX_FORMAT_UNKNOWN; }
 
     /// Return shadow map depth texture format, or 0 if not supported.
+    /// Always returns TEX_FORMAT_UNKNOWN.
     TextureFormat GetShadowMapFormat() const { return TextureFormat::TEX_FORMAT_UNKNOWN; }
 
     /// Return 24-bit shadow map depth texture format, or 0 if not supported.
+    /// Always returns TEX_FORMAT_UNKNOWN.
     TextureFormat GetHiresShadowMapFormat() const { return TextureFormat::TEX_FORMAT_UNKNOWN; }
 
     /// Return whether hardware instancing is supported.
@@ -234,7 +237,8 @@ public:
     /// Return a shader variation by name and defines.
     ShaderVariation* GetShader(ShaderType type, const char* name, const char* defines) const;
 
-    /// Return current rendertarget width and height.
+    /// Return the size of the render target that the render context has bound now.
+    /// Return zero if there is no render device or no bound target.
     IntVector2 GetRenderTargetDimensions() const;
 
     /// Window was resized through user interaction. Called by Input subsystem.
@@ -286,12 +290,6 @@ private:
     WindowSettings secondaryWindowSettings_;
     /// Window position.
     IntVector2 position_;
-    /// ETC1 format support flag.
-    bool etcTextureSupport_{};
-    /// ETC2 format support flag.
-    bool etc2TextureSupport_{};
-    /// PVRTC formats support flag.
-    bool pvrtcTextureSupport_{};
     /// Base directory for shaders.
     ea::string shaderPath_;
     /// Shader name prefix for universal shaders.
