@@ -152,25 +152,22 @@ HttpRequest::HttpRequest(
     {
         for (const auto& header : headers_)
         {
-            const auto pair = header.trimmed().split(':');
-
-            const auto expectedSize = 2;
-            if (pair.size() != expectedSize)
+            // Split at the first ':' only. A value can contain ':', for example a URL.
+            const unsigned separator = header.find(':');
+            if (separator == ea::string::npos)
             {
                 URHO3D_LOGWARNING("HTTP ignoring header '{}' with unexpected format, expected format 'key: value'", header);
                 continue;
             }
 
-            const auto keyIndex = 0;
-            const auto& key = pair[keyIndex].trimmed();
+            const auto key = header.substr(0, separator).trimmed();
             if (key.empty())
             {
                 URHO3D_LOGWARNING("HTTP ignoring header '{}' with empty key", header);
                 continue;
             }
 
-            const auto valueIndex = 1;
-            const auto& value = pair[valueIndex].trimmed();
+            const auto value = header.substr(separator + 1).trimmed();
             if (value.empty())
             {
                 URHO3D_LOGWARNING("HTTP ignoring header '{}' with empty value", header);
