@@ -19,7 +19,6 @@
 #elif __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
 #else
-#include <sys/time.h>
 #include <unistd.h>
 #endif
 
@@ -83,9 +82,9 @@ static long long HiresTick()
 #elif __EMSCRIPTEN__
     return (long long)(emscripten_get_now()*1000.0);
 #else
-    struct timeval time{};
-    gettimeofday(&time, nullptr);
-    return time.tv_sec * 1000000LL + time.tv_usec;
+    struct timespec time{};
+    clock_gettime(CLOCK_MONOTONIC, &time);
+    return time.tv_sec * 1000000LL + time.tv_nsec / 1000;
 #endif
 }
 
