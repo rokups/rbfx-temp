@@ -657,6 +657,9 @@ void Serializable::CopyAttributes(const Serializable* source, bool resetToDefaul
 SharedPtr<Serializable> Serializable::Clone(bool resetToDefault) const
 {
     const auto cloneObject = context_->CreateObject(GetType());
+    if (!cloneObject)
+        return nullptr;
+
     if (const auto cloneSerializable = cloneObject->Cast<Serializable>())
     {
         cloneSerializable->CopyAttributes(this, resetToDefault);
