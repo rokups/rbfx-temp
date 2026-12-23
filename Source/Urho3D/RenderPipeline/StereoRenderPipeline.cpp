@@ -487,6 +487,9 @@ void StereoRenderPipelineView::Update(const FrameInfo& frameInfo)
     if (takeSnapshot)
         debugger_.BeginSnapshot();
 
+    // The passes must be enabled before the update begins.
+    outlineScenePass_->SetOutlineGroups(sceneProcessor_->GetFrameInfo().scene_, false);
+
     // Begin update. Should happen before pipeline state hash check.
     shadowMapAllocator_->ResetAllShadowMaps();
     OnUpdateBegin(this, frameInfo_);
@@ -499,8 +502,6 @@ void StereoRenderPipelineView::Update(const FrameInfo& frameInfo)
         oldPipelineStateHash_ = pipelineStateHash;
         OnPipelineStatesInvalidated(this);
     }
-
-    outlineScenePass_->SetOutlineGroups(sceneProcessor_->GetFrameInfo().scene_, false);
 
     sceneProcessor_->Update();
 

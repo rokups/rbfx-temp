@@ -276,6 +276,11 @@ void DefaultRenderPipelineView::Update(const FrameInfo& frameInfo)
     if (takeSnapshot)
         debugger_.BeginSnapshot();
 
+    // The passes must be enabled before the update begins.
+    const FrameInfo& fullFrameInfo = sceneProcessor_->GetFrameInfo();
+    const bool drawDebugGeometry = fullFrameInfo.camera_->GetDrawDebugGeometry();
+    outlineScenePass_->SetOutlineGroups(fullFrameInfo.scene_, drawDebugGeometry);
+
     // Begin update. Should happen before pipeline state hash check.
     shadowMapAllocator_->ResetAllShadowMaps();
     OnUpdateBegin(this, frameInfo_);
@@ -288,10 +293,6 @@ void DefaultRenderPipelineView::Update(const FrameInfo& frameInfo)
         oldPipelineStateHash_ = pipelineStateHash;
         OnPipelineStatesInvalidated(this);
     }
-
-    const FrameInfo& fullFrameInfo = sceneProcessor_->GetFrameInfo();
-    const bool drawDebugGeometry = fullFrameInfo.camera_->GetDrawDebugGeometry();
-    outlineScenePass_->SetOutlineGroups(fullFrameInfo.scene_, drawDebugGeometry);
 
     sceneProcessor_->Update();
 
