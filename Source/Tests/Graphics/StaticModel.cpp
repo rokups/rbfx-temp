@@ -118,3 +118,21 @@ TEST_CASE("OBJ export of a geometry without UV refers to no texture coordinates"
 
     CHECK(text.contains("f 1//1 2//2 3//3"));
 }
+
+TEST_CASE("StaticModel scale in lightmap updates the batches")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto staticModel = scene->CreateChild()->CreateComponent<StaticModel>();
+    auto model = MakeShared<Model>(context);
+    model->SetNumGeometries(1);
+    staticModel->SetModel(model);
+    staticModel->SetBakeLightmap(true);
+    const auto& batches = staticModel->GetBatches();
+    REQUIRE(batches[0].geometryType_ == GEOM_STATIC_NOINSTANCING);
+
+    staticModel->SetScaleInLightmap(0.0f);
+    CHECK(batches[0].geometryType_ == GEOM_STATIC);
+    staticModel->SetAttribute("Scale in Lightmap", 1.0f);
+    CHECK(batches[0].geometryType_ == GEOM_STATIC_NOINSTANCING);
+}
