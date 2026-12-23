@@ -338,14 +338,14 @@ void StereoRenderPipelineView::ApplySettings()
     instancingBuffer_->SetSettings(settings_.instancingBuffer_);
     shadowMapAllocator_->SetSettings(settings_.shadowMapAllocator_);
 
-    if (settings_.sceneProcessor_.depthPrePass_ && !depthPrePass_)
+    if (!settings_.sceneProcessor_.depthPrePass_)
+    {
+        depthPrePass_ = nullptr;
+    }
+    else if (!depthPrePass_)
     {
         depthPrePass_ = sceneProcessor_->CreatePass<UnorderedScenePass>(
             DrawableProcessorPassFlag::DepthOnlyPass | DrawableProcessorPassFlag::StereoInstancing, "depth");
-    }
-    else
-    {
-        depthPrePass_ = nullptr;
     }
 
     outlineScenePass_ = sceneProcessor_->CreatePass<OutlineScenePass>(

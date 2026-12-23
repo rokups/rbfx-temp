@@ -96,14 +96,14 @@ void DefaultRenderPipelineView::ApplySettings()
     instancingBuffer_->SetSettings(settings_.instancingBuffer_);
     shadowMapAllocator_->SetSettings(settings_.shadowMapAllocator_);
 
-    if (settings_.sceneProcessor_.depthPrePass_ && !depthPrePass_)
+    if (!settings_.sceneProcessor_.depthPrePass_)
+    {
+        depthPrePass_ = nullptr;
+    }
+    else if (!depthPrePass_)
     {
         depthPrePass_ = sceneProcessor_->CreatePass<UnorderedScenePass>(
             DrawableProcessorPassFlag::DepthOnlyPass, "depth");
-    }
-    else
-    {
-        depthPrePass_ = nullptr;
     }
 
     if (!opaquePass_ || settings_.sceneProcessor_.IsDeferredLighting() != deferred_.has_value())
