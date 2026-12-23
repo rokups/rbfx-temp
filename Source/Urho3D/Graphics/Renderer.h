@@ -343,7 +343,7 @@ private:
     /// Render pipeline views that have been processed this frame.
     ea::vector<WeakPtr<RenderPipelineView> > renderPipelineViews_;
     /// Octrees that have been updated during the frame.
-    ea::hash_set<Octree*> updatedOctrees_;
+    ea::hash_set<WeakPtr<Octree>> updatedOctrees_;
     /// Techniques for which missing shader error has been displayed.
     ea::hash_set<Technique*> shaderErrorDisplayed_;
     /// Frame info for rendering.

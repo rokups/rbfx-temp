@@ -11,6 +11,7 @@
 #include "Urho3D/Core/CoreEvents.h"
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Core/WorkQueue.h"
+#include "Urho3D/Graphics/Octree.h"
 #include "Urho3D/Graphics/Texture2D.h"
 #include "Urho3D/IO/Archive.h"
 #include "Urho3D/IO/BinaryArchive.h"
@@ -115,7 +116,9 @@ Scene::Scene(Context* context) :
 Scene::~Scene()
 {
     // Remove root-level components first, so that scene subsystems such as the octree destroy themselves. This will speed up
-    // the removal of child nodes' components
+    // the removal of child nodes' components.
+    // Octree goes first: while Renderer keeps it locked, it does not let go of single drawables.
+    RemoveComponent<Octree>();
     RemoveAllComponents();
     RemoveAllChildren();
 

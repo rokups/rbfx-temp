@@ -32,6 +32,42 @@ protected:
 
 } // namespace
 
+namespace
+{
+
+class DestructionCheckingZone : public Zone
+{
+public:
+    DestructionCheckingZone(Context* context, bool& isDetached)
+        : Zone(context)
+        , isDetached_(isDetached)
+    {
+    }
+    ~DestructionCheckingZone() override { isDetached_ = GetOctant() == nullptr; }
+
+private:
+    bool& isDetached_;
+};
+
+} // namespace
+
+TEST_CASE("Scene with a locked Octree detaches its root drawables on destruction")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto scene = MakeShared<Scene>(context);
+    auto octree = scene->CreateComponent<Octree>();
+    bool isDetached = false;
+    auto zone = new DestructionCheckingZone(context, isDetached);
+    scene->AddComponent(zone, 0);
+    REQUIRE(zone->GetOctant() != nullptr);
+
+    // Renderer locks the Octree between update and render
+    octree->SetLocked(true);
+    scene = nullptr;
+    CHECK(isDetached);
+}
+
 TEST_CASE("Octree zone query follows added and removed zones")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

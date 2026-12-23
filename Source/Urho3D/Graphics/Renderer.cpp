@@ -480,10 +480,23 @@ void Renderer::Render()
 
     // Render RenderPipeline views.
     for (RenderPipelineView* renderPipelineView : ea::reverse(renderPipelineViews_))
+    {
+        // Event handlers can remove the viewport or the scene after Update
+        if (!renderPipelineView)
+            continue;
+
+        const FrameInfo& frameInfo = renderPipelineView->GetFrameInfo();
+        if (frameInfo.viewport_ && frameInfo.viewport_->GetScene() != frameInfo.scene_)
+            continue;
+
         renderPipelineView->Render();
+    }
 
     for (Octree* octree : updatedOctrees_)
-        octree->SetLocked(false);
+    {
+        if (octree)
+            octree->SetLocked(false);
+    }
 
     // All views done, custom rendering can now be done before UI
     SendEvent(E_ENDALLVIEWSRENDER);
@@ -578,7 +591,7 @@ void Renderer::UpdateQueuedViewport(unsigned index)
 
     // Update octree (perform early update for drawables which need that, and reinsert moved drawables).
     // However, if the same scene is viewed from multiple cameras, update the octree only once
-    if (!updatedOctrees_.contains(octree))
+    if (!updatedOctrees_.contains(WeakPtr<Octree>(octree)))
     {
         frame_.camera_ = viewport->GetCamera();
         frame_.viewSize_ = viewRect.Size();
@@ -586,7 +599,7 @@ void Renderer::UpdateQueuedViewport(unsigned index)
             frame_.viewSize_ = IntVector2(graphics_->GetWidth(), graphics_->GetHeight());
         octree->Update(frame_);
         octree->SetLocked(true);
-        updatedOctrees_.insert(octree);
+        updatedOctrees_.insert(WeakPtr<Octree>(octree));
 
         // Set also the view for the debug renderer already here, so that it can use culling
         /// \todo May result in incorrect debug geometry culling if the same scene is drawn from multiple viewports
