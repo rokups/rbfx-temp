@@ -76,7 +76,12 @@ void GenerateTangents(void* vertexData, unsigned vertexSize, const void* indexDa
         float t1 = w2.y_ - w1.y_;
         float t2 = w3.y_ - w1.y_;
 
-        float r = 1.0f / (s1 * t2 - s2 * t1);
+        // Equal or collinear texture coordinates define no tangent direction
+        const float det = s1 * t2 - s2 * t1;
+        if (Abs(det) <= M_EPSILON * (Abs(s1 * t2) + Abs(s2 * t1)))
+            continue;
+
+        float r = 1.0f / det;
         Vector3 sdir((t2 * x1 - t1 * x2) * r, (t2 * y1 - t1 * y2) * r, (t2 * z1 - t1 * z2) * r);
         Vector3 tdir((s1 * x2 - s2 * x1) * r, (s1 * y2 - s2 * y1) * r, (s1 * z2 - s2 * z1) * r);
 
@@ -98,6 +103,9 @@ void GenerateTangents(void* vertexData, unsigned vertexSize, const void* indexDa
 
         // Gram-Schmidt orthogonalize
         xyz = (t - n * n.DotProduct(t)).Normalized();
+        // Vertices without a usable triangle get any direction that is orthogonal to the normal
+        if (xyz == Vector3::ZERO)
+            xyz = n.CrossProduct(Abs(n.x_) < 0.9f ? Vector3::RIGHT : Vector3::UP).Normalized();
 
         // Calculate handedness
         w = n.CrossProduct(t).DotProduct(tan2[i]) < 0.0f ? -1.0f : 1.0f;

@@ -831,6 +831,27 @@ TEST_CASE("Software skinning ignores a vertex buffer that it cannot clone")
     CHECK(animator->GetVertexBuffers()[0] == nullptr);
 }
 
+TEST_CASE("Tangents of a triangle with degenerate UVs are orthogonal to the normal")
+{
+    GeometryLODView geometry;
+    geometry.vertices_.resize(3);
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        geometry.vertices_[i].SetPosition({static_cast<float>(i % 2), static_cast<float>(i / 2), 0.0f});
+        geometry.vertices_[i].SetNormal(Vector3::BACK);
+        // Collinear texture coordinates
+        geometry.vertices_[i].uv_[0] = {0.1f * i, 0.3f * i, 0.0f, 0.0f};
+    }
+    geometry.indices_ = {0, 1, 2};
+    geometry.RecalculateTangents();
+
+    for (const ModelVertex& vertex : geometry.vertices_)
+    {
+        CHECK(vertex.GetTangent().Length() == Catch::Approx(1.0f));
+        CHECK(vertex.GetTangent().DotProduct(vertex.GetNormal()) == Catch::Approx(0.0f));
+    }
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
