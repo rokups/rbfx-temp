@@ -260,6 +260,9 @@ void StaticModelGroup::AddInstanceNode(Node* node)
     if (instanceNodes_.contains(instanceWeak))
         return;
 
+    // Destroyed nodes must not collect. This is not possible in OnWorldBoundingBoxUpdate, which runs in worker threads
+    ea::erase_if(instanceNodes_, [](const WeakPtr<Node>& instance) { return !instance; });
+
     // Add as a listener for the instance node, so that we know to dirty the transforms when the node moves or is enabled/disabled
     node->AddListener(this);
     instanceNodes_.push_back(instanceWeak);
