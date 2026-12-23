@@ -1273,11 +1273,22 @@ void RenderDevice::UpdateWindowSettings(const WindowSettings& settings)
     ValidateWindowSettings(newSettings);
 
     const bool sizeChanged = oldSettings.size_ != newSettings.size_;
-    if (sizeChanged || oldSettings.mode_ != newSettings.mode_ || oldSettings.refreshRate_ != newSettings.refreshRate_)
+    const bool monitorChanged = oldSettings.monitor_ != newSettings.monitor_;
+    if (sizeChanged || monitorChanged || oldSettings.mode_ != newSettings.mode_
+        || oldSettings.refreshRate_ != newSettings.refreshRate_)
     {
         oldSettings.size_ = newSettings.size_;
         oldSettings.mode_ = newSettings.mode_;
         oldSettings.refreshRate_ = newSettings.refreshRate_;
+        oldSettings.monitor_ = newSettings.monitor_;
+
+        if (monitorChanged)
+        {
+            // SDL does not move a fullscreen window, and it ignores SDL_WINDOWPOS_UNDEFINED here
+            SDL_SetWindowFullscreen(window_.get(), 0);
+            const int position = SDL_WINDOWPOS_CENTERED_DISPLAY(newSettings.monitor_);
+            SDL_SetWindowPosition(window_.get(), position, position);
+        }
 
         if (sizeChanged && oldSettings.mode_ == WindowMode::Windowed)
         {
@@ -1289,15 +1300,6 @@ void RenderDevice::UpdateWindowSettings(const WindowSettings& settings)
         SetWindowFullscreen(window_.get(), oldSettings);
 
         UpdateSwapChainSize();
-    }
-
-    if (oldSettings.monitor_ != newSettings.monitor_)
-    {
-        oldSettings.monitor_ = newSettings.monitor_;
-
-        const int x = SDL_WINDOWPOS_UNDEFINED_DISPLAY(newSettings.monitor_);
-        const int y = SDL_WINDOWPOS_UNDEFINED_DISPLAY(newSettings.monitor_);
-        SDL_SetWindowPosition(window_.get(), x, y);
     }
 
     if (oldSettings.title_ != newSettings.title_)
