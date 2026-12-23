@@ -37,10 +37,11 @@ ea::string* LargeMessageWriter::GetDebugInfo()
 
 LargeMessageWriter::~LargeMessageWriter()
 {
-    if (!discarded_)
+    // The network thread can close the connection at any time. A closed connection has no payload size.
+    const unsigned maxMessageSize = connection_.GetMaxPayloadSize();
+    if (!discarded_ && maxMessageSize != 0)
     {
         const auto payload = ConstByteSpan{buffer_.GetBuffer()};
-        const unsigned maxMessageSize = connection_.GetMaxPayloadSize();
         const unsigned numChunks = ea::max(1u, (buffer_.GetSize() + maxMessageSize - 1) / maxMessageSize);
         for (unsigned i = 0; i < numChunks; ++i)
         {
