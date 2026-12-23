@@ -295,17 +295,11 @@ struct IncrementalLightBaker::Impl
                 // Filter direct and indirect
                 bakedIndirect.NormalizeLight();
 
-                if (settings_.directFilter_.kernelRadius_ > 0)
-                {
-                    FilterDirectLight(*bakedDirect, directFilterBuffer,
-                        geometryBuffer, settings_.directFilter_, settings_.directChartTracing_.numTasks_);
-                }
+                FilterDirectLight(*bakedDirect, directFilterBuffer,
+                    geometryBuffer, settings_.directFilter_, settings_.directChartTracing_.numTasks_);
 
-                if (settings_.indirectFilter_.kernelRadius_ > 0)
-                {
-                    FilterIndirectLight(bakedIndirect, indirectFilterBuffer,
-                        geometryBuffer, settings_.indirectFilter_, settings_.indirectChartTracing_.numTasks_);
-                }
+                FilterIndirectLight(bakedIndirect, indirectFilterBuffer,
+                    geometryBuffer, settings_.indirectFilter_, settings_.indirectChartTracing_.numTasks_);
 
                 // Generate final images
                 BakedLightmap bakedLightmap(settings_.charting_.lightmapSize_);
