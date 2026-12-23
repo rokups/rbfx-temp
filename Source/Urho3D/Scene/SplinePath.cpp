@@ -160,7 +160,7 @@ void SplinePath::ClearControlPoints()
     spline_.Clear();
 
     UpdateNodeIds();
-    CalculateLength();
+    lengthDirty_ = true;
 }
 
 void SplinePath::SetControlledNode(Node* controlled)
@@ -175,7 +175,7 @@ void SplinePath::SetControlledNode(Node* controlled)
 void SplinePath::SetInterpolationMode(InterpolationMode interpolationMode)
 {
     spline_.SetInterpolationMode(interpolationMode);
-    CalculateLength();
+    lengthDirty_ = true;
 }
 
 void SplinePath::SetPosition(float factor)
@@ -197,7 +197,7 @@ Vector3 SplinePath::GetPoint(float factor) const
 
 void SplinePath::Move(float timeStep)
 {
-    if (traveled_ >= 1.0f || length_ <= 0.0f || !controlledNode_)
+    if (traveled_ >= 1.0f || GetLength() <= 0.0f || !controlledNode_)
         return;
 
     elapsedTime_ += timeStep;
@@ -281,7 +281,7 @@ void SplinePath::UpdateKnots()
             spline_.AddKnot(point->GetWorldPosition());
     }
 
-    CalculateLength();
+    lengthDirty_ = true;
 }
 
 void SplinePath::UpdateNodeIds()
@@ -298,8 +298,16 @@ void SplinePath::UpdateNodeIds()
     }
 }
 
-void SplinePath::CalculateLength()
+float SplinePath::GetLength() const
 {
+    if (lengthDirty_)
+        CalculateLength();
+    return length_;
+}
+
+void SplinePath::CalculateLength() const
+{
+    lengthDirty_ = false;
     length_ = 0.f;
     if (spline_.GetKnots().size() <= 0)
         return;

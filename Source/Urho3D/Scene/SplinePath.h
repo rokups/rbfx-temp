@@ -70,7 +70,7 @@ public:
 
     /// Get the length of SplinePath.
     /// @property
-    float GetLength() const { return length_; }
+    float GetLength() const;
 
     /// Get the parent Node's last position on the spline.
     Vector3 GetPosition() const { return GetPoint(traveled_); }
@@ -113,7 +113,7 @@ private:
     /// Update the Node IDs of the Control Points.
     void UpdateNodeIds();
     /// Calculate the length of the SplinePath. Used for movement calculations.
-    void CalculateLength();
+    void CalculateLength() const;
     /// Rebuild the knots from the enabled control points.
     void UpdateKnots();
 
@@ -126,7 +126,9 @@ private:
     /// The fraction of the SplinePath covered.
     float traveled_;
     /// The length of the SplinePath.
-    float length_;
+    mutable float length_;
+    /// Whether the length must be calculated again.
+    mutable bool lengthDirty_{};
     /// Whether the Control Point IDs are dirty.
     bool dirty_;
     /// Node to be moved along the SplinePath.

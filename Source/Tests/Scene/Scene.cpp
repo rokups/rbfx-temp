@@ -561,3 +561,19 @@ TEST_CASE("SplinePath clears the controlled node by attribute")
     path->ApplyAttributes();
     CHECK(path->GetControlledNode() == nullptr);
 }
+
+TEST_CASE("SplinePath updates the length after a point moves")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto path = scene->CreateChild()->CreateComponent<SplinePath>();
+    path->SetInterpolationMode(LINEAR_CURVE);
+    path->AddControlPoint(scene->CreateChild(), 0);
+    Node* second = scene->CreateChild();
+    path->AddControlPoint(second, 1);
+
+    second->SetPosition({10.0f, 0.0f, 0.0f});
+    CHECK(path->GetLength() == Catch::Approx(10.0f));
+    second->SetPosition({20.0f, 0.0f, 0.0f});
+    CHECK(path->GetLength() == Catch::Approx(20.0f));
+}
