@@ -98,6 +98,21 @@ TEST_CASE("JSON integers above 32 bits keep their precision")
     CHECK(loadedFile.GetRoot() == value);
 }
 
+TEST_CASE("JSONValue is assigned from its own child")
+{
+    JSONValue value;
+    value["a"].Push("text");
+    value = value["a"];
+    REQUIRE(value.IsArray());
+    CHECK(value[0].GetString() == "text");
+
+    value = value[0].GetString();
+    CHECK(value.GetString() == "text");
+
+    value = ea::as_const(value);
+    CHECK(value.GetString() == "text");
+}
+
 TEST_CASE("JSONFile does not save non-finite numbers")
 {
     const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

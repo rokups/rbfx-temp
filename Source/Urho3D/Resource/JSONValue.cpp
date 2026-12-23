@@ -98,71 +98,77 @@ JSONValue& JSONValue::operator =(double rhs)
     return *this;
 }
 
+// The assignments copy the source first. The source can be a child of this value.
 JSONValue& JSONValue::operator =(const ea::string& rhs)
 {
+    ea::string copy = rhs;
     SetType(JSON_STRING);
-    *stringValue_ = rhs;
+    *stringValue_ = ea::move(copy);
 
     return *this;
 }
 
 JSONValue& JSONValue::operator =(const char* rhs)
 {
+    ea::string copy = rhs;
     SetType(JSON_STRING);
-    *stringValue_ = rhs;
+    *stringValue_ = ea::move(copy);
 
     return *this;
 }
 
 JSONValue& JSONValue::operator =(const JSONArray& rhs)
 {
+    JSONArray copy = rhs;
     SetType(JSON_ARRAY);
-    *arrayValue_ = rhs;
+    *arrayValue_ = ea::move(copy);
 
     return *this;
 }
 
 JSONValue& JSONValue::operator =(const JSONObject& rhs)
 {
+    JSONObject copy = rhs;
     SetType(JSON_OBJECT);
-    *objectValue_ = rhs;
+    *objectValue_ = ea::move(copy);
 
     return *this;
 }
 
-JSONValue& JSONValue::operator =(const JSONValue& rhs)
+JSONValue::JSONValue(const JSONValue& value) :
+    type_(0)
 {
-    if (this == &rhs)
-        return *this;
-
-    SetType(rhs.GetValueType(), rhs.GetNumberType());
+    SetType(value.GetValueType(), value.GetNumberType());
 
     switch (GetValueType())
     {
     case JSON_BOOL:
-        boolValue_ = rhs.boolValue_;
+        boolValue_ = value.boolValue_;
         break;
 
     case JSON_NUMBER:
-        uint64Value_ = rhs.uint64Value_;
+        uint64Value_ = value.uint64Value_;
         break;
 
     case JSON_STRING:
-        *stringValue_ = *rhs.stringValue_;
+        *stringValue_ = *value.stringValue_;
         break;
 
     case JSON_ARRAY:
-        *arrayValue_ = *rhs.arrayValue_;
+        *arrayValue_ = *value.arrayValue_;
         break;
 
     case JSON_OBJECT:
-        *objectValue_ = *rhs.objectValue_;
+        *objectValue_ = *value.objectValue_;
 
     default:
         break;
     }
+}
 
-    return *this;
+JSONValue& JSONValue::operator =(const JSONValue& rhs)
+{
+    return *this = JSONValue(rhs);
 }
 
 JSONValue& JSONValue::operator=(JSONValue && rhs)

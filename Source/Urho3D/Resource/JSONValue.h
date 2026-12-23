@@ -134,11 +134,7 @@ public:
         *this = value;
     }
     /// Copy-construct from another JSON value.
-    JSONValue(const JSONValue& value) :
-        type_(0)
-    {
-        *this = value;
-    }
+    JSONValue(const JSONValue& value);
     /// Move-construct from another JSON value.
     JSONValue(JSONValue && value) :
         type_(0)
