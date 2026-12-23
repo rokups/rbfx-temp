@@ -776,6 +776,29 @@ TEST_CASE("Model save fails when the destination is full")
     }
 }
 
+TEST_CASE("Model save fails for a geometry with an absent or unknown buffer")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto model = Tests::CreateSkinnedQuad_Model(context)->ExportModel();
+    const auto other = Tests::CreateSkinnedQuad_Model(context)->ExportModel();
+    Geometry* geometry = model->GetGeometry(0, 0);
+    VectorBuffer fileData;
+    REQUIRE(model->Save(fileData));
+
+    geometry->SetVertexBuffer(0, other->GetVertexBuffers()[0]);
+    CHECK_FALSE(model->Save(fileData));
+
+    geometry->SetVertexBuffer(0, model->GetVertexBuffers()[0]);
+    geometry->SetIndexBuffer(nullptr);
+    CHECK_FALSE(model->Save(fileData));
+
+    // A model with only empty geometries has no buffers and would not load
+    auto emptyView = MakeShared<ModelView>(context);
+    emptyView->GetGeometries().resize(1);
+    emptyView->GetGeometries()[0].lods_.resize(1);
+    CHECK_FALSE(emptyView->ExportModel()->Save(fileData));
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

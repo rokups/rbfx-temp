@@ -24,25 +24,20 @@
 namespace Urho3D
 {
 
-unsigned LookupVertexBuffer(VertexBuffer* buffer, const ea::vector<SharedPtr<VertexBuffer> >& buffers)
+namespace
 {
-    for (unsigned i = 0; i < buffers.size(); ++i)
-    {
-        if (buffers[i] == buffer)
-            return i;
-    }
-    return 0;
+
+/// Find the index of the buffer used by a geometry. Return false if the saved file would not describe the geometry.
+/// An absent buffer is allowed only for an empty geometry, which refers to the first buffer.
+template <class T>
+bool LookupBuffer(unsigned& index, const T* buffer, const ea::vector<SharedPtr<T>>& buffers, bool isEmptyGeometry)
+{
+    const auto iter = ea::find(buffers.begin(), buffers.end(), buffer);
+    index = iter != buffers.end() ? static_cast<unsigned>(iter - buffers.begin()) : 0;
+    return buffer ? iter != buffers.end() : isEmptyGeometry && !buffers.empty();
 }
 
-unsigned LookupIndexBuffer(IndexBuffer* buffer, const ea::vector<SharedPtr<IndexBuffer> >& buffers)
-{
-    for (unsigned i = 0; i < buffers.size(); ++i)
-    {
-        if (buffers[i] == buffer)
-            return i;
-    }
-    return 0;
-}
+} // namespace
 
 Model::Model(Context* context) :
     ResourceWithMetadata(context)
@@ -488,10 +483,21 @@ bool Model::Save(Serializer& dest) const
         for (unsigned j = 0; j < geometries_[i].size(); ++j)
         {
             Geometry* geometry = geometries_[i][j];
+            unsigned vertexBufferIndex{};
+            unsigned indexBufferIndex{};
+            const bool isEmpty = geometry && geometry->GetVertexCount() == 0 && geometry->GetIndexCount() == 0;
+            if (!geometry || geometry->GetNumVertexBuffers() > 1
+                || !LookupBuffer(vertexBufferIndex, geometry->GetVertexBuffer(0), vertexBuffers_, isEmpty)
+                || !LookupBuffer(indexBufferIndex, geometry->GetIndexBuffer(), indexBuffers_, isEmpty))
+            {
+                URHO3D_LOGERROR("Cannot save model {}: geometry {} LOD {} uses an absent or unknown buffer", GetName(), i, j);
+                return false;
+            }
+
             success &= dest.WriteFloat(geometry->GetLodDistance());
             success &= dest.WriteUInt(geometry->GetPrimitiveType());
-            success &= dest.WriteUInt(LookupVertexBuffer(geometry->GetVertexBuffer(0), vertexBuffers_));
-            success &= dest.WriteUInt(LookupIndexBuffer(geometry->GetIndexBuffer(), indexBuffers_));
+            success &= dest.WriteUInt(vertexBufferIndex);
+            success &= dest.WriteUInt(indexBufferIndex);
             success &= dest.WriteUInt(geometry->GetIndexStart());
             success &= dest.WriteUInt(geometry->GetIndexCount());
         }
