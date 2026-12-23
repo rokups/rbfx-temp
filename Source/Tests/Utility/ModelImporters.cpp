@@ -4,6 +4,7 @@
 #include "../CommonUtils.h"
 
 #include <Urho3D/Graphics/Animation.h>
+#include <Urho3D/Graphics/Geometry.h>
 #include <Urho3D/Graphics/Material.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/RenderPipeline/ShaderConsts.h>
@@ -667,4 +668,26 @@ TEST_CASE("glTF importer shares one image file between textures with equal sampl
     CHECK(getTexture("A") == "Test/Textures/Image.png");
     CHECK(getTexture("B") == "Test/Textures/Image.png");
     CHECK(getTexture("C") == "Test/Textures/Image_1.png");
+}
+
+TEST_CASE("glTF importer hides an extra LOD geometry before its distance")
+{
+    ea::string gltf = MakeTriangleGLTF(R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"})",
+        R"({"attributes":{"POSITION":0}})");
+    gltf.replace(gltf.find(R"("meshes")"), ea::string::npos,
+        R"("meshes":[{"name":"A_LOD0","primitives":[{"attributes":{"POSITION":0}}]},)"
+        R"({"name":"A_LOD10","primitives":[{"attributes":{"POSITION":0}},{"attributes":{"POSITION":0}}]}],)"
+        R"("nodes":[{"mesh":0},{"mesh":1}],"scenes":[{"nodes":[0,1]}],"scene":0})");
+
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto cache = context->GetSubsystem<ResourceCache>();
+    const auto importer = ImportGLTF(context, gltf, GetTestSettings());
+
+    auto model = cache->GetExistingResource<Model>("Test/Models/A.mdl");
+    REQUIRE(model);
+    REQUIRE(model->GetNumGeometries() == 2);
+    REQUIRE(model->GetNumGeometryLodLevels(1) == 2);
+    CHECK(model->GetGeometry(1, 0)->GetLodDistance() == 0.0f);
+    CHECK(model->GetGeometry(1, 0)->GetVertexCount() == 1);
+    CHECK(model->GetGeometry(1, 1)->GetLodDistance() == 10.0f);
 }

@@ -2963,6 +2963,21 @@ private:
                     const auto& otherGeometryView = otherGeometries[geometryIndex];
                     auto& geometryView = finalGeometries[geometryIndex];
 
+                    if (geometryView.lods_.empty())
+                    {
+                        URHO3D_LOGWARNING("LOD '{}' has more geometries than the first LOD of model '{}'",
+                            lods[lodIndex]->meshName_, importedModel.baseMeshName_);
+                        geometryView.material_ = otherGeometryView.material_;
+
+                        // One degenerate triangle: the new geometry is not visible before the distance of its LOD
+                        GeometryLODView hiddenLod = otherGeometryView.lods_[0];
+                        hiddenLod.vertices_.resize(1);
+                        hiddenLod.indices_ = {0, 0, 0};
+                        hiddenLod.morphs_.clear();
+                        hiddenLod.lodDistance_ = *lods[0]->lodDistance_;
+                        geometryView.lods_.push_back(hiddenLod);
+                    }
+
                     geometryView.lods_.push_back(otherGeometryView.lods_[0]);
                     geometryView.lods_.back().lodDistance_ = lodDistance;
                 }
