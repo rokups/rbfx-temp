@@ -70,3 +70,14 @@ TEST_CASE("Deserializer returns zero for values after the end of data")
     CHECK(data.ReadVector4() == Vector4::ZERO);
     CHECK(data.ReadMatrix4() == Matrix4::ZERO);
 }
+
+TEST_CASE("Serializer writes only the characters of a string view")
+{
+    const ea::string_view text = "abcdef";
+    VectorBuffer data;
+
+    CHECK(data.WriteString(text.substr(0, 3)));
+    CHECK(data.GetSize() == 4);
+    data.Seek(0);
+    CHECK(data.ReadString() == "abc");
+}

@@ -207,10 +207,9 @@ bool Serializer::WriteBoundingBox(const BoundingBox& value)
 
 bool Serializer::WriteString(ea::string_view value)
 {
-    const char* chars = value.data();
     // Count length to the first zero, because ReadString() does the same
-    unsigned length = CStringLength(chars);
-    return Write(chars, length + 1) == length + 1;
+    const unsigned length = ea::min(value.find('\0'), value.size());
+    return Write(value.data(), length) == length && WriteByte(0);
 }
 
 bool Serializer::WriteString(const char* value)
