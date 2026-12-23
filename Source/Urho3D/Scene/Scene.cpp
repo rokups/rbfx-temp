@@ -1143,7 +1143,7 @@ void Scene::NodeTagAdded(Node* node, const ea::string& tag)
 
 void Scene::NodeTagRemoved(Node* node, const ea::string& tag)
 {
-    taggedNodes_[tag].erase_first(node);
+    taggedNodes_[tag].erase_last(node);
 }
 
 void Scene::NodeRemoved(Node* node)
@@ -1161,7 +1161,7 @@ void Scene::NodeRemoved(Node* node)
     {
         const StringVector& tags = node->GetTags();
         for (unsigned i = 0; i < tags.size(); ++i)
-            taggedNodes_[tags[i]].erase_first(node);
+            taggedNodes_[tags[i]].erase_last(node); // Scene::Clear removes the last nodes first
     }
 
     // Remove components and child nodes as well
