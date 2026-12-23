@@ -549,3 +549,15 @@ TEST_CASE("Save does not apply attributes")
     REQUIRE(json.SaveObject("component", *path));
     CHECK(path->GetControlledNode() == nullptr);
 }
+
+TEST_CASE("SplinePath clears the controlled node by attribute")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto path = scene->CreateChild()->CreateComponent<SplinePath>();
+    path->SetControlledNode(scene->CreateChild());
+
+    path->SetAttribute("Controlled", 0u);
+    path->ApplyAttributes();
+    CHECK(path->GetControlledNode() == nullptr);
+}

@@ -81,12 +81,7 @@ void SplinePath::ApplyAttributes()
             }
         }
 
-        Node* node = scene->GetNode(controlledIdAttr_);
-        if (node)
-        {
-            WeakPtr<Node> controlled(node);
-            controlledNode_ = controlled;
-        }
+        controlledNode_ = scene->GetNode(controlledIdAttr_);
     }
 
     UpdateKnots();
@@ -261,8 +256,7 @@ void SplinePath::SetControlPointIdsAttr(const VariantVector& value)
 
 void SplinePath::SetControlledIdAttr(unsigned value)
 {
-    if (value > 0 && value < M_MAX_UNSIGNED)
-        controlledIdAttr_ = value;
+    controlledIdAttr_ = value;
 
     dirty_ = true;
 }
