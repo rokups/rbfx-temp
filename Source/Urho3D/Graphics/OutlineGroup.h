@@ -45,7 +45,7 @@ public:
     /// Manage collection.
     /// @{
     bool HasDrawables() const { return !drawables_.empty(); }
-    bool ContainsDrawable(Drawable* drawable) const { return drawables_.find_as(drawable) != drawables_.end(); }
+    bool ContainsDrawable(Drawable* drawable) const { return drawables_.contains(WeakPtr<Drawable>(drawable)); }
     void ClearDrawables();
     /// Check if Drawable is present in group.
     bool HasDrawable(Drawable* drawable) const;
