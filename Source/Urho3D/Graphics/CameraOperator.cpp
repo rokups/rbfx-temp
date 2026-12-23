@@ -153,6 +153,7 @@ void CameraOperator::TrackNode(Node* node)
     // enabled/disabled
     node->AddListener(this);
     trackedNodes_.push_back(instanceWeak);
+    nodeIDsDirty_ = true;
 }
 
 void CameraOperator::RemoveTrackedNode(Node* node)
@@ -167,6 +168,7 @@ void CameraOperator::RemoveTrackedNode(Node* node)
 
     node->RemoveListener(this);
     trackedNodes_.erase(i);
+    nodeIDsDirty_ = true;
 }
 
 void CameraOperator::RemoveAllTrackedNodes()

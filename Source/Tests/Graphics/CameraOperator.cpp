@@ -128,3 +128,18 @@ TEST_CASE("CameraOperator focus on bounding box")
         }
     }
 }
+
+TEST_CASE("CameraOperator saves nodes tracked from the API")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto scene = MakeShared<Scene>(context);
+    const auto node = scene->CreateChild();
+    const auto cameraOperator = node->CreateComponent<CameraOperator>();
+
+    cameraOperator->TrackNode(node);
+    CHECK(cameraOperator->GetNodeIDsAttr() == VariantVector{1u, node->GetID()});
+
+    cameraOperator->RemoveTrackedNode(node);
+    CHECK(cameraOperator->GetNodeIDsAttr() == VariantVector{0u});
+}
