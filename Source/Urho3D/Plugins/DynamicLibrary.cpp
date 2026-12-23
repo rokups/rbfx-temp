@@ -307,6 +307,9 @@ ModuleType DynamicLibrary::ReadModuleInformation(Context* context, const ea::str
                 shoff += sizeof(Elf_Shdr);
             } while (sectab->sh_type != SHT_SYMTAB);
 
+            if (sectab->sh_entsize == 0)
+                return MODULE_INVALID;
+
             shoff = sectab->sh_offset;
             auto num = sectab->sh_size / sectab->sh_entsize;
             ea::string funcName;
