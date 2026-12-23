@@ -482,7 +482,7 @@ void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadInde
             const unsigned short* indices = ((const unsigned short*)batch.indexData_) + batch.drawStart_;
             const unsigned short* indicesEnd = indices + batch.drawCount_;
 
-            while (indices < indicesEnd)
+            while (indices + 2 < indicesEnd)
             {
                 const Vector3& v0 = *((const Vector3*)(&srcData[indices[0] * batch.vertexSize_]));
                 const Vector3& v1 = *((const Vector3*)(&srcData[indices[1] * batch.vertexSize_]));
@@ -501,7 +501,7 @@ void OcclusionBuffer::DrawBatch(const OcclusionBatch& batch, unsigned threadInde
             const unsigned* indices = ((const unsigned*)batch.indexData_) + batch.drawStart_;
             const unsigned* indicesEnd = indices + batch.drawCount_;
 
-            while (indices < indicesEnd)
+            while (indices + 2 < indicesEnd)
             {
                 const Vector3& v0 = *((const Vector3*)(&srcData[indices[0] * batch.vertexSize_]));
                 const Vector3& v1 = *((const Vector3*)(&srcData[indices[1] * batch.vertexSize_]));

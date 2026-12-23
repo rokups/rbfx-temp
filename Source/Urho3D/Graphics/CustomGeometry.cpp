@@ -151,7 +151,7 @@ bool CustomGeometry::DrawOcclusion(OcclusionBuffer* buffer)
     for (unsigned i = 0; i < batches_.size(); ++i)
     {
         Geometry* geometry = GetLodGeometry(i, 0);
-        if (!geometry)
+        if (!geometry || geometry->GetPrimitiveType() != TRIANGLE_LIST)
             continue;
 
         // Check that the material is suitable for occlusion (default material always is) and set culling mode

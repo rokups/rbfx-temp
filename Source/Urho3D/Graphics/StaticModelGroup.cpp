@@ -214,7 +214,7 @@ bool StaticModelGroup::DrawOcclusion(OcclusionBuffer* buffer)
         for (unsigned j = 0; j < batches_.size(); ++j)
         {
             Geometry* geometry = GetLodGeometry(j, occlusionLodLevel_);
-            if (!geometry)
+            if (!geometry || geometry->GetPrimitiveType() != TRIANGLE_LIST)
                 continue;
 
             // Check that the material is suitable for occlusion (default material always is) and set culling mode
