@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Math/Polyhedron.h>
 #include <Urho3D/Math/Ray.h>
 #include <Urho3D/Math/Sphere.h>
 
@@ -32,4 +33,11 @@ TEST_CASE("Sphere intersection circle can be behind the center")
     const Circle concentric = sphere.Intersect(Sphere{Vector3::ZERO, 2.0f});
     CHECK_FALSE(concentric.IsValid());
     CHECK(concentric.center_ == Vector3::ZERO);
+}
+
+TEST_CASE("Polyhedron clip of a box corner adds a triangle cap")
+{
+    Polyhedron polyhedron{BoundingBox{-1.0f, 1.0f}};
+    polyhedron.Clip(Plane{-Vector3::ONE.Normalized(), Vector3::ONE * 0.8f});
+    CHECK(polyhedron.faces_.size() == 7);
 }

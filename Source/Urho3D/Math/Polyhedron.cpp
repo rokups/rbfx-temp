@@ -153,7 +153,7 @@ void Polyhedron::Clip(const Plane& plane)
         }
     }
 
-    if (clippedVertices_.size() > 3)
+    if (clippedVertices_.size() >= 3)
     {
         outFace_.clear();
 
