@@ -125,43 +125,27 @@ void Spline::AddKnot(const Variant& knot, unsigned index)
 
 Variant Spline::BezierInterpolation(const ea::vector<Variant>& knots, float t) const
 {
-    if (knots.size() == 2)
+    switch (knots[0].GetType())
     {
-        switch (knots[0].GetType())
-        {
-        case VAR_FLOAT:
-        case VAR_VECTOR2:
-        case VAR_VECTOR3:
-        case VAR_VECTOR4:
-        case VAR_COLOR:
-        case VAR_DOUBLE:
-            return LinearInterpolation(knots[0], knots[1], t);
-        default:
-            return Variant::EMPTY;
-        }
+    case VAR_FLOAT:
+    case VAR_VECTOR2:
+    case VAR_VECTOR3:
+    case VAR_VECTOR4:
+    case VAR_COLOR:
+    case VAR_DOUBLE:
+        break;
+    default:
+        return Variant::EMPTY;
     }
-    else
+
+    // De Casteljau: reduce one scratch copy in place
+    ea::vector<Variant> points = knots;
+    for (unsigned size = points.size(); size > 1; --size)
     {
-        /// \todo Do not allocate a new vector each time
-        ea::vector<Variant> interpolatedKnots;
-        for (unsigned i = 1; i < knots.size(); i++)
-        {
-            switch (knots[0].GetType())
-            {
-            case VAR_FLOAT:
-            case VAR_VECTOR2:
-            case VAR_VECTOR3:
-            case VAR_VECTOR4:
-            case VAR_COLOR:
-            case VAR_DOUBLE:
-                interpolatedKnots.push_back(LinearInterpolation(knots[i - 1], knots[i], t));
-                break;
-            default:
-                return Variant::EMPTY;
-            }
-        }
-        return BezierInterpolation(interpolatedKnots, t);
+        for (unsigned i = 0; i + 1 < size; ++i)
+            points[i] = LinearInterpolation(points[i], points[i + 1], t);
     }
+    return points[0];
 }
 
 template <typename T> Variant CalculateCatmullRom(const T& p0, const T& p1, const T& p2, const T& p3, float t, float t2, float t3)
