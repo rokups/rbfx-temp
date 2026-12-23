@@ -224,4 +224,12 @@ TEST_CASE("Converted DDS image reports its memory use")
     CHECK(image.GetMemoryUse() == 2 * 2 * 4);
 }
 
+TEST_CASE("sRGB RGBA8 DDS has the DXGI code 29")
+{
+    DDPixelFormat pixelFormat{};
+    pixelFormat.dwFourCC_ = MakeFourCC('D', 'X', '1', '0');
+    CHECK(PickTextureFormat(pixelFormat, 29) == TextureFormat::TEX_FORMAT_RGBA8_UNORM_SRGB);
+    CHECK(PickTextureFormat(pixelFormat, 26) == TextureFormat::TEX_FORMAT_UNKNOWN);
+}
+
 } // namespace Tests
