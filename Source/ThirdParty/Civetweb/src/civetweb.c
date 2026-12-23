@@ -1798,6 +1798,10 @@ typedef struct SSL SSL; /* dummy for SSL argument to push/pull */
 typedef struct SSL_CTX SSL_CTX;
 #else
 #if defined(NO_SSL_DL)
+// Urho3D: the system certificate store. Include before OpenSSL, which removes the conflicting macros.
+#if defined(_WIN32)
+#include <wincrypt.h>
+#endif
 #include <openssl/bn.h>
 #include <openssl/conf.h>
 #include <openssl/crypto.h>
@@ -14995,6 +14999,10 @@ sslize(struct mg_connection *conn,
         return 0;
     }
     SSL_set_app_data(conn->ssl, (char *) conn);
+    // Urho3D: send SNI, or a server with many names can return the wrong certificate.
+    if (func == SSL_connect && conn->host) {
+        SSL_set_tlsext_host_name(conn->ssl, conn->host);
+    }
 
     ret = SSL_set_fd(conn->ssl, conn->client.sock);
     if (ret != 1) {
@@ -16317,6 +16325,44 @@ mg_free(conn);
 static struct mg_context common_client_context;
 
 
+#if !defined(NO_SSL)
+// Urho3D: Windows and Android have no certificate list in one file.
+static void
+load_system_certificates(SSL_CTX *ctx) {
+#if defined(_WIN32)
+    HCERTSTORE store = CertOpenSystemStoreA(0, "ROOT");
+    PCCERT_CONTEXT cert = NULL;
+    if (!store) {
+        return;
+    }
+    while ((cert = CertEnumCertificatesInStore(store, cert)) != NULL) {
+        const unsigned char *data = cert->pbCertEncoded;
+        X509 *x509 = d2i_X509(NULL, &data, (long) cert->cbCertEncoded);
+        if (x509) {
+            X509_STORE_add_cert(SSL_CTX_get_cert_store(ctx), x509);
+            X509_free(x509);
+        }
+    }
+    CertCloseStore(store, 0);
+#elif defined(__ANDROID__)
+    char path[PATH_MAX];
+    struct dirent *entry;
+    DIR *dir = opendir("/system/etc/security/cacerts");
+    if (!dir) {
+        return;
+    }
+    while ((entry = readdir(dir)) != NULL) {
+        mg_snprintf(NULL, NULL, path, sizeof(path), "/system/etc/security/cacerts/%s", entry->d_name);
+        SSL_CTX_load_verify_locations(ctx, path, NULL);
+    }
+    closedir(dir);
+#else
+    (void) ctx;
+#endif
+}
+#endif
+
+
 static struct mg_connection *
 mg_connect_client_impl(const struct mg_client_options *client_options,
                        int use_ssl,
@@ -16487,6 +16533,16 @@ psa = (sa.sa.sa_family == AF_INET)
             SSL_CTX_load_verify_locations(conn->client_ssl_ctx,
                                           client_options->server_cert,
                                           NULL);
+            // Urho3D: add the system certificates and check the host name of the certificate.
+            load_system_certificates(conn->client_ssl_ctx);
+            ERR_clear_error();
+            if (!X509_VERIFY_PARAM_set1_ip_asc(SSL_CTX_get0_param(conn->client_ssl_ctx),
+                                               client_options->host)) {
+                X509_VERIFY_PARAM_set1_host(SSL_CTX_get0_param(conn->client_ssl_ctx),
+                                            client_options->host,
+                                            0);
+                conn->host = client_options->host;
+            }
             SSL_CTX_set_verify(conn->client_ssl_ctx, SSL_VERIFY_PEER, NULL);
         } else {
             SSL_CTX_set_verify(conn->client_ssl_ctx, SSL_VERIFY_NONE, NULL);
@@ -16506,6 +16562,7 @@ psa = (sa.sa.sa_family == AF_INET)
             mg_free(conn);
             return NULL;
         }
+        conn->host = NULL; // Urho3D: the caller owns the string.
     }
 #endif
 

@@ -24,6 +24,26 @@ namespace Urho3D
 static const unsigned ERROR_BUFFER_SIZE = 256;
 static const unsigned READ_BUFFER_SIZE = 1024;
 
+#ifndef URHO3D_PLATFORM_WEB
+/// Return the file with the trusted certificates. An empty string still enables the check of the certificate.
+static const char* GetCertificateList()
+{
+    if (const char* fileName = getenv("SSL_CERT_FILE"))
+        return fileName;
+
+    for (const char* fileName :
+        {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/cert.pem"})
+    {
+        if (FILE* file = fopen(fileName, "rb"))
+        {
+            fclose(file);
+            return fileName;
+        }
+    }
+    return "";
+}
+#endif
+
 #if defined(URHO3D_PLATFORM_WEB)
 void LogFetch(const ea::string& ctx, emscripten_fetch_t* fetch)
 {
@@ -219,24 +239,31 @@ void HttpRequest::ThreadFunction()
 
     // Initiate the connection. This may block due to DNS query
     mg_connection* connection = nullptr;
-
-    if (postData_.empty())
+    if (url_.scheme_.comparei("https") >= 0)
     {
-        connection = mg_download(url_.host_.c_str(), url_.port_, url_.scheme_.comparei("https") >= 0 ? 1 : 0, errorBuffer, sizeof(errorBuffer),
-            "%s %s HTTP/1.0\r\n"
-            "Host: %s\r\n"
-            "%s"
-            "\r\n", verb_.c_str(), target.c_str(), url_.host_.c_str(), headersStr.c_str());
+        const mg_client_options options{url_.host_.c_str(), url_.port_, nullptr, GetCertificateList()};
+        connection = mg_connect_client_secure(&options, errorBuffer, sizeof(errorBuffer));
     }
     else
+        connection = mg_connect_client(url_.host_.c_str(), url_.port_, 0, errorBuffer, sizeof(errorBuffer));
+
+    if (connection)
     {
-        connection = mg_download(url_.host_.c_str(), url_.port_, url_.scheme_.comparei("https") >= 0 ? 1 : 0, errorBuffer, sizeof(errorBuffer),
+        if (!postData_.empty())
+            headersStr += Format("Content-Length: {}\r\n", postData_.length());
+
+        mg_printf(connection,
             "%s %s HTTP/1.0\r\n"
             "Host: %s\r\n"
             "%s"
-            "Content-Length: %d\r\n"
             "\r\n"
-            "%s", verb_.c_str(), target.c_str(), url_.host_.c_str(), headersStr.c_str(), postData_.length(), postData_.c_str());
+            "%s", verb_.c_str(), target.c_str(), url_.host_.c_str(), headersStr.c_str(), postData_.c_str());
+
+        if (mg_get_response(connection, errorBuffer, sizeof(errorBuffer), -1) < 0)
+        {
+            mg_close_connection(connection);
+            connection = nullptr;
+        }
     }
 
     {
