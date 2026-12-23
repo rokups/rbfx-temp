@@ -356,6 +356,12 @@ void CreateGeometryBufferBuilders(const ea::vector<GeometryView>& geometries,
             if (!isInplace && (sourceGeometryLod.vertices_.empty() || sourceGeometryLod.indices_.empty()))
                 continue;
 
+            if (sourceGeometryLod.vertexFormat_.ToVertexElements().empty())
+            {
+                URHO3D_LOGERROR("No vertex elements in geometry LOD");
+                continue;
+            }
+
             const unsigned vertexBufferIndex =
                 GetMatchingVertexBuffer(vertexBufferBuilders, sourceGeometryLod.vertexFormat_);
             VertexBufferBuilder& vertexBufferBuilder = vertexBufferBuilders[vertexBufferIndex];
@@ -496,11 +502,6 @@ void AllocateNewBuffers(Context* context, DeviceObjectFlags deviceObjectFlags,
     for (VertexBufferBuilder& vertexBufferBuilder : vertexBufferBuilders)
     {
         const auto vertexElements = CollectVertexElements(vertexBufferBuilder.vertexFormat_);
-        if (vertexElements.empty())
-        {
-            URHO3D_LOGERROR("No vertex elements in vertex buffer");
-            continue;
-        }
 
         auto vertexBuffer = MakeShared<VertexBuffer>(context, deviceObjectFlags);
         vertexBuffer->SetShadowed(true);
@@ -1227,6 +1228,10 @@ bool ModelView::ImportModel(const Model* model)
             geometry.vertices_.resize(vertexCount);
             for (VertexBuffer* modelVertexBuffer : modelGeometry->GetVertexBuffers())
             {
+                // Empty geometry LOD has no vertex buffer
+                if (!modelVertexBuffer)
+                    continue;
+
                 if (!CheckVertexElements(modelVertexBuffer->GetElements()))
                 {
                     URHO3D_LOGERROR("Unsupported vertex elements are present");

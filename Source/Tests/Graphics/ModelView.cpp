@@ -626,6 +626,23 @@ TEST_CASE("Morph deltas of two vertex buffers are merged per vertex")
     }
 }
 
+TEST_CASE("Export skips a geometry LOD without vertex elements")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = MakeShared<ModelView>(context);
+    auto& geometries = modelView->GetGeometries();
+    geometries.resize(1);
+    geometries[0].lods_.resize(1);
+    Tests::AppendQuad(geometries[0].lods_[0], Vector3::ZERO, Quaternion::IDENTITY, Vector2::ONE, Color::WHITE);
+
+    const auto model = modelView->ExportModel();
+    REQUIRE(model);
+    CHECK(model->GetVertexBuffers().empty());
+
+    auto secondModelView = MakeShared<ModelView>(context);
+    CHECK(secondModelView->ImportModel(model));
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
