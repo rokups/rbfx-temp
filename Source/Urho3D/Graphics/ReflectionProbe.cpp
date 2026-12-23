@@ -260,7 +260,11 @@ void ReflectionProbeManager::Update()
         probeData.Update();
 
     for (ReflectionProbe* probe : autoQueue_.realtimeProbes_)
-        QueueProbeUpdate(probe);
+    {
+        // A Baked probe writes files on each render, so it renders only on request
+        if (probe->IsRenderOnWake())
+            QueueProbeUpdate(probe);
+    }
 
     if (updateQueue_.empty())
         FillUpdateQueue();
