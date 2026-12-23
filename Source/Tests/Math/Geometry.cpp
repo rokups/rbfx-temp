@@ -73,3 +73,9 @@ TEST_CASE("IntRects that only touch are outside")
     CHECK(rect.IsInside(IntRect{-5, 0, 1, 10}) == INTERSECTS);
     CHECK(rect.IsInside(rect) == INSIDE);
 }
+
+TEST_CASE("Hue of a color above one uses clipped channels")
+{
+    CHECK(Color{0.0f, 0.5f, 2.0f}.Hue() == Catch::Approx(Color{0.0f, 0.5f, 1.0f}.Hue()));
+    CHECK(Color{0.5f, 2.0f, 0.0f}.Hue() == Catch::Approx(Color{0.5f, 1.0f, 0.0f}.Hue()));
+}

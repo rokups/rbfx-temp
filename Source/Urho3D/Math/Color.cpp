@@ -243,6 +243,11 @@ ea::string Color::ToString() const
 
 float Color::Hue(float min, float max) const
 {
+    // Bounds are clipped, so clip channels too
+    const float r = Clamp(r_, 0.0f, 1.0f);
+    const float g = Clamp(g_, 0.0f, 1.0f);
+    const float b = Clamp(b_, 0.0f, 1.0f);
+
     float chroma = max - min;
 
     // If chroma equals zero, hue is undefined
@@ -250,14 +255,14 @@ float Color::Hue(float min, float max) const
         return 0.0f;
 
     // Calculate and return hue
-    if (Urho3D::Equals(g_, max))
-        return (b_ + 2.0f * chroma - r_) / (6.0f * chroma);
-    else if (Urho3D::Equals(b_, max))
-        return (4.0f * chroma - g_ + r_) / (6.0f * chroma);
+    if (Urho3D::Equals(g, max))
+        return (b + 2.0f * chroma - r) / (6.0f * chroma);
+    else if (Urho3D::Equals(b, max))
+        return (4.0f * chroma - g + r) / (6.0f * chroma);
     else
     {
-        float r = (g_ - b_) / (6.0f * chroma);
-        return (r < 0.0f) ? 1.0f + r : ((r >= 1.0f) ? r - 1.0f : r);
+        const float hue = (g - b) / (6.0f * chroma);
+        return (hue < 0.0f) ? 1.0f + hue : ((hue >= 1.0f) ? hue - 1.0f : hue);
     }
 
 }
