@@ -261,14 +261,19 @@ Vector4 TetrahedralMesh::GetInterpolationFactors(const Vector3& position, unsign
         if (weights.x_ >= 0.0f && weights.y_ >= 0.0f && weights.z_ >= 0.0f && weights.w_ >= 0.0f)
             return weights;
 
+        unsigned faceIndex = 3;
         if (weights.x_ < weights.y_ && weights.x_ < weights.z_ && weights.x_ < weights.w_)
-            tetIndexHint = tetrahedrons_[tetIndexHint].neighbors_[0];
+            faceIndex = 0;
         else if (weights.y_ < weights.z_ && weights.y_ < weights.w_)
-            tetIndexHint = tetrahedrons_[tetIndexHint].neighbors_[1];
+            faceIndex = 1;
         else if (weights.z_ < weights.w_)
-            tetIndexHint = tetrahedrons_[tetIndexHint].neighbors_[2];
-        else
-            tetIndexHint = tetrahedrons_[tetIndexHint].neighbors_[3];
+            faceIndex = 2;
+
+        // Mesh without outer tetrahedrons has no neighbor on the hull
+        const unsigned neighborIndex = tetrahedrons_[tetIndexHint].neighbors_[faceIndex];
+        if (neighborIndex >= maxIters)
+            return weights;
+        tetIndexHint = neighborIndex;
     }
     return GetBarycentricCoords(tetIndexHint, position);
 }
@@ -538,7 +543,11 @@ void TetrahedralMesh::BuildTetrahedrons(ea::span<const Vector3> positions)
 
     // Build the outer space and precompute matrices
     TetrahedralMeshSurface hullSurface;
-    BuildHullSurface(hullSurface);
+    if (!BuildHullSurface(hullSurface))
+    {
+        URHO3D_LOGERROR("Hull of tetrahedral mesh is not manifold, outer tetrahedrons are not created");
+        return;
+    }
 
     CalculateHullNormals(hullSurface);
     BuildOuterTetrahedrons(hullSurface);
@@ -1024,7 +1033,7 @@ void TetrahedralMesh::UpdateIgnoredVertices()
     }
 }
 
-void TetrahedralMesh::BuildHullSurface(TetrahedralMeshSurface& hullSurface)
+bool TetrahedralMesh::BuildHullSurface(TetrahedralMeshSurface& hullSurface)
 {
     hullSurface.Clear();
     for (unsigned tetIndex = 0; tetIndex < tetrahedrons_.size(); ++tetIndex)
@@ -1041,11 +1050,13 @@ void TetrahedralMesh::BuildHullSurface(TetrahedralMeshSurface& hullSurface)
         }
     }
 
-    hullSurface.CalculateAdjacency();
+    if (!hullSurface.CalculateAdjacency())
+        return false;
     assert(hullSurface.IsClosedSurface());
 
     for (TetrahedralMeshSurfaceTriangle& hullTriangle : hullSurface.faces_)
         hullTriangle.Normalize(vertices_);
+    return true;
 }
 
 void TetrahedralMesh::CalculateHullNormals(const TetrahedralMeshSurface& hullSurface)

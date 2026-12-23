@@ -312,7 +312,7 @@ private:
     void UpdateIgnoredVertices();
 
     /// Build hull surface.
-    void BuildHullSurface(TetrahedralMeshSurface& hullSurface);
+    bool BuildHullSurface(TetrahedralMeshSurface& hullSurface);
     /// Calculate hull normals.
     void CalculateHullNormals(const TetrahedralMeshSurface& hullSurface);
     /// Build outer tetrahedrons.
