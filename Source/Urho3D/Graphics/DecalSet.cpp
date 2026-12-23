@@ -302,6 +302,9 @@ bool DecalSet::AddDecal(Drawable* target, const Vector3& worldPosition, const Qu
         bufferDirty_ = true;
     }
 
+    // Free the bone slots that an earlier failed or clipped decal took
+    RemoveUnusedBones();
+
     // Center the decal frustum on the world position
     Vector3 adjustedWorldPosition = worldPosition - 0.5f * depth * (worldRotation * Vector3::FORWARD);
     /// \todo target transform is not right if adding a decal to StaticModelGroup
@@ -928,6 +931,8 @@ bool DecalSet::GetBones(Drawable* target, unsigned batchIndex, const float* blen
 
                     // Start listening to bone transform changes to update skinning
                     bone->node_->AddListener(this);
+                    // The bones define the bounding box of a skinned set
+                    OnMarkedDirty(node_);
                 }
             }
 
@@ -969,7 +974,71 @@ ea::list<Decal>::iterator DecalSet::RemoveDecal(ea::list<Decal>::iterator i)
     numVertices_ -= i->vertices_.size();
     numIndices_ -= i->indices_.size();
     MarkDecalsDirty();
-    return decals_.erase(i);
+    const auto next = decals_.erase(i);
+    RemoveUnusedBones();
+    return next;
+}
+
+void DecalSet::RemoveUnusedBones()
+{
+    if (bones_.empty())
+        return;
+
+    ea::vector<bool> used(bones_.size(), false);
+    for (const Decal& decal : decals_)
+    {
+        for (const DecalVertex& vertex : decal.vertices_)
+        {
+            for (unsigned i = 0; i < 4; ++i)
+            {
+                if (vertex.blendWeights_[i] > 0.0f && vertex.blendIndices_[i] < used.size())
+                    used[vertex.blendIndices_[i]] = true;
+            }
+        }
+    }
+
+    ea::vector<unsigned char> newIndices(bones_.size(), 0);
+    ea::vector<Bone> newBones;
+    for (unsigned i = 0; i < bones_.size(); ++i)
+    {
+        if (used[i])
+        {
+            newIndices[i] = static_cast<unsigned char>(newBones.size());
+            newBones.push_back(bones_[i]);
+        }
+    }
+    if (newBones.size() == bones_.size())
+        return;
+
+    for (Decal& decal : decals_)
+    {
+        for (DecalVertex& vertex : decal.vertices_)
+        {
+            for (unsigned i = 0; i < 4; ++i)
+            {
+                const bool isUsed = vertex.blendWeights_[i] > 0.0f && vertex.blendIndices_[i] < newIndices.size();
+                vertex.blendIndices_[i] = isUsed ? newIndices[vertex.blendIndices_[i]] : 0;
+            }
+        }
+    }
+
+    // Two bones can share a node, so remove all listeners before the kept ones are added again
+    for (const Bone& bone : bones_)
+    {
+        if (bone.node_)
+            bone.node_->RemoveListener(this);
+    }
+    for (const Bone& bone : newBones)
+    {
+        if (bone.node_)
+            bone.node_->AddListener(this);
+    }
+
+    bones_ = ea::move(newBones);
+    skinMatrices_.resize(bones_.size());
+    skinningDirty_ = true;
+    bufferDirty_ = true; // The blend indices changed
+    UpdateBatch();
 }
 
 void DecalSet::MarkDecalsDirty()

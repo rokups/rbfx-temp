@@ -196,6 +196,8 @@ private:
     void TransformVertices(Decal& decal, const Matrix3x4& transform);
     /// Remove a decal by iterator and return iterator to the next decal.
     ea::list<Decal>::iterator RemoveDecal(ea::list<Decal>::iterator i);
+    /// Remove the bones that no decal uses and remap the blend indices.
+    void RemoveUnusedBones();
     /// Mark decals and the bounding box dirty.
     void MarkDecalsDirty();
     /// Recalculate the local-space bounding box.
