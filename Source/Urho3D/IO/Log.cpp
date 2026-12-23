@@ -281,6 +281,13 @@ void Logger::Write(LogLevel level, ea::string_view message) const
         logger->warn(ToFmtStringView(message));
         break;
     }
+
+    // The sinks hold no locks now, so the log event handlers can write to the log
+    if (Thread::IsMainThread())
+    {
+        if (auto* log = GetLog())
+            log->PumpThreadMessages();
+    }
 }
 
 class LogImpl : public Object
@@ -501,33 +508,13 @@ void Log::SendMessageEvent(LogLevel level, time_t timestamp, const ea::string& l
     }
 #endif
 
-    auto* logInstance = GetLog();
-    if (logInstance == nullptr)
+    // Messages of the log event handlers have no event, else a handler that logs never stops
+    if (Thread::IsMainThread() && inWrite_)
         return;
 
-    // If not in the main thread, store message for later processing
-    if (!Thread::IsMainThread())
-    {
-        MutexLock lock(logMutex_);
-        threadMessages_.push_back(StoredLogMessage(level, timestamp, logger, message));
-        return;
-    }
-
-    if (inWrite_)
-        return;
-
-    inWrite_ = true;
-
-    using namespace LogMessage;
-
-    VariantMap& eventData = logInstance->GetEventDataMap();
-    eventData[P_LEVEL] = level;
-    eventData[P_TIME] = (unsigned)timestamp;
-    eventData[P_LOGGER] = logger;
-    eventData[P_MESSAGE] = message;
-    SendEvent(E_LOGMESSAGE, eventData);
-
-    inWrite_ = false;
+    // The sinks hold locks here, so only store the message
+    MutexLock lock(threadMessagesMutex_);
+    threadMessages_.push_back(StoredLogMessage(level, timestamp, logger, message));
 }
 
 void Log::PumpThreadMessages()
@@ -544,15 +531,34 @@ void Log::PumpThreadMessages()
         return;
     }
 
-    MutexLock lock(logMutex_);
+    if (inWrite_)
+        return;
 
-    // Process messages accumulated from other threads (if any)
-    while (!threadMessages_.empty())
+    inWrite_ = true;
+
+    // Send without the lock: a handler writes to the log, and another thread can hold the sink locks and wait here
+    while (true)
     {
-        const StoredLogMessage& stored = threadMessages_.front();
-        SendMessageEvent(stored.level_, stored.timestamp_, stored.logger_, stored.message_);
-        threadMessages_.pop_front();
+        ea::list<StoredLogMessage> next;
+        {
+            MutexLock lock(threadMessagesMutex_);
+            if (threadMessages_.empty())
+                break;
+            next.splice(next.end(), threadMessages_, threadMessages_.begin());
+        }
+
+        using namespace LogMessage;
+
+        const StoredLogMessage& stored = next.front();
+        VariantMap& eventData = GetEventDataMap();
+        eventData[P_LEVEL] = stored.level_;
+        eventData[P_TIME] = (unsigned)stored.timestamp_;
+        eventData[P_LOGGER] = stored.logger_;
+        eventData[P_MESSAGE] = stored.message_;
+        SendEvent(E_LOGMESSAGE, eventData);
     }
+
+    inWrite_ = false;
 }
 
 }

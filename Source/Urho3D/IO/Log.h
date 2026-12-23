@@ -183,6 +183,8 @@ private:
     ea::string formatPattern_{};
     /// Mutex for threaded operation.
     Mutex logMutex_{};
+    /// Separate mutex: a thread that logs holds the sink locks when it takes this one.
+    Mutex threadMessagesMutex_{};
     /// Log messages from other threads.
     ea::list<StoredLogMessage> threadMessages_{};
     /// Logging level.
