@@ -951,3 +951,19 @@ TEST_CASE("Prefab id normalization keeps vector sizes and null references")
     CHECK(instanceNodes[2].GetUInt() == static_cast<unsigned>(nodePrefab.GetChildren()[1].GetNode().GetId()));
     CHECK(findValue(1, "Controlled").GetUInt() == 0);
 }
+
+TEST_CASE("Prefab id normalization keeps ids if there is an unknown component")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    NodePrefab prefab;
+    prefab.GetMutableNode().SetId(static_cast<SerializableId>(10));
+    auto& component = prefab.GetMutableComponents().emplace_back();
+    component.SetType("MissingComponent");
+    component.SetId(static_cast<SerializableId>(20));
+
+    prefab.NormalizeIds(context);
+
+    CHECK(prefab.GetNode().GetId() == static_cast<SerializableId>(10));
+    CHECK(prefab.GetComponents()[0].GetId() == static_cast<SerializableId>(20));
+}

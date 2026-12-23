@@ -161,6 +161,8 @@ private:
     void PruneUnreferencedId(SerializablePrefab& prefab, bool isNode);
 
     Context* context_{};
+    /// Whether there are serializables with attributes that may refer to IDs unnoticed.
+    bool hasUnknownTypes_{};
 
     ea::vector<AttributePrefab*> nodeIdAttributes_;
     ea::vector<AttributePrefab*> componentIdAttributes_;

@@ -14,6 +14,7 @@
 #include <Urho3D/Scene/SceneResource.h>
 #include <Urho3D/Scene/ValueAnimation.h>
 #include <Urho3D/UI/UIElement.h>
+#include <Urho3D/Utility/PackedSceneData.h>
 
 TEST_CASE("Scene lookup")
 {
@@ -152,4 +153,62 @@ TEST_CASE("Scene async load from SceneResource")
 
     CHECK_FALSE(scene->IsAsyncLoading());
     CHECK(scene->GetChild("Child"));
+}
+
+TEST_CASE("Unknown component keeps its data on save")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto format = GENERATE(InternalResourceFormat::Xml, InternalResourceFormat::Json);
+    const bool legacy = GENERATE(false, true);
+
+    auto source = MakeShared<SceneResource>(context);
+    source->GetScene()->CreateChild("Child")->CreateComponent<StaticModel>()->SetOcclusionLodLevel(3);
+
+    VectorBuffer buffer;
+    if (!legacy)
+        REQUIRE(source->Save(buffer, format));
+    else if (format == InternalResourceFormat::Xml)
+        REQUIRE(source->GetScene()->SaveXML(buffer));
+    else
+        REQUIRE(source->GetScene()->SaveJSON(buffer));
+
+    ea::string text(reinterpret_cast<const char*>(buffer.GetData()), buffer.GetSize());
+    text.replace("\"StaticModel\"", "\"MissingComponent\"");
+
+    auto scene = MakeShared<Scene>(context);
+    MemoryBuffer input{text.data(), static_cast<unsigned>(text.size())};
+    REQUIRE(scene->Load(input));
+    scene->GetChild("Child")->Clone();
+
+    // Delete and undo, as the editor does. Legacy data is not a part of the packed component.
+    if (!legacy)
+    {
+        Component* component = scene->GetChild("Child")->GetComponents()[0];
+        const PackedComponentData packedComponent{component};
+        component->Remove();
+        Component* restored = packedComponent.SpawnExact(scene);
+        REQUIRE(restored);
+
+        SerializablePrefab restoredPrefab;
+        restoredPrefab.Import(restored);
+        CHECK(restoredPrefab.GetTypeNameHash() == StringHash{"MissingComponent"});
+        CHECK_FALSE(restoredPrefab.GetAttributes().empty());
+    }
+
+    VectorBuffer output;
+    if (!legacy)
+    {
+        auto resource = MakeShared<SceneResource>(context);
+        MemoryBuffer resourceInput{text.data(), static_cast<unsigned>(text.size())};
+        REQUIRE(resource->Load(resourceInput));
+        REQUIRE(resource->Save(output, format));
+    }
+    else if (format == InternalResourceFormat::Xml)
+        REQUIRE(scene->SaveXML(output));
+    else
+        REQUIRE(scene->SaveJSON(output));
+
+    const ea::string saved(reinterpret_cast<const char*>(output.GetData()), output.GetSize());
+    CHECK(saved.contains("MissingComponent"));
+    CHECK(saved.contains("Occlusion LOD Level"));
 }

@@ -146,6 +146,8 @@ void Node::LoadInternal(
 
         resolver.AddComponent(oldComponentId, component);
         componentPrefab->Export(component, flags);
+        if (auto unknownComponent = dynamic_cast<UnknownComponent*>(component))
+            unknownComponent->SetPrefab(*componentPrefab);
 
         if (loadAsTemporary)
             component->SetTemporary(true);
@@ -1132,6 +1134,9 @@ Component* Node::CloneComponent(Component* component, unsigned id)
         cloneComponent->ApplyAttributes();
     }
 
+    if (auto unknownComponent = dynamic_cast<UnknownComponent*>(component))
+        static_cast<UnknownComponent*>(cloneComponent)->CopyData(*unknownComponent);
+
     if (scene_)
     {
         using namespace ComponentCloned;
@@ -2063,6 +2068,7 @@ Component* Node::SafeCreateComponent(const ea::string& typeName, StringHash type
     URHO3D_LOGWARNING("Component type " + type.ToString() + " not known, creating UnknownComponent as placeholder");
     // Else create as UnknownComponent
     SharedPtr<UnknownComponent> newComponent(MakeShared<UnknownComponent>(context_));
+    newComponent->SetOriginalType(typeName, type);
     AddComponent(newComponent, id);
     return newComponent;
 }

@@ -9,6 +9,7 @@
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/Scene/NodePrefab.h"
 #include "Urho3D/Scene/Scene.h"
+#include "Urho3D/Scene/UnknownComponent.h"
 
 namespace Urho3D
 {
@@ -139,6 +140,19 @@ void SerializablePrefab::SetType(StringHash typeNameHash)
 
 void SerializablePrefab::Import(const Serializable* serializable, PrefabSaveFlags flags)
 {
+    if (const auto unknownComponent = dynamic_cast<const UnknownComponent*>(serializable))
+    {
+        const SerializablePrefab& source = unknownComponent->GetPrefab();
+        if (unknownComponent->HasNonPrefabData())
+            URHO3D_LOGWARNING("Attributes of unknown component '{}' are lost in this format", source.GetTypeName());
+
+        typeName_ = source.typeName_;
+        typeNameHash_ = source.typeNameHash_;
+        temporary_ = serializable->IsTemporary();
+        attributes_ = source.attributes_;
+        return;
+    }
+
     const ObjectReflection* reflection = serializable->GetReflection();
     if (!reflection)
     {
@@ -476,7 +490,10 @@ void PrefabNormalizer::ScanSerializable(SerializablePrefab& prefab)
     {
         const ObjectReflection* reflection = context_->GetReflection(typeHash);
         if (!reflection)
+        {
+            hasUnknownTypes_ = true;
             return;
+        }
 
         for (AttributePrefab& attributePrefab : prefab.GetMutableAttributes())
         {
@@ -511,6 +528,10 @@ void PrefabNormalizer::ScanAttribute(AttributePrefab& attributePrefab, const Att
 
 void PrefabNormalizer::RemapAndPrune(NodePrefab& node)
 {
+    // Keep all IDs, unknown components may refer to any of them
+    if (hasUnknownTypes_)
+        return;
+
     RemapReferencedIds();
     PatchAttributes();
     PruneUnreferencedIds(node);

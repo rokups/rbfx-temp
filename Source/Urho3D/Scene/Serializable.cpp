@@ -22,6 +22,7 @@
 #include "Urho3D/Scene/Serializable.h"
 
 #include <EASTL/fixed_vector.h>
+#include "Urho3D/Scene/UnknownComponent.h"
 
 #include "Urho3D/DebugNew.h"
 
@@ -387,7 +388,10 @@ void Serializable::SerializeInBlock(Archive& archive)
 void Serializable::SerializeInBlock(Archive& archive, bool serializeTemporary)
 {
     const bool compactSave = !archive.IsHumanReadable();
-    const PrefabArchiveFlags flags = PrefabArchiveFlag::IgnoreSerializableId | PrefabArchiveFlag::IgnoreSerializableType
+    // Unknown component has no reflection to restore its type from, so the type is a part of its data
+    auto unknownComponent = dynamic_cast<UnknownComponent*>(this);
+    const PrefabArchiveFlags flags = PrefabArchiveFlag::IgnoreSerializableId
+        | (unknownComponent ? PrefabArchiveFlag::None : PrefabArchiveFlag::IgnoreSerializableType)
         | (serializeTemporary ? PrefabArchiveFlag::SerializeTemporary : PrefabArchiveFlag::None);
 
     SerializablePrefab prefab;
@@ -397,8 +401,21 @@ void Serializable::SerializeInBlock(Archive& archive, bool serializeTemporary)
 
     prefab.SerializeInBlock(archive, flags, compactSave);
 
+    // Type name may be unknown, keep the hash too
+    StringHash typeNameHash = prefab.GetTypeNameHash();
+    if (unknownComponent)
+        SerializeValue(archive, "_originalTypeHash", typeNameHash);
+
     if (archive.IsInput())
+    {
         prefab.Export(this);
+        if (unknownComponent)
+        {
+            if (prefab.GetTypeName().empty())
+                prefab.SetType(typeNameHash);
+            unknownComponent->SetPrefab(prefab);
+        }
+    }
 
     ApplyAttributes();
 }
