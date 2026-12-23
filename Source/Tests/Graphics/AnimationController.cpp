@@ -69,3 +69,30 @@ TEST_CASE("AnimationParameters keep the start bone when serialized")
         CHECK(AnimationParameters::Deserialize(nullptr, buffer).startBone_ == startBone);
     }
 }
+
+TEST_CASE("AnimationController skips tracks of removed objects")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto scene = MakeShared<Scene>(context);
+    auto node = scene->CreateChild();
+    auto child = node->CreateChild("Child");
+    auto controller = node->CreateComponent<AnimationController>();
+
+    auto animation = MakeShared<Animation>(context);
+    animation->SetLength(1.0f);
+    AnimationTrack* track = animation->CreateTrack("Child");
+    track->channelMask_ = CHANNEL_POSITION;
+    track->AddKeyFrame({0.0f, Vector3::ONE});
+    VariantAnimationTrack* variantTrack = animation->CreateVariantTrack("Child/@/Name");
+    variantTrack->AddKeyFrame({0.0f, Variant("Child")});
+    variantTrack->Commit();
+
+    controller->PlayNew(AnimationParameters{animation}.Looped());
+    Tests::RunFrame(context, 0.1f);
+    CHECK(child->GetPosition() == Vector3::ONE);
+
+    child->Remove();
+    child = nullptr;
+    Tests::RunFrame(context, 0.1f);
+}

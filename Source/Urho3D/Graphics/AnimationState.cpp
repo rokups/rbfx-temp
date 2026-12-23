@@ -240,6 +240,10 @@ void AnimationState::CalculateNodeTracks(ea::unordered_map<Node*, NodeAnimationO
 
     for (const NodeAnimationStateTrack& stateTrack : nodeTracks_)
     {
+        // The node may be removed after the track is resolved
+        if (!stateTrack.node_)
+            continue;
+
         NodeAnimationOutput& trackOutput = output[stateTrack.node_.Get()];
 
         unsigned keyFrame = stateTrack.keyFrame_;
@@ -255,6 +259,9 @@ void AnimationState::CalculateAttributeTracks(ea::unordered_map<AnimatedAttribut
 
     for (const AttributeAnimationStateTrack& stateTrack : attributeTracks_)
     {
+        if (!stateTrack.attribute_.serializable_)
+            continue;
+
         Variant& trackOutput = output[stateTrack.attribute_];
 
         unsigned keyFrame = stateTrack.keyFrame_;
