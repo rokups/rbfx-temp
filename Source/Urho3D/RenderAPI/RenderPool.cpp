@@ -183,13 +183,10 @@ void RenderPool::CleanupOldTextures()
     for (auto& [_, allocations] : transientTextures_)
     {
         allocations.numUsed_ = 0;
-        for (TextureCacheEntry& entry : allocations.entries_)
-        {
-            const unsigned oldSize = allocations.entries_.size();
-            ea::erase_if(allocations.entries_,
-                [&](const auto& entry) { return GetAge(entry) >= settings_.textureCacheMaxFrames_; });
-            numRemovedTextures_ += oldSize - allocations.entries_.size();
-        }
+        const unsigned oldSize = allocations.entries_.size();
+        ea::erase_if(allocations.entries_,
+            [&](const auto& entry) { return GetAge(entry) >= settings_.textureCacheMaxFrames_; });
+        numRemovedTextures_ += oldSize - allocations.entries_.size();
     }
     ea::erase_if(transientTextures_, [&](const auto& pair) { return pair.second.entries_.empty(); });
 
