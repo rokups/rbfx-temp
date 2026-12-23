@@ -1267,10 +1267,10 @@ ea::string XPathQuery::EvaluateToString(const XMLElement& element) const
 
     const pugi::xml_node& node = element.GetXPathNode() ? element.GetXPathNode()->node() : pugi::xml_node(element.GetNode());
     ea::string result;
-    // First call get the size
-    result.reserve((unsigned) query_->evaluate_string(nullptr, 0, node));
+    // First call get the size, which includes the terminating zero
+    result.resize((unsigned) query_->evaluate_string(nullptr, 0, node) - 1);
     // Second call get the actual string
-    query_->evaluate_string(const_cast<pugi::char_t*>(result.c_str()), result.capacity(), node);
+    query_->evaluate_string(&result[0], result.size() + 1, node);
     return result;
 }
 

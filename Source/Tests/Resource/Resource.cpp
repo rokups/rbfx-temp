@@ -148,4 +148,14 @@ TEST_CASE("PList values of a bad string are zero")
     CHECK(value.GetIntVector3() == IntVector3::ZERO);
 }
 
+TEST_CASE("XPath query evaluates to a string")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    XMLFile xmlFile(context);
+    REQUIRE(xmlFile.FromString("<root value=\"a string that is longer than the small buffer\"/>"));
+    const XPathQuery query{"string(@value)"};
+    CHECK(query.EvaluateToString(xmlFile.GetRoot()) == "a string that is longer than the small buffer");
+    CHECK(XPathQuery{"string(@other)"}.EvaluateToString(xmlFile.GetRoot()).empty());
+}
+
 } // namespace Tests
