@@ -206,12 +206,12 @@ void BloomPass::BlurTexture(RenderBufferManager* renderBufferManager, RenderBuff
     shaderResources[0].texture_ = final->GetTexture();
     drawParams.pipelineStateId_ = pipelineStates_->blurH_;
     renderBufferManager->SetRenderTargets(nullptr, {temporary});
-    renderBufferManager->DrawQuad("Blur vertically", drawParams);
+    renderBufferManager->DrawQuad("Blur horizontally", drawParams);
 
     shaderResources[0].texture_ = temporary->GetTexture();
     drawParams.pipelineStateId_ = pipelineStates_->blurV_;
     renderBufferManager->SetRenderTargets(nullptr, {final});
-    renderBufferManager->DrawQuad("Blur horizontally", drawParams);
+    renderBufferManager->DrawQuad("Blur vertically", drawParams);
 }
 
 void BloomPass::ApplyBloom(RenderBufferManager* renderBufferManager, RenderBuffer* bloom, float intensity)
