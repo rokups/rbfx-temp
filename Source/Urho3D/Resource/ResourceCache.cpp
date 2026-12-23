@@ -113,25 +113,19 @@ void ResourceCache::ReleaseResource(const ea::string& resourceName, bool force)
     {
         released = false;
 
-        for (auto i = resourceGroups_.begin(); i != resourceGroups_.end(); ++i)
+        for (auto& [type, group] : resourceGroups_)
         {
-            for (auto j = i->second.resources_.begin(); j != i->second.resources_.end();)
+            const auto current = group.resources_.find(resourceName);
+            if (current == group.resources_.end())
+                continue;
+
+            // If other references exist, do not release, unless forced
+            if ((current->second.Refs() == 1 && current->second.WeakRefs() == 0) || force)
             {
-                auto current = i->second.resources_.find(resourceName);
-                if (current != i->second.resources_.end())
-                {
-                    // If other references exist, do not release, unless forced
-                    if ((current->second.Refs() == 1 && current->second.WeakRefs() == 0) || force)
-                    {
-                        j = i->second.resources_.erase(current);
-                        released = true;
-                        continue;
-                    }
-                }
-                ++j;
+                group.resources_.erase(current);
+                released = true;
+                UpdateResourceGroup(type);
             }
-            if (released)
-                UpdateResourceGroup(i->first);
         }
 
     } while (released && !force);
