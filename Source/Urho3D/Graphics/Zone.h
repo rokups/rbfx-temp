@@ -170,7 +170,11 @@ protected:
     /// Recalculate the ambient gradient colors from neighbor zones. Not safe to call from worker threads due to octree query.
     void UpdateAmbientGradient();
     /// Mark node transform dirty.
-    void MarkNodeDirty() { OnMarkedDirty(node_); }
+    void MarkNodeDirty()
+    {
+        if (node_)
+            OnMarkedDirty(node_);
+    }
 
     void UpdateZoneTextureSubscription();
     void MarkCachedAmbientDirty();

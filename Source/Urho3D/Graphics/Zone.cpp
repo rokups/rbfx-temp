@@ -148,6 +148,7 @@ void Zone::SetFogHeightScale(float scale)
 void Zone::SetPriority(int priority)
 {
     priority_ = priority;
+    MarkNodeDirty();
 }
 
 void Zone::SetZoneTexture(Texture* texture)
