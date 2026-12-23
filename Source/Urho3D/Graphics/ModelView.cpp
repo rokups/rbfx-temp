@@ -926,7 +926,6 @@ void ModelVertex::PruneElements(const ModelVertexFormat& format)
     pruneElement(binormal_, format.binormal_);
     pruneElement(blendIndices_, format.blendIndices_);
     pruneElement(blendWeights_, format.blendWeights_);
-    pruneElement(position_, format.position_);
     for (unsigned i = 0; i < MaxColors; ++i)
         pruneElement(color_[i], format.color_[i]);
     for (unsigned i = 0; i < MaxUVs; ++i)
