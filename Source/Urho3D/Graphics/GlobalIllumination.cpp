@@ -42,8 +42,7 @@ void GlobalIllumination::HandleWorldOriginPostUpdate(VariantMap& eventData)
     const Vector3 delta = eventData[P_DELTA].GetIntVector3().ToVector3();
 
     offset_ -= delta;
-    for (Vector3& position : lightProbesMesh_.vertices_)
-        position -= delta;
+    lightProbesMesh_.Translate(-delta);
 }
 
 void GlobalIllumination::RegisterObject(Context* context)
@@ -173,10 +172,7 @@ void GlobalIllumination::ReloadData()
         lightProbesBakedData_.Clear();
     }
     else
-    {
-        for (Vector3& position : lightProbesMesh_.vertices_)
-            position += offset_;
-    }
+        lightProbesMesh_.Translate(offset_);
 }
 
 }

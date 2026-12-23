@@ -229,6 +229,15 @@ public:
     /// Find tetrahedron containing given position and calculate barycentric coordinates within this tetrahedron.
     Vector4 GetInterpolationFactors(const Vector3& position, unsigned& tetIndexHint) const;
 
+    /// Move the mesh.
+    void Translate(const Vector3& offset)
+    {
+        for (Vector3& vertex : vertices_)
+            vertex += offset;
+        // Outer matrices contain absolute positions
+        CalculateOuterMatrices();
+    }
+
     /// Sample value at given position from the arbitrary container of per-vertex data.
     template <class Container>
     auto Sample(const Container& container, const Vector3& position, unsigned& tetIndexHint) const
