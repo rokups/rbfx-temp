@@ -749,6 +749,7 @@ bool GeometryLODView::operator ==(const GeometryLODView& rhs) const
     return vertices_ == rhs.vertices_
         && indices_ == rhs.indices_
         && lodDistance_ == rhs.lodDistance_
+        && primitiveType_ == rhs.primitiveType_
         && vertexFormat_ == rhs.vertexFormat_
         && morphs_ == rhs.morphs_;
 }
