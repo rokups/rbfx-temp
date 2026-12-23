@@ -42,7 +42,7 @@ void Geometry::RegisterObject(Context* context)
 
 bool Geometry::SetNumVertexBuffers(unsigned num)
 {
-    if (num >= MAX_VERTEX_STREAMS)
+    if (num > MAX_VERTEX_STREAMS)
     {
         URHO3D_LOGERROR("Too many vertex streams");
         return false;

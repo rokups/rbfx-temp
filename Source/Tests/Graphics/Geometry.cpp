@@ -32,3 +32,10 @@ TEST_CASE("Geometry vertex draw range changes the pipeline state hash with the p
     REQUIRE(geometry->SetDrawRange(LINE_LIST, 0, 0, 0, 6));
     CHECK(geometry->GetPipelineStateHash() != oldHash);
 }
+
+TEST_CASE("Geometry accepts the maximum number of vertex streams")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto geometry = MakeShared<Geometry>(context);
+    CHECK(geometry->SetNumVertexBuffers(MAX_VERTEX_STREAMS));
+}
