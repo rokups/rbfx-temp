@@ -561,8 +561,7 @@ SharedPtr<RaytracerScene> CreateRaytracingScene(Context* context, const ea::vect
             boundingBox.Merge(terrain->CalculateWorldBoundingBox());
     }
 
-    const Vector3 sceneSize = boundingBox.Size();
-    const float maxDistance = ea::max({ sceneSize.x_, sceneSize.y_, sceneSize.z_ });
+    const float maxDistance = boundingBox.Size().Length();
 
     return MakeShared<RaytracerScene>(context, device, scene, ea::move(geometryIndex), backgrounds, maxDistance);
 }

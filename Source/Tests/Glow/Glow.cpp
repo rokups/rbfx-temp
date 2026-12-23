@@ -253,4 +253,17 @@ TEST_CASE("Transparent material without an albedo image is opaque for the baker"
     CHECK(raytracerScene->GetGeometries()[0].material_.opaque_);
 }
 
+TEST_CASE("Shadow ray of the baker spans the diagonal of the scene")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto floor = AddQuad(scene, Vector3::ZERO, Vector3::ONE.Normalized(), Vector2::ONE);
+    // The ray must not hit the common edge of the two triangles
+    auto occluder = AddQuad(scene, Vector3{10.5f, 10.0f, 9.7f}, -Vector3::ONE.Normalized(), {4.0f, 4.0f});
+
+    const BakedLight light = CreateDirectionalLight(-Vector3::ONE);
+    const Vector3 position = Vector3::ONE * 0.01f;
+    CHECK(BakeTexel(*CreateScene(scene, {floor, occluder}), position, light).x_ == 0.0f);
+}
+
 #endif
