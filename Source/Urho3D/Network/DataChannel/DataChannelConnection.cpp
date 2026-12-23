@@ -364,7 +364,7 @@ void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std:
         }
     }
 
-    peer_->onDataChannel([this](std::shared_ptr<rtc::DataChannel> dc)
+    peer_->onDataChannel([this, isServer = server != nullptr](std::shared_ptr<rtc::DataChannel> dc)
     {
         PacketTypeFlags packetType = {};
         if (dc->reliability().type == rtc::Reliability::Type::Reliable)
@@ -372,7 +372,13 @@ void DataChannelConnection::InitializeFromSocket(DataChannelServer* server, std:
         if (!dc->reliability().unordered)
             packetType |= PacketType::Ordered;
 
-        URHO3D_ASSERT(dataChannels_[packetType] == nullptr);
+        // Only the server creates the channels, one for each type. The other side cannot add more.
+        if (isServer || dataChannels_[packetType])
+        {
+            URHO3D_LOGWARNING("Unexpected data channel '{}' is closed", dc->label().c_str());
+            dc->close();
+            return;
+        }
 
         dataChannels_[packetType] = dc;
         dc->onOpen(std::bind(&DataChannelConnection::OnDataChannelConnected, this, packetType));

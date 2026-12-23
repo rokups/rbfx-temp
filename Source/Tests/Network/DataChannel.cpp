@@ -8,6 +8,7 @@
 #include <Urho3D/Network/DataChannel/DataChannelConnection.h>
 #include <Urho3D/Network/DataChannel/DataChannelServer.h>
 
+#include <rtc/peerconnection.hpp>
 #include <rtc/websocket.hpp>
 
 #include <EASTL/functional.h>
@@ -135,4 +136,25 @@ TEST_CASE("DataChannel connection becomes disconnected when the connection attem
     CHECK(connection->Connect(URL("ws://127.0.0.1:27632")));
     connection->Disconnect();
     CHECK(WaitFor(context, [&] { return connection->IsDisconnected(); }));
+}
+
+TEST_CASE("DataChannel server closes an extra data channel from a client")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto server = MakeShared<DataChannelServer>(context);
+    REQUIRE(server->Listen(URL("ws://127.0.0.1:27633")));
+    auto client = MakeShared<DataChannelConnection>(context);
+    REQUIRE(client->Connect(URL("ws://127.0.0.1:27633")));
+    REQUIRE(WaitFor(context, [&] { return client->IsConnected(); }));
+    REQUIRE(WaitFor(context, [&] { return server->GetConnections().size() == 1; }));
+    REQUIRE(WaitFor(context, [&] { return server->GetConnections()[0]->IsConnected(); }));
+
+    const auto extraChannel = client->GetPeer()->createDataChannel("extra");
+    CHECK(WaitFor(context, [&] { return extraChannel->isClosed(); }));
+    CHECK(server->GetConnections().size() == 1);
+    CHECK(client->IsConnected());
+
+    client->Disconnect();
+    CHECK(WaitFor(context, [&] { return server->GetConnections().empty(); }));
+    server->Stop();
 }
