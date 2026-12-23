@@ -263,6 +263,14 @@ Circle Sphere::Intersect(const Sphere& sphere, float* distanceFromCenter) const
     // http://mathworld.wolfram.com/Sphere-SphereIntersection.html
     const float R = radius_;
     const float r = sphere.radius_;
+    // Concentric spheres have no intersection circle
+    if (distance == 0.0f)
+    {
+        if (distanceFromCenter)
+            *distanceFromCenter = 0.0f;
+        return Circle{center_, Vector3::UP, -M_INFINITY};
+    }
+
     const float d = Min(R + r, distance);
     const float a2 = (-d + r - R) * (-d - r + R) * (-d + r + R) * (d + r + R);
     const float a = Sqrt(Max(0.0f, a2)) / (2 * d);
@@ -270,7 +278,8 @@ Circle Sphere::Intersect(const Sphere& sphere, float* distanceFromCenter) const
     const bool isOutside = distance > R + r;
     const bool isInside = a2 < 0.0f;
 
-    const float distanceToCircle = Sqrt(R * R - a * a);
+    // Signed: the circle can be behind the center. Clamp keeps it on the sphere if there is no intersection.
+    const float distanceToCircle = Clamp((d * d + R * R - r * r) / (2 * d), -R, R);
     if (distanceFromCenter)
         *distanceFromCenter = distanceToCircle;
 

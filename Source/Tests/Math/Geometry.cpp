@@ -21,3 +21,15 @@ TEST_CASE("Sphere merge of equal spheres keeps the sphere")
     CHECK(sphere.center_ == Vector3::ONE);
     CHECK(sphere.radius_ == 2.0f);
 }
+
+TEST_CASE("Sphere intersection circle can be behind the center")
+{
+    const Sphere sphere{Vector3::ZERO, 1.0f};
+    const Circle circle = sphere.Intersect(Sphere{{1.5f, 0.0f, 0.0f}, 2.0f});
+    CHECK(circle.center_.Equals({-0.25f, 0.0f, 0.0f}));
+    CHECK(circle.radius_ == Catch::Approx(Sqrt(1.0f - 0.25f * 0.25f)));
+
+    const Circle concentric = sphere.Intersect(Sphere{Vector3::ZERO, 2.0f});
+    CHECK_FALSE(concentric.IsValid());
+    CHECK(concentric.center_ == Vector3::ZERO);
+}
