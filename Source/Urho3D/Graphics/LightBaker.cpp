@@ -158,6 +158,14 @@ bool LightBaker::UpdateSettings()
     // Fill settings
     settings_.indirectProbesTracing_.maxBounces_ = settings_.indirectChartTracing_.maxBounces_;
 
+    // A chart needs one texel inside the padding, zero samples divide by zero
+    unsigned& lightmapSize = settings_.charting_.lightmapSize_;
+    lightmapSize = ea::max(settings_.charting_.padding_ * 2 + 1, lightmapSize);
+    for (unsigned* value : {&settings_.directChartTracing_.maxSamples_,
+        &settings_.directProbesTracing_.maxSamples_, &settings_.indirectChartTracing_.maxSamples_,
+        &settings_.indirectProbesTracing_.maxSamples_})
+        *value = ea::max(1u, *value);
+
     const unsigned numTasks = settings_.charting_.lightmapSize_;
     settings_.geometryBufferPreprocessing_.numTasks_ = numTasks;
     settings_.emissionTracing_.numTasks_ = numTasks;
