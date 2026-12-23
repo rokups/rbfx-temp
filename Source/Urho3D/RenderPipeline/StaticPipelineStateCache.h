@@ -33,7 +33,6 @@ public:
 private:
     struct PerOutputCache
     {
-        PipelineStateOutputDesc outputDesc_;
         ea::vector<SharedPtr<PipelineState>> pipelineStates_;
     };
 

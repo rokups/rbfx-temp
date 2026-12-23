@@ -55,7 +55,6 @@ PipelineState* StaticPipelineStateCache::GetState(StaticPipelineStateId id, cons
 
     // Create new state
     PerOutputCache& cache = caches_[outputHash];
-    cache.outputDesc_ = outputDesc;
 
     GraphicsPipelineStateDesc pipelineDesc = desc_[index];
     pipelineDesc.output_ = outputDesc;
