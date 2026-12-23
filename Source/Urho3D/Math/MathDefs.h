@@ -408,8 +408,13 @@ inline float HalfToFloat(unsigned short value)
 /// Wrap a value fitting it in the range defined by [min, max)
 template<typename T> inline T Wrap(T value, T min, T max)
 {
-    T range = max - min;
-    return min + Mod(value, range);
+    const T range = static_cast<T>(max - min);
+    if (range == 0)
+        return min;
+    // Subtract the smaller value, so unsigned types work
+    const T result = static_cast<T>(value < min
+        ? max - AbsMod<T>(static_cast<T>(min - value), range) : min + AbsMod<T>(static_cast<T>(value - min), range));
+    return result < max ? result : min;
 }
 
 /// Calculate both sine and cosine, with angle in degrees.

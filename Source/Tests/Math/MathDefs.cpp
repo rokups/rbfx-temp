@@ -28,3 +28,19 @@ TEST_CASE("Zigzag integer encoding and decoding")
     static_assert(INT_MIN == ZigzagDecode(ZigzagEncode(INT_MIN)));
     static_assert(INT_MAX == ZigzagDecode(ZigzagEncode(INT_MAX)));
 }
+
+TEST_CASE("Wrap fits a value in the half-open range")
+{
+    CHECK(Wrap(370.0f, -180.0f, 180.0f) == 10.0f);
+    CHECK(Wrap(180.0f, -180.0f, 180.0f) == -180.0f);
+    CHECK(Wrap(-190.0f, -180.0f, 180.0f) == 170.0f);
+    CHECK(Wrap(12, 2, 5) == 3);
+    CHECK(Wrap(5, 2, 5) == 2);
+    CHECK(Wrap(-1, 2, 5) == 2);
+    CHECK(Wrap(7, 3, 3) == 3);
+    CHECK(Wrap(7.0f, 3.0f, 3.0f) == 3.0f);
+    CHECK(Wrap(-1e-9f, 0.0f, 360.0f) == 0.0f);
+    CHECK(Wrap(1u, 2u, 5u) == 4u);
+    CHECK(Wrap<short>(-1, 2, 5) == 2);
+    CHECK(Wrap<unsigned char>(7, 2, 5) == 4);
+}
