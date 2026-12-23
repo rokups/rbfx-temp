@@ -107,7 +107,7 @@ URL::operator bool() const
 ea::string URL::Encode(ea::string_view string)
 {
     ea::string result;
-    for (char c : string)
+    for (unsigned char c : string)
     {
         if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') // rfc3986, 2.3. Unreserved Characters
             result.append(1, c);
