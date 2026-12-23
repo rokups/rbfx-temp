@@ -890,8 +890,12 @@ Rect XMLElement::GetRect(const ea::string& name) const
 
 Variant XMLElement::GetVariant() const
 {
-    VariantType type = Variant::GetTypeFromName(GetAttribute("type"));
-    return GetVariantValue(type);
+    const ea::string typeName = GetAttribute("type");
+    VariantType type = Variant::GetTypeFromName(typeName);
+    // For a custom value, the "type" attribute holds the name of the object type
+    if (type == VAR_NONE && !typeName.empty() && typeName != "None")
+        type = VAR_CUSTOM;
+    return GetVariantValue(type, file_ ? file_->GetContext() : nullptr);
 }
 
 Variant XMLElement::GetVariantValue(VariantType type, Context* context) const
@@ -922,7 +926,7 @@ Variant XMLElement::GetVariantValue(VariantType type, Context* context) const
         if (!typeName.empty())
         {
             SharedPtr<Serializable> object;
-            object.StaticCast(context->CreateObject(typeName));
+            object.DynamicCast(context->CreateObject(typeName));
 
             if (object != nullptr)
             {

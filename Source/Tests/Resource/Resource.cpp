@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Graphics/StaticModel.h>
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/JSONFile.h>
@@ -165,6 +166,32 @@ TEST_CASE("Empty XPath query selects nothing")
     const XMLElement root = xmlFile.CreateRoot("root");
     CHECK_FALSE(root.SelectSinglePrepared(XPathQuery{}));
     CHECK(root.SelectPrepared(XPathQuery{}).Empty());
+}
+
+TEST_CASE("Custom values are loaded from XML variants")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto object = MakeShared<StaticModel>(context);
+    object->SetCastShadows(true);
+
+    XMLFile xmlFile(context);
+    XMLElement element = xmlFile.CreateRoot("root");
+    REQUIRE(element.SetVariantVector({MakeCustomValue(SharedPtr<Serializable>(object))}));
+
+    const VariantVector values = element.GetVariantVector();
+    REQUIRE(values.size() == 1);
+    REQUIRE(values[0].GetType() == VAR_CUSTOM);
+    const auto loaded = values[0].GetCustom<SharedPtr<Serializable>>();
+    REQUIRE(loaded);
+    CHECK(static_cast<StaticModel*>(loaded.Get())->GetCastShadows());
+
+    // Image is not Serializable
+    element.GetChild("variant").SetAttribute("type", "Image");
+    CHECK_FALSE(element.GetChild("variant").GetVariant().GetCustom<SharedPtr<Serializable>>());
+
+    JSONValue json;
+    json.Set("type", "Image");
+    CHECK_FALSE(json.GetVariantValue(VAR_CUSTOM, context).GetCustom<SharedPtr<Serializable>>());
 }
 
 } // namespace Tests

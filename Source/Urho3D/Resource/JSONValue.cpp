@@ -651,7 +651,7 @@ Variant JSONValue::GetVariantValue(VariantType type, Context* context) const
             if (!typeName.empty())
             {
                 SharedPtr<Serializable> object;
-                object.StaticCast(context->CreateObject(typeName));
+                object.DynamicCast(context->CreateObject(typeName));
 
                 if (object != nullptr)
                 {
