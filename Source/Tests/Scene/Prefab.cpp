@@ -873,6 +873,32 @@ TEST_CASE("Prefab reference is instantiated")
     REQUIRE(node->GetNumChildren() == 0);
 }
 
+TEST_CASE("Disabled prefab reference has no instance")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto guard = Tests::MakeScopedReflection<Tests::RegisterObject<TestComponent>>(context);
+
+    auto prefabResource = MakeShared<PrefabResource>(context);
+    prefabResource->GetMutableScenePrefab().GetMutableChildren().push_back(MakeTestPrefab());
+
+    auto scene = MakeShared<Scene>(context);
+    auto node = scene->CreateChild();
+    node->SetEnabled(false);
+
+    auto prefabRef = node->CreateComponent<PrefabReference>();
+    prefabRef->SetPrefab(prefabResource);
+
+    CHECK(node->GetNumComponents() == 1);
+    CHECK(node->GetNumChildren() == 0);
+
+    prefabRef->InlineConservative();
+    REQUIRE(node->GetComponent<PrefabReference>() == prefabRef);
+
+    node->SetEnabled(true);
+    CHECK(node->GetNumComponents() == 3);
+    CHECK(node->GetNumChildren() == 4);
+}
+
 TEST_CASE("Prefab reference is reloaded")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

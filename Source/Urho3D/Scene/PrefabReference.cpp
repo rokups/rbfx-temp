@@ -249,8 +249,8 @@ void PrefabReference::CreateInstance(bool tryInplace, PrefabInstanceFlags instan
     if (instanceNode_ && instanceNode_ != node_)
         RemoveInstance();
 
-    // Cannot spawn instance without node
-    if (!node_)
+    // Cannot spawn instance without node, and disabled reference has no instance
+    if (!node_ || !IsEnabledEffective())
         return;
 
     const NodePrefab& nodePrefab = GetNodePrefab();
@@ -320,7 +320,8 @@ void PrefabReference::SetPath(ea::string_view path)
 
 void PrefabReference::Inline(PrefabInlineFlags flags)
 {
-    if (!node_)
+    // Disabled reference has no instance to inline, do not lose the reference
+    if (!node_ || !IsEnabledEffective())
         return;
 
     // Hold self until the end of the function
@@ -381,7 +382,8 @@ void PrefabReference::CommitChanges()
         return;
     }
 
-    if (!node_ || !prefab_)
+    // Disabled reference has no instance, do not overwrite the prefab with nothing
+    if (!node_ || !prefab_ || !IsEnabledEffective())
         return;
 
     const NodePrefab& originalNodePrefab = GetNodePrefab();
