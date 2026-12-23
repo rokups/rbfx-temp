@@ -110,8 +110,13 @@ bool JSONFile::BeginLoad(Deserializer& source)
         return false;
     buffer[dataSize] = '\0';
 
+    // RapidJSON does not accept the UTF-8 byte order mark
+    const char* text = buffer.get();
+    if (dataSize >= 3 && memcmp(text, "\xEF\xBB\xBF", 3) == 0)
+        text += 3;
+
     rapidjson::Document document;
-    if (document.Parse<kParseCommentsFlag | kParseTrailingCommasFlag>(buffer.get()).HasParseError())
+    if (document.Parse<kParseCommentsFlag | kParseTrailingCommasFlag>(text).HasParseError())
     {
         URHO3D_LOGERROR("Could not parse JSON data from " + source.GetName());
         return false;

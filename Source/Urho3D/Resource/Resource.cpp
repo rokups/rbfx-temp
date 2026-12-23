@@ -33,6 +33,11 @@ InternalResourceFormat PeekResourceFormat(Deserializer& source, BinaryMagic bina
     const auto guard = ea::make_finally([&]() { source.Seek(basePos); });
     const auto isBlank = [](char c) { return std::isspace(static_cast<unsigned char>(c)); };
 
+    // Skip the UTF-8 byte order mark
+    unsigned char bom[3]{};
+    if (source.Read(bom, 3) != 3 || bom[0] != 0xEF || bom[1] != 0xBB || bom[2] != 0xBF)
+        source.Seek(basePos);
+
     BinaryMagic magic;
     const unsigned count = source.Read(magic.data(), BinaryMagicSize);
 

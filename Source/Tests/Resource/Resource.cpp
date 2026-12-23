@@ -62,6 +62,19 @@ TEST_CASE("InternalResourceFormat is peeked in Deserializer")
     CHECK(GetFormat("1234<a/>", 4) == InternalResourceFormat::Xml);
 }
 
+TEST_CASE("Text resource with a UTF-8 byte order mark is loaded")
+{
+    CHECK(GetFormat("\xEF\xBB\xBF{}") == InternalResourceFormat::Json);
+    CHECK(GetFormat("\xEF\xBB\xBF<a/>") == InternalResourceFormat::Xml);
+
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const ea::string text = "\xEF\xBB\xBF{\"a\": 1}";
+    MemoryBuffer buffer(text.data(), text.size());
+    JSONFile file(context);
+    REQUIRE(file.Load(buffer));
+    CHECK(file.GetRoot()["a"].GetInt() == 1);
+}
+
 TEST_CASE("JSONFile does not save non-finite numbers")
 {
     const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
