@@ -66,7 +66,15 @@ bool DataChannelServer::Listen(const URL& url)
         config.keyPemPass = keyPassword_.data();
     }
     config.port = url.port_;
-    webSocketServer_ = ea::make_shared<rtc::WebSocketServer>(config);
+    try
+    {
+        webSocketServer_ = ea::make_shared<rtc::WebSocketServer>(config);
+    }
+    catch (const std::exception& e)
+    {
+        URHO3D_LOGERROR("DataChannelServer failed to listen on port {}: {}", url.port_, e.what());
+        return false;
+    }
     webSocketServer_->onClient([this](std::shared_ptr<rtc::WebSocket> ws)
     {
         SharedPtr<NetworkConnection> connection = CreateConnection();

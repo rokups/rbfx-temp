@@ -158,3 +158,19 @@ TEST_CASE("DataChannel server closes an extra data channel from a client")
     CHECK(WaitFor(context, [&] { return server->GetConnections().empty(); }));
     server->Stop();
 }
+
+// On Windows, SO_REUSEADDR permits a second bind to the same port.
+#ifndef _WIN32
+TEST_CASE("DataChannel server fails to listen on a used port")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto server = MakeShared<DataChannelServer>(context);
+    REQUIRE(server->Listen(URL("ws://127.0.0.1:27634")));
+
+    auto other = MakeShared<DataChannelServer>(context);
+    CHECK_FALSE(other->Listen(URL("ws://127.0.0.1:27634")));
+    CHECK_FALSE(other->IsListening());
+
+    server->Stop();
+}
+#endif
