@@ -77,7 +77,6 @@ bool DynamicLibraryPluginInstance::PerformUnload()
     URHO3D_PROFILE("UnloadModule");
 
     // Disposing object requires managed reference to be the last one alive.
-    WeakPtr<Plugin> application(plugin_);
     plugin_->Dispose();
 
 #if URHO3D_SCRIPT_RUNTIME
