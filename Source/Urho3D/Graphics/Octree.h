@@ -183,6 +183,8 @@ private:
         unsigned zoneMask_{};
     };
 
+    static ZoneData GetZoneData(Zone* zone);
+
     /// Default zone.
     Zone* defaultZone_{};
     /// Zones.

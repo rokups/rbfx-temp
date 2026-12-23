@@ -303,6 +303,8 @@ void ZoneLookupIndex::AddZone(Zone* zone)
 {
     assert(!zones_.contains(zone));
     zones_.push_back(zone);
+    // QueryZone may run before Commit, so keep the cached data in step with the zones
+    zonesData_.push_back(GetZoneData(zone));
     zonesDirty_ = true;
 }
 
@@ -317,6 +319,7 @@ void ZoneLookupIndex::RemoveZone(Zone* zone)
     const unsigned index = zones_.index_of(zone);
     assert(index < zones_.size());
     zones_.erase_at(index);
+    zonesData_.erase_at(index);
 }
 
 void ZoneLookupIndex::Commit()
@@ -332,19 +335,18 @@ void ZoneLookupIndex::Commit()
         // Update cached data
         zonesData_.resize(zones_.size());
         for (unsigned i = 0; i < zones_.size(); ++i)
-        {
-            Zone* zone = zones_[i];
-            ZoneData& data = zonesData_[i];
-            data.zoneMask_ = zone->GetZoneMask();
-            data.boundingBox_ = zone->GetBoundingBox();
-            data.inverseWorldTransform_ = zone->GetInverseWorldTransform();
-        }
+            zonesData_[i] = GetZoneData(zones_[i]);
     }
 
     for (Zone* zone : zones_)
         zone->UpdateCachedData();
     if (defaultZone_)
         defaultZone_->UpdateCachedData();
+}
+
+ZoneLookupIndex::ZoneData ZoneLookupIndex::GetZoneData(Zone* zone)
+{
+    return {zone->GetBoundingBox(), zone->GetInverseWorldTransform(), zone->GetZoneMask()};
 }
 
 CachedDrawableZone ZoneLookupIndex::QueryZone(const Vector3& position, unsigned zoneMask) const
