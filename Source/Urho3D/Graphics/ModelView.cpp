@@ -433,7 +433,7 @@ ea::vector<unsigned> GetExportedGeometries(const ea::vector<GeometryView>& geome
     return result;
 }
 
-void ConnectToModelBuffers(
+bool ConnectToModelBuffers(
     Model* model, ea::vector<VertexBufferBuilder>& vertexBufferBuilders, IndexBufferBuilder& indexBufferBuilder)
 {
     // Validate inplace export
@@ -445,20 +445,20 @@ void ConnectToModelBuffers(
         if (!originalVertexBuffer)
         {
             URHO3D_LOGERROR("Cannot create Model inplace: Vertex Buffer {} is not found", i);
-            return;
+            return false;
         }
 
         if (originalVertexBuffer->GetVertexCount() < vertexBufferBuilder.numVertices_)
         {
             URHO3D_LOGERROR("Cannot create Model inplace: Vertex Buffer {} has only {} vertices and {} are required", i,
                 originalVertexBuffer->GetVertexCount(), vertexBufferBuilder.numVertices_);
-            return;
+            return false;
         }
 
         if (vertexBufferBuilder.vertexFormat_.ToVertexElements() != originalVertexBuffer->GetElements())
         {
             URHO3D_LOGERROR("Cannot create Model inplace: Vertex Buffer {} elements don't match", i);
-            return;
+            return false;
         }
 
         vertexBufferBuilder.buffer_ = originalVertexBuffer;
@@ -469,23 +469,24 @@ void ConnectToModelBuffers(
     if (!originalIndexBuffer)
     {
         URHO3D_LOGERROR("Cannot create Model inplace: Index Buffer is not found");
-        return;
+        return false;
     }
 
     if (originalIndexBuffer->GetIndexCount() < indexBufferBuilder.numIndices_)
     {
         URHO3D_LOGERROR("Cannot create Model inplace: Index Buffer has only {} indices and {} are required",
             originalIndexBuffer->GetIndexCount(), indexBufferBuilder.numIndices_);
-        return;
+        return false;
     }
 
     if (indexBufferBuilder.largeIndices_ && originalIndexBuffer->GetIndexSize() != 4)
     {
         URHO3D_LOGERROR("Cannot create Model inplace: Index Buffer index size does not match");
-        return;
+        return false;
     }
 
     indexBufferBuilder.buffer_ = originalIndexBuffer;
+    return true;
 }
 
 void AllocateNewBuffers(Context* context, DeviceObjectFlags deviceObjectFlags,
@@ -1377,7 +1378,8 @@ void ModelView::ExportModel(Model* model, ModelViewExportFlags flags) const
     // Create buffers or connect to existing buffers
     if (inplace)
     {
-        ConnectToModelBuffers(model, vertexBufferBuilders, indexBufferBuilder);
+        if (!ConnectToModelBuffers(model, vertexBufferBuilders, indexBufferBuilder))
+            return;
     }
     else
     {

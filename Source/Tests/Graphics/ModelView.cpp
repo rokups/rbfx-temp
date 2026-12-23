@@ -625,3 +625,14 @@ TEST_CASE("Morph deltas of two vertex buffers are merged per vertex")
         CHECK(delta.normalDelta_ == Vector3::ONE);
     }
 }
+
+TEST_CASE("Inplace export stops when the model does not fit")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto modelView = Tests::CreateSkinnedQuad_Model(context);
+
+    const auto model = MakeShared<Model>(context);
+    modelView->ExportModel(model, ModelViewExportFlag::Inplace);
+    CHECK(model->GetVertexBuffers().empty());
+    CHECK(model->GetNumGeometries() == 0);
+}
