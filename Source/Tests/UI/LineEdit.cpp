@@ -48,3 +48,14 @@ TEST_CASE("LineEdit keeps a password when the attributes are applied")
     CHECK(loaded->GetText() == "xyz");
     CHECK(loaded->GetTextElement()->GetText() == "***");
 }
+
+TEST_CASE("Full LineEdit accepts typing over a selection")
+{
+    auto edit = CreateLineEdit("abc");
+    edit->SetMaxLength(3);
+    edit->GetTextElement()->SetSelection(0);
+
+    edit->OnTextInput("x");
+
+    CHECK(edit->GetText() == "x");
+}

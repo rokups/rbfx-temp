@@ -429,7 +429,7 @@ void LineEdit::OnTextInput(const ea::string& text)
     SendEvent(E_TEXTENTRY, eventData);
 
     const ea::string newText = SubstringUTF8(eventData[P_TEXT].GetString(), 0);
-    if (!newText.empty() && (!maxLength_ || LengthUTF8(line_) + LengthUTF8(newText) <= maxLength_))
+    if (!newText.empty() && (!maxLength_ || LengthUTF8(line_) - text_->GetSelectionLength() + LengthUTF8(newText) <= maxLength_))
     {
         if (!text_->GetSelectionLength())
         {
