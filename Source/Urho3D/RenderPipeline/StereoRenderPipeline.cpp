@@ -592,7 +592,7 @@ void StereoRenderPipelineView::Render()
 
         renderBufferManager_->SetRenderTargets(nullptr, renderTargets);
         renderBufferManager_->ClearColor(renderTargets[0], Color::TRANSPARENT_BLACK);
-        sceneProcessor_->RenderSceneBatches("Outline", camera, batches, {}, cameraParameters);
+        sceneProcessor_->RenderSceneBatches("Outline", camera, batches, {}, cameraParameters, frameParameters_, 2);
     }
 
     // Not going to work, something will need to be done
