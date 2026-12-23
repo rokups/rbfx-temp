@@ -28,7 +28,7 @@ public:
     unsigned GetSize() const
     {
         MutexLock<MutexType> lock(mutex_);
-        return GetNextFreeIndex() - unusedIndices_.size();
+        return GetNextFreeIndex() - 1 - unusedIndices_.size();
     }
 
     /// Allocate index.
