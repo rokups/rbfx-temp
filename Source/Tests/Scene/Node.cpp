@@ -181,3 +181,19 @@ TEST_CASE("Test FindComponents<WeakPtr<T>>")
         CHECK(dest == ea::vector<WeakPtr<StaticModel>>{WeakPtr<StaticModel>(nodeComponent)});
     }
 };
+
+TEST_CASE("Rejected SetParent does not move the node")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Node");
+    node->SetPosition(Vector3{1.0f, 2.0f, 3.0f});
+    Node* child = node->CreateChild("Child");
+    child->SetPosition(Vector3{10.0f, 0.0f, 0.0f});
+
+    node->SetParent(child);
+    node->SetParent(node);
+
+    CHECK(node->GetParent() == scene);
+    CHECK(node->GetPosition() == Vector3{1.0f, 2.0f, 3.0f});
+}

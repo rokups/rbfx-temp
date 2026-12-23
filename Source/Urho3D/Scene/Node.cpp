@@ -1259,6 +1259,10 @@ void Node::SetParent(Node* parent)
 
         parent->AddChild(this);
 
+        // AddChild rejects self and descendants
+        if (parent_ != parent)
+            return;
+
         if (parent != scene_)
         {
             Matrix3x4 newTransform = parent->GetWorldTransform().Inverse() * oldWorldTransform;
