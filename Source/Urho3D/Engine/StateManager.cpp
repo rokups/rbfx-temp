@@ -620,7 +620,7 @@ void StateManager::Update(float timeStep)
             fadeTime_ += timeStep;
             if (fadeTime_ >= fadeOutDuration_)
             {
-                timeStep = fadeTime_ - fadeInDuration_;
+                timeStep = fadeTime_ - fadeOutDuration_;
                 CreateNextState();
             }
             else

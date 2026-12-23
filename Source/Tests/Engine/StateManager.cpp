@@ -227,3 +227,28 @@ TEST_CASE("StateManager: Last state is unknown")
                 EventMatcher(E_LEAVINGAPPLICATIONSTATE, State1::GetTypeStatic(), unknownState),
                 EventMatcher(E_STATETRANSITIONCOMPLETE, State1::GetTypeStatic(), StringHash::Empty)}));
 }
+
+TEST_CASE("StateManager: Fade-out carries the rest of the time step to fade-in")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto guard = Tests::MakeScopedReflection<State1, State2>(context);
+
+    auto* stateManager = context->GetSubsystem<StateManager>();
+    stateManager->Reset();
+    stateManager->EnqueueState(State1::GetTypeStatic());
+    Tests::RunFrame(context, 0.1f);
+
+    stateManager->SetFadeInDuration(2.0f);
+    stateManager->SetFadeOutDuration(1.0f);
+    stateManager->EnqueueState(State2::GetTypeStatic());
+
+    bool completed = false;
+    Serializable subscriber(context);
+    subscriber.SubscribeToEvent(E_STATETRANSITIONCOMPLETE, [&](StringHash, VariantMap&) { completed = true; });
+    stateManager->Update(3.5f);
+    CHECK(completed);
+
+    stateManager->SetFadeInDuration(0.0f);
+    stateManager->SetFadeOutDuration(0.0f);
+    stateManager->Reset();
+}
