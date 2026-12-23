@@ -2281,15 +2281,15 @@ private:
     SharedPtr<BinaryFile> ImportImageAsIs(unsigned imageIndex, const tg::Image& sourceImage) const
     {
         auto image = MakeShared<BinaryFile>(base_.GetContext());
-        const ea::string imageUri = sourceImage.uri.c_str();
+        const ea::string imageExtension = GetExtension(sourceImage.uri.c_str());
 
-        if (sourceImage.mimeType == "image/jpeg" || imageUri.ends_with(".jpg") || imageUri.ends_with(".jpeg"))
+        if (sourceImage.mimeType == "image/jpeg" || imageExtension == ".jpg" || imageExtension == ".jpeg")
         {
             const ea::string imageName = base_.GetResourceName(
                 sourceImage.name.c_str(), "Textures/", "Texture", ".jpg");
             image->SetName(imageName);
         }
-        else if (sourceImage.mimeType == "image/png" || imageUri.ends_with(".png"))
+        else if (sourceImage.mimeType == "image/png" || imageExtension == ".png")
         {
             const ea::string imageName = base_.GetResourceName(
                 sourceImage.name.c_str(), "Textures/", "Texture", ".png");
@@ -3859,12 +3859,13 @@ tg::Model LoadGLTF(const ea::string& fileName)
 
     std::string errorMessage;
     tg::Model model;
-    if (fileName.ends_with(".gltf"))
+    const ea::string extension = GetExtension(fileName);
+    if (extension == ".gltf")
     {
         if (!loader.LoadASCIIFromFile(&model, &errorMessage, nullptr, fileName.c_str()))
             throw RuntimeException("Failed to import GLTF file '{}' due to error: {}", fileName, errorMessage.c_str());
     }
-    else if (fileName.ends_with(".glb"))
+    else if (extension == ".glb")
     {
         if (!loader.LoadBinaryFromFile(&model, &errorMessage, nullptr, fileName.c_str()))
             throw RuntimeException("Failed to import GLTF file '{}' due to error: {}", fileName, errorMessage.c_str());

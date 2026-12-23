@@ -594,3 +594,23 @@ TEST_CASE("glTF importer keeps occlusion out of a material without occlusion")
     REQUIRE(occluded);
     CHECK(plain->GetTexture(ShaderResources::Properties) != occluded->GetTexture(ShaderResources::Properties));
 }
+
+TEST_CASE("glTF importer accepts upper-case file extensions")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fs = context->GetSubsystem<FileSystem>();
+
+    const ea::string gltfFile = fs->GetTemporaryDir() + "rbfx-test-gltf-upper.GLTF";
+    const ea::string imageFile = fs->GetTemporaryDir() + "rbfx-test-gltf-upper.PNG";
+    const ea::string gltf = R"({"asset":{"version":"2.0"},)"
+        R"("images":[{"uri":"rbfx-test-gltf-upper.PNG"}],"textures":[{"source":0}]})";
+    REQUIRE(File{context, gltfFile, FILE_WRITE}.Write(gltf.data(), gltf.size()) == gltf.size());
+    // The importer copies the image bytes and does not decode them
+    REQUIRE(File{context, imageFile, FILE_WRITE}.Write("image", 5) == 5);
+
+    auto importer = MakeShared<GLTFImporter>(context, GetTestSettings());
+    CHECK(importer->LoadFile(gltfFile));
+    CHECK(importer->Process("", "Test/", nullptr));
+    fs->Delete(gltfFile);
+    fs->Delete(imageFile);
+}
