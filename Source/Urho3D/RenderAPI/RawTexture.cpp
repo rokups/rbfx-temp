@@ -234,17 +234,17 @@ bool ValidateKey(RawTextureUAVKey& key, const RawTextureParams& params)
 {
     if (!key.canRead_ && !key.canWrite_)
     {
-        URHO3D_ASSERTLOG("UAV must have at least one access flag set");
+        URHO3D_ASSERTLOG(false, "UAV must have at least one access flag set");
         return false;
     }
     if (key.firstSlice_ >= params.arraySize_)
     {
-        URHO3D_ASSERTLOG("UAV first slice is out of range");
+        URHO3D_ASSERTLOG(false, "UAV first slice is out of range");
         return false;
     }
     if (key.firstLevel_ >= params.numLevelsRTV_)
     {
-        URHO3D_ASSERTLOG("UAV first level is out of range");
+        URHO3D_ASSERTLOG(false, "UAV first level is out of range");
         return false;
     }
 
@@ -255,12 +255,12 @@ bool ValidateKey(RawTextureUAVKey& key, const RawTextureParams& params)
 
     if (key.firstSlice_ + key.numSlices_ > params.arraySize_)
     {
-        URHO3D_ASSERTLOG("UAV slice count is out of range");
+        URHO3D_ASSERTLOG(false, "UAV slice count is out of range");
         return false;
     }
     if (key.firstLevel_ + key.numLevels_ > params.numLevelsRTV_)
     {
-        URHO3D_ASSERTLOG("UAV level count is out of range");
+        URHO3D_ASSERTLOG(false, "UAV level count is out of range");
         return false;
     }
 
