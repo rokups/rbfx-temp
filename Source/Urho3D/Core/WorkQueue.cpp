@@ -365,6 +365,7 @@ unsigned WorkQueue::ExecuteWithinBudget(
 bool WorkQueue::ProcessPostedTasks(HiresTimer* budgetTimer)
 {
     URHO3D_PROFILE("AnyThreadTasks");
+    bool hasImmediateTasks = false;
 
 #ifdef URHO3D_THREADING
     if (taskScheduler_)
@@ -372,6 +373,7 @@ bool WorkQueue::ProcessPostedTasks(HiresTimer* budgetTimer)
         // TODO: Do we need to call CompleteImmediateForAnotherThread too?
         // Stacks for all threads are purged, so all immediate tasks should be completed too.
         // This code probably works fine with immediate tasks are only posted to and from main thread.
+        hasImmediateTasks = !pendingImmediateTasks_[GetThreadIndex()].empty();
         CompleteImmediateForThisThread();
         taskScheduler_->RunPinnedTasks();
         for (auto& stack : localTaskStack_)
@@ -392,7 +394,7 @@ bool WorkQueue::ProcessPostedTasks(HiresTimer* budgetTimer)
         return true;
     }
 
-    return false;
+    return hasImmediateTasks;
 }
 
 bool WorkQueue::ProcessMainThreadTasks(HiresTimer* budgetTimer)
@@ -636,15 +638,14 @@ void WorkQueue::CompleteAll()
 {
     URHO3D_PROFILE("CompleteWorkQueueTasks");
 
-#ifdef URHO3D_THREADING
-    if (taskScheduler_)
-        taskScheduler_->WaitforAll();
-#endif
-
-    while (UpdateOnMainThread(nullptr))
+    // Tasks in main thread can post new pool tasks, so wait for the pool in each pass.
+    do
     {
-        // Run tasks in main thread until there is nothing to run
-    }
+#ifdef URHO3D_THREADING
+        if (taskScheduler_)
+            taskScheduler_->WaitforAll();
+#endif
+    } while (UpdateOnMainThread(nullptr));
 }
 
 SharedPtr<WorkItem> WorkQueue::GetFreeItem()

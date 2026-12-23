@@ -113,3 +113,38 @@ TEST_CASE("WorkQueue supports nested parallel loops")
         REQUIRE(numProcessed == 32 * 32);
     }
 }
+
+TEST_CASE("WorkQueue CompleteAll waits for tasks posted by main thread tasks")
+{
+    using namespace std::chrono_literals;
+
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+
+    std::atomic_bool completed{};
+    workQueue->PostDelayedTaskForMainThread([&]
+    {
+        workQueue->PostTask([&]
+        {
+            std::this_thread::sleep_for(20ms);
+            completed = true;
+        }, TaskPriority::Low);
+    });
+
+    workQueue->CompleteAll();
+    REQUIRE(completed);
+
+    // Immediate task runs only in the main thread update and posts a pool task from there
+    completed = false;
+    workQueue->PostTask([&]
+    {
+        workQueue->PostTask([&]
+        {
+            std::this_thread::sleep_for(20ms);
+            completed = true;
+        }, TaskPriority::Low);
+    }, TaskPriority::Immediate);
+
+    workQueue->CompleteAll();
+    REQUIRE(completed);
+}
