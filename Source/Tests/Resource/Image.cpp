@@ -473,3 +473,24 @@ TEST_CASE("Image reload drops the state of the previous load")
 }
 
 } // namespace Tests
+
+namespace Tests
+{
+
+TEST_CASE("Changed image drops the old mip levels")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Image image(context);
+    image.SetSize(2, 2, 4);
+    image.Clear(Color::BLACK);
+    image.PrecalculateLevels();
+
+    image.SetPixel(0, 0, Color::WHITE);
+    CHECK(image.GetNextLevel()->GetPixel(0, 0) != Color::BLACK);
+
+    image.PrecalculateLevels();
+    REQUIRE(image.Resize(4, 4));
+    CHECK(image.GetNextLevel()->GetWidth() == 2);
+}
+
+} // namespace Tests

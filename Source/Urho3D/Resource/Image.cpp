@@ -872,6 +872,8 @@ void Image::SetPixelInt(int x, int y, int z, unsigned uintColor)
     if (!data_ || x < 0 || x >= width_ || y < 0 || y >= height_ || z < 0 || z >= depth_ || IsCompressed())
         return;
 
+    nextLevel_.Reset();
+
     unsigned char* dest = data_.get() + (z * width_ * height_ + y * width_ + x) * components_;
     auto* src = (unsigned char*)&uintColor;
 
@@ -1172,6 +1174,7 @@ bool Image::Resize(int width, int height)
     width_ = width;
     height_ = height;
     data_ = newData;
+    nextLevel_.Reset();
     SetMemoryUse(width * height * depth_ * components_);
     return true;
 }
