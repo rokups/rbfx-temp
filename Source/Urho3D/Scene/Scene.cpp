@@ -1370,7 +1370,7 @@ void Scene::PreloadResources(AbstractFilePtr file, bool isSceneFile)
 
     // Read component attributes
     unsigned numComponents = file->ReadVLE();
-    for (unsigned i = 0; i < numComponents; ++i)
+    for (unsigned i = 0; i < numComponents && !file->IsEof(); ++i)
     {
         VectorBuffer compBuffer(*file, file->ReadVLE());
         StringHash compType = compBuffer.ReadStringHash();
@@ -1418,7 +1418,7 @@ void Scene::PreloadResources(AbstractFilePtr file, bool isSceneFile)
 
     // Read child nodes
     unsigned numChildren = file->ReadVLE();
-    for (unsigned i = 0; i < numChildren; ++i)
+    for (unsigned i = 0; i < numChildren && !file->IsEof(); ++i)
         PreloadResources(file, false);
 #endif
 }

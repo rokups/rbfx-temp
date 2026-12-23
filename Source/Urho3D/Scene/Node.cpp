@@ -1788,6 +1788,10 @@ bool Node::Load(Deserializer& source, SceneResolver& resolver, bool loadChildren
     unsigned numComponents = source.ReadVLE();
     for (unsigned i = 0; i < numComponents; ++i)
     {
+        // Truncated data, do not trust the count
+        if (source.IsEof())
+            return false;
+
         VectorBuffer compBuffer(source, source.ReadVLE());
         StringHash compType = compBuffer.ReadStringHash();
         unsigned compID = compBuffer.ReadUInt();
@@ -1807,6 +1811,9 @@ bool Node::Load(Deserializer& source, SceneResolver& resolver, bool loadChildren
     unsigned numChildren = source.ReadVLE();
     for (unsigned i = 0; i < numChildren; ++i)
     {
+        if (source.IsEof())
+            return false;
+
         unsigned nodeID = source.ReadUInt();
         Node* newNode = CreateChild(rewriteIDs ? 0 : nodeID);
         resolver.AddNode(nodeID, newNode);

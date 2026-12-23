@@ -6,6 +6,8 @@
 #include "../SceneUtils.h"
 #include <Urho3D/Graphics/StaticModel.h>
 #include <Urho3D/Graphics/AnimatedModel.h>
+#include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/IO/VectorBuffer.h>
 
 TEST_CASE("Load node from XML node file")
 {
@@ -259,4 +261,23 @@ TEST_CASE("Node list helpers remove duplicates and descendants")
 
     CHECK(Node::GetNodes({first, second}) == ea::vector<Node*>{child});
     CHECK(Node::GetParentNodes({child, other, node}) == ea::vector<Node*>{other, node});
+}
+
+TEST_CASE("Truncated binary node is not loaded")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto source = MakeShared<Node>(context);
+    source->CreateChild("Child");
+
+    VectorBuffer data;
+    REQUIRE(source->Save(data));
+
+    // Cut the only child off, the child count stays
+    VectorBuffer childData;
+    REQUIRE(source->GetChild(0u)->Save(childData));
+    MemoryBuffer truncated(data.GetData(), data.GetSize() - childData.GetSize());
+
+    auto dest = MakeShared<Node>(context);
+    CHECK(!dest->Load(truncated));
+    CHECK(dest->GetNumChildren() == 0);
 }
