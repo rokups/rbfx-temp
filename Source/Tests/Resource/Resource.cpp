@@ -113,6 +113,24 @@ TEST_CASE("JSONValue is assigned from its own child")
     CHECK(value.GetString() == "text");
 }
 
+TEST_CASE("Moved JSONValue leaves a null value")
+{
+    JSONValue source;
+    source["a"].Push("text");
+
+    JSONValue value = ea::move(source);
+    CHECK(source.IsNull());
+    CHECK(value["a"].Size() == 1);
+
+    value = ea::move(value["a"]);
+    REQUIRE(value.IsArray());
+    CHECK(value[0].GetString() == "text");
+
+    source = ea::move(value);
+    CHECK(value.IsNull());
+    CHECK(source.Size() == 1);
+}
+
 TEST_CASE("JSONFile does not save non-finite numbers")
 {
     const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

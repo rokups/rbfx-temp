@@ -171,36 +171,12 @@ JSONValue& JSONValue::operator =(const JSONValue& rhs)
     return *this = JSONValue(rhs);
 }
 
-JSONValue& JSONValue::operator=(JSONValue && rhs)
+JSONValue& JSONValue::operator=(JSONValue && rhs) noexcept
 {
-    assert(this != &rhs);
-
-    SetType(rhs.GetValueType(), rhs.GetNumberType());
-
-    switch (GetValueType())
-    {
-    case JSON_BOOL:
-        boolValue_ = rhs.boolValue_;
-        break;
-
-    case JSON_NUMBER:
-        uint64Value_ = rhs.uint64Value_;
-        break;
-
-    case JSON_STRING:
-        *stringValue_ = ea::move(*rhs.stringValue_);
-        break;
-
-    case JSON_ARRAY:
-        *arrayValue_ = ea::move(*rhs.arrayValue_);
-        break;
-
-    case JSON_OBJECT:
-        *objectValue_ = ea::move(*rhs.objectValue_);
-
-    default:
-        break;
-    }
+    // Take the source first. It can be a child of this value or this value itself.
+    JSONValue temp(ea::move(rhs));
+    ea::swap(type_, temp.type_);
+    ea::swap(uint64Value_, temp.uint64Value_);
 
     return *this;
 }

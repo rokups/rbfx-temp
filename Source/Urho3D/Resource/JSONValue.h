@@ -136,10 +136,11 @@ public:
     /// Copy-construct from another JSON value.
     JSONValue(const JSONValue& value);
     /// Move-construct from another JSON value.
-    JSONValue(JSONValue && value) :
-        type_(0)
+    JSONValue(JSONValue && value) noexcept :
+        type_(value.type_),
+        uint64Value_(value.uint64Value_)
     {
-        *this = ea::move(value);
+        value.type_ = 0;
     }
     /// Destruct.
     ~JSONValue()
@@ -172,7 +173,7 @@ public:
     /// Assign from another JSON value.
     JSONValue& operator =(const JSONValue& rhs);
     /// Move-assign from another JSON value.
-    JSONValue& operator =(JSONValue && rhs);
+    JSONValue& operator =(JSONValue && rhs) noexcept;
     /// Value equality operator.
     bool operator ==(const JSONValue& rhs) const;
     /// Value inequality operator.
