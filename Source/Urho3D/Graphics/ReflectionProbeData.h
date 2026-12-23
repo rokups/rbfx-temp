@@ -39,7 +39,7 @@ struct ReflectionProbeReference
 
     bool IsMoreImportantThan(const ReflectionProbeReference& other) const
     {
-        return other.priority_ < priority_ || other.volume_ < volume_;
+        return priority_ != other.priority_ ? priority_ > other.priority_ : volume_ > other.volume_;
     }
 };
 
