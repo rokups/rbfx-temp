@@ -276,9 +276,18 @@ void Animatable::SetAnimationTime(float time)
     }
     else
     {
-        for (auto i = attributeAnimationInfos_.begin();
-            i != attributeAnimationInfos_.end(); ++i)
-            i->second->SetTime(time);
+        // Event handlers may add or remove animations, so iterate over a copy
+        const auto infos = attributeAnimationInfos_;
+        WeakPtr<Animatable> self(this);
+        for (const auto& [name, info] : infos)
+        {
+            if (GetAttributeAnimationInfo(name) != info)
+                continue;
+
+            info->SetTime(time);
+            if (self.Expired())
+                return;
+        }
     }
 }
 
@@ -493,17 +502,22 @@ void Animatable::UpdateAttributeAnimations(float timeStep)
     // Keep weak pointer to self to check for destruction caused by event handling
     WeakPtr<Animatable> self(this);
 
+    // Event handlers may add or remove animations, so iterate over a copy
+    const auto infos = attributeAnimationInfos_;
     ea::vector<ea::string> finishedNames;
-    for (auto i = attributeAnimationInfos_.begin();
-         i != attributeAnimationInfos_.end(); ++i)
+    for (const auto& [name, info] : infos)
     {
-        bool finished = i->second->Update(timeStep);
+        // Skip animation removed or replaced by an event handler
+        if (GetAttributeAnimationInfo(name) != info)
+            continue;
+
+        bool finished = info->Update(timeStep);
         // If self deleted as a result of an event sent during animation playback, nothing more to do
         if (self.Expired())
             return;
 
-        if (finished)
-            finishedNames.push_back(i->second->GetAttributeInfo().name_);
+        if (finished && GetAttributeAnimationInfo(name) == info)
+            finishedNames.push_back(name);
     }
 
     for (unsigned i = 0; i < finishedNames.size(); ++i)

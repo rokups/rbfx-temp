@@ -212,3 +212,54 @@ TEST_CASE("Unknown component keeps its data on save")
     CHECK(saved.contains("MissingComponent"));
     CHECK(saved.contains("Occlusion LOD Level"));
 }
+
+namespace
+{
+
+struct AnimatedElement : public UIElement
+{
+    using UIElement::UIElement;
+    using UIElement::UpdateAttributeAnimations;
+};
+
+}
+
+TEST_CASE("Animation event handler may change attribute animations")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto element = MakeShared<AnimatedElement>(context);
+    auto animation = MakeShared<ValueAnimation>(context);
+    animation->SetKeyFrame(0.0f, IntVector2::ZERO);
+    animation->SetKeyFrame(1.0f, IntVector2::ONE);
+    animation->SetEventFrame(0.5f, "TestAnimationEvent");
+    element->SetAttributeAnimation("Position", animation);
+
+    unsigned numEvents = 0;
+    element->SubscribeToEvent(element, "TestAnimationEvent",
+        [&]
+    {
+        ++numEvents;
+        element->SetAttributeAnimation("Position", nullptr);
+        element->SetAttributeAnimation("Min Size", animation);
+        element->SetAttributeAnimation("Max Size", animation);
+    });
+    element->UpdateAttributeAnimations(0.6f);
+
+    CHECK(numEvents == 1);
+    CHECK_FALSE(element->GetAttributeAnimation("Position"));
+    CHECK(element->GetAttributeAnimation("Min Size"));
+
+    // The handler destroys the animated object between two events
+    element->RemoveAttributeAnimation("Min Size");
+    element->RemoveAttributeAnimation("Max Size");
+    animation->SetEventFrame(0.5f, "TestAnimationEvent");
+    element->SetAttributeAnimation("Position", animation);
+
+    auto receiver = MakeShared<UIElement>(context);
+    receiver->SubscribeToEvent(element.Get(), "TestAnimationEvent", [&] { element = nullptr; });
+    element->UnsubscribeFromEvent("TestAnimationEvent");
+    // Keep the raw pointer: the update destroys the only owner
+    AnimatedElement* rawElement = element;
+    rawElement->UpdateAttributeAnimations(0.6f);
+    CHECK_FALSE(element);
+}
