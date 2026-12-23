@@ -10,6 +10,7 @@
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/IO/VectorBuffer.h>
+#include <Urho3D/Scene/ObjectAnimation.h>
 #include <Urho3D/Resource/XMLFile.h>
 #include <Urho3D/Scene/SceneResource.h>
 #include <Urho3D/Scene/SplinePath.h>
@@ -469,4 +470,20 @@ TEST_CASE("Event-only animation has no value")
 
     CHECK(numEvents == 1);
     CHECK(element->GetPosition() == IntVector2{3, 4});
+}
+
+TEST_CASE("ObjectAnimation reload removes old animations from targets")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto element = MakeShared<UIElement>(context);
+    auto animation = MakeShared<ObjectAnimation>(context);
+    auto valueAnimation = MakeShared<ValueAnimation>(context);
+    valueAnimation->SetKeyFrame(0.0f, 0.0f);
+    valueAnimation->SetKeyFrame(1.0f, 1.0f);
+    animation->AddAttributeAnimation("Opacity", valueAnimation);
+    element->SetObjectAnimation(animation);
+    REQUIRE(element->GetAttributeAnimation("Opacity"));
+
+    REQUIRE(animation->LoadJSON(JSONValue{}));
+    CHECK(!element->GetAttributeAnimation("Opacity"));
 }

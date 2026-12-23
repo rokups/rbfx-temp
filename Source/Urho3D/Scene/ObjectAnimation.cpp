@@ -63,7 +63,9 @@ bool ObjectAnimation::Save(Serializer& dest) const
 
 bool ObjectAnimation::LoadXML(const XMLElement& source)
 {
-    attributeAnimationInfos_.clear();
+    // Targets must receive the removed event for each old animation
+    while (!attributeAnimationInfos_.empty())
+        RemoveAttributeAnimation(attributeAnimationInfos_.begin()->first);
 
     XMLElement animElem;
     animElem = source.GetChild("attributeanimation");
@@ -116,7 +118,9 @@ bool ObjectAnimation::SaveXML(XMLElement& dest) const
 
 bool ObjectAnimation::LoadJSON(const JSONValue& source)
 {
-    attributeAnimationInfos_.clear();
+    // Targets must receive the removed event for each old animation
+    while (!attributeAnimationInfos_.empty())
+        RemoveAttributeAnimation(attributeAnimationInfos_.begin()->first);
 
     JSONValue attributeAnimationsValue = source.Get("attributeanimations");
     if (attributeAnimationsValue.IsNull())
