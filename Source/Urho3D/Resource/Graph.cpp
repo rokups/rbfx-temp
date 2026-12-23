@@ -199,6 +199,8 @@ void Graph::Remove(GraphNode* node)
     if (node->GetGraph() != this)
         return;
 
+    // The map can hold the last reference to the node
+    const SharedPtr<GraphNode> keepAlive(node);
     unsigned id = node->GetID();
     nodes_.erase(id);
 
