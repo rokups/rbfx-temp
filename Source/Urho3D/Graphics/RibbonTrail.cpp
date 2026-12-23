@@ -479,20 +479,20 @@ void RibbonTrail::UpdateBufferSize()
 
     if (numPoints_ < 2)
     {
-        indexBuffer_->SetSize(0, false);
+        indexBuffer_->SetSize(0, true);
         vertexBuffer_->SetSize(0, mask, true);
         batches_[0].geometry_->SetDrawRange(TRIANGLE_LIST, 0, 0, false);
         return;
     }
     else
     {
-        indexBuffer_->SetSize(((numPoints_ - 1) * indexPerSegment), false);
+        indexBuffer_->SetSize(((numPoints_ - 1) * indexPerSegment), true);
         vertexBuffer_->SetSize(numPoints_ * vertexPerSegment, mask, true);
         batches_[0].geometry_->SetDrawRange(TRIANGLE_LIST, 0, (numPoints_ - 1) * indexPerSegment, false);
     }
 
     // Indices do not change for a given tail generator capacity
-    auto* dest = (unsigned short*)indexBuffer_->Map();
+    auto* dest = (unsigned*)indexBuffer_->Map();
     if (!dest)
         return;
 
@@ -501,26 +501,26 @@ void RibbonTrail::UpdateBufferSize()
 
     while (stripsLen--)
     {
-        dest[0] = (unsigned short)vertexIndex;
-        dest[1] = (unsigned short)(vertexIndex + 2);
-        dest[2] = (unsigned short)(vertexIndex + 1);
+        dest[0] = vertexIndex;
+        dest[1] = vertexIndex + 2;
+        dest[2] = vertexIndex + 1;
 
-        dest[3] = (unsigned short)(vertexIndex + 1);
-        dest[4] = (unsigned short)(vertexIndex + 2);
-        dest[5] = (unsigned short)(vertexIndex + 3);
+        dest[3] = vertexIndex + 1;
+        dest[4] = vertexIndex + 2;
+        dest[5] = vertexIndex + 3;
 
         dest += 6;
         vertexIndex += 2;
 
         for (unsigned i = 0; i < (tailColumn_ - 1); ++i)
         {
-            dest[0] = (unsigned short)vertexIndex;
-            dest[1] = (unsigned short)(vertexIndex + 2);
-            dest[2] = (unsigned short)(vertexIndex + 1);
+            dest[0] = vertexIndex;
+            dest[1] = vertexIndex + 2;
+            dest[2] = vertexIndex + 1;
 
-            dest[3] = (unsigned short)(vertexIndex + 1);
-            dest[4] = (unsigned short)(vertexIndex + 2);
-            dest[5] = (unsigned short)(vertexIndex + 3);
+            dest[3] = vertexIndex + 1;
+            dest[4] = vertexIndex + 2;
+            dest[5] = vertexIndex + 3;
 
             dest += 6;
             vertexIndex += 2;
