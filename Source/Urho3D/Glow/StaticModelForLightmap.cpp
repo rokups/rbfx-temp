@@ -58,8 +58,6 @@ GeometryIDToObjectMappingVector StaticModelForLightmap::Initialize(
             for (unsigned tap = 0; tap < multiTapOffsets.size(); ++tap)
             {
                 const Vector2 tapOffset = multiTapOffsets[tap] * texelSize;
-                const Vector4 tapOffset4{ 0.0f, 0.0f, tapOffset.x_, tapOffset.y_ };
-                const float tapDepth = 1.0f - static_cast<float>(tap + 1) / (multiTapOffsets.size() + 1);
 
                 SharedPtr<Material> material = CreateBakingMaterial(bakingMaterial, sourceMaterial,
                     scaleOffset, tap, multiTapOffsets.size(), tapOffset, baseGeometryId + mapping.size(),
