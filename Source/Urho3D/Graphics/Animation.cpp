@@ -179,7 +179,14 @@ void Animation::LoadVariantTracksFromXML(const XMLElement& source)
         if (trackElem.HasAttribute("weight"))
             newTrack->weight_ = trackElem.GetFloat("weight");
 
+        // Sort the elements, so the tangents stay with their keyframes
+        ea::vector<XMLElement> keyFrameElems;
         for (XMLElement keyFrameElem = trackElem.GetChild("keyframe"); keyFrameElem; keyFrameElem = keyFrameElem.GetNext("keyframe"))
+            keyFrameElems.push_back(keyFrameElem);
+        ea::stable_sort(keyFrameElems.begin(), keyFrameElems.end(),
+            [](const XMLElement& lhs, const XMLElement& rhs) { return lhs.GetFloat("time") < rhs.GetFloat("time"); });
+
+        for (const XMLElement& keyFrameElem : keyFrameElems)
         {
             VariantAnimationKeyFrame keyFrame;
             keyFrame.time_ = keyFrameElem.GetFloat("time");
@@ -193,7 +200,6 @@ void Animation::LoadVariantTracksFromXML(const XMLElement& source)
             }
         }
 
-        newTrack->SortKeyFrames();
         newTrack->Commit();
     }
 }

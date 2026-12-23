@@ -894,6 +894,26 @@ TEST_CASE("Morph weight outside of the saved range is clamped only in the attrib
     CHECK(animatedModel->GetMorphsAttr() == ea::vector<unsigned char>{0});
 }
 
+TEST_CASE("Animation XML keeps the tangents with their keyframes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto xmlFile = MakeShared<XMLFile>(context);
+    REQUIRE(xmlFile->FromString(R"(<animation name="Test" length="1">
+        <variant name="Track" type="Float" interpolation="cubicspline">
+            <keyframe time="1" type="Float" value="2"><intangent type="Float" value="20"/><outtangent type="Float" value="21"/></keyframe>
+            <keyframe time="0" type="Float" value="1"><intangent type="Float" value="10"/><outtangent type="Float" value="11"/></keyframe>
+        </variant>
+    </animation>)"));
+
+    auto animation = MakeShared<Animation>(context);
+    REQUIRE(animation->LoadXML(xmlFile->GetRoot()));
+    const VariantAnimationTrack* track = animation->GetVariantTrack(StringHash{"Track"});
+    REQUIRE(track);
+    CHECK(track->keyFrames_[0].value_.GetFloat() == 1.0f);
+    CHECK(track->inTangents_[0].GetFloat() == 10.0f);
+    CHECK(track->outTangents_[1].GetFloat() == 21.0f);
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
