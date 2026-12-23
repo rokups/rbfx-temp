@@ -27,7 +27,7 @@ namespace
 /// Calculate bias scale based on position.
 float CalculateBiasScale(const Vector3& position)
 {
-    return ea::min(1.0f, ea::max({ Abs(position.x_), Abs(position.y_), Abs(position.z_) }));
+    return ea::max(1.0f, ea::max({ Abs(position.x_), Abs(position.y_), Abs(position.z_) }));
 }
 
 /// Generate random 3D direction.

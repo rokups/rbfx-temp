@@ -266,4 +266,25 @@ TEST_CASE("Shadow ray of the baker spans the diagonal of the scene")
     CHECK(BakeTexel(*CreateScene(scene, {floor, occluder}), position, light).x_ == 0.0f);
 }
 
+TEST_CASE("Ray bias of the baker grows with the distance from the origin")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    for (const float x : {0.0f, 1000.0f})
+    {
+        auto scene = MakeShared<Scene>(context);
+        // The texel sees the back side of the wall, so the preprocessing moves it behind the wall
+        auto wall = AddQuad(scene, {x + 0.05f, 0.0f, 0.0f}, Vector3::RIGHT, Vector2::ONE);
+
+        LightmapChartGeometryBuffer geometryBuffer = CreateTexel({x, 0.0f, 0.0f}, Vector3::FORWARD);
+        PreprocessGeometryBuffer(geometryBuffer, *CreateScene(scene, {wall}), {M_MAX_UNSIGNED, 0}, {});
+        const float behindWall = geometryBuffer.positions_[0].x_ - (x + 0.05f);
+
+        // Near the origin the result does not change, far from it the bias exceeds the float precision
+        if (x == 0.0f)
+            CHECK(Abs(behindWall) < 0.0001f);
+        else
+            CHECK(behindWall > 0.01f);
+    }
+}
+
 #endif
