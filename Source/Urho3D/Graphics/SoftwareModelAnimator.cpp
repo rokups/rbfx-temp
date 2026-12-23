@@ -382,7 +382,8 @@ void SoftwareModelAnimator::InitializeAnimationData()
                 for (unsigned boneIndex = 0; boneIndex < numBones_; ++boneIndex)
                 {
                     animationData.blendIndices_[vertexIndex * numBones_ + boneIndex] = bones[boneIndex].second;
-                    animationData.blendWeights_[vertexIndex * numBones_ + boneIndex] = bones[boneIndex].first / totalWeight;
+                    animationData.blendWeights_[vertexIndex * numBones_ + boneIndex] = 
+                        totalWeight > 0.0f ? bones[boneIndex].first / totalWeight : 0.0f;
                 }
             }
 

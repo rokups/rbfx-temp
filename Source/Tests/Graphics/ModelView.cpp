@@ -928,6 +928,25 @@ TEST_CASE("Model clone keeps the metadata")
     CHECK(model->Clone()->GetMetadata("Key").GetInt() == 42);
 }
 
+TEST_CASE("Software skinning of a vertex without weights gives no NaN")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = Tests::CreateSkinnedQuad_Model(context);
+    modelView->GetGeometries()[0].lods_[0].vertexFormat_.blendWeights_ = TYPE_VECTOR4;
+    for (ModelVertex& vertex : modelView->GetGeometries()[0].lods_[0].vertices_)
+        vertex.blendWeights_ = Vector4::ZERO;
+
+    auto animator = MakeShared<SoftwareModelAnimator>(context);
+    animator->Initialize(modelView->ExportModel(), true, 2);
+    animator->ResetAnimation();
+    const ea::vector<Matrix3x4> transforms(3, Matrix3x4::IDENTITY);
+    animator->ApplySkinning(transforms);
+
+    // The GPU skinning also moves such a vertex to the origin
+    const unsigned char* data = animator->GetVertexBuffers()[0]->GetShadowData();
+    CHECK(*reinterpret_cast<const Vector3*>(data) == Vector3::ZERO);
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
