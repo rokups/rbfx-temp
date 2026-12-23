@@ -15,6 +15,14 @@ TEST_CASE("URL::Encode and URL::Decode")
     REQUIRE(URL::Encode("\xC3\xA9") == "%C3%A9");
 }
 
+TEST_CASE("URL parses only the characters of the string view")
+{
+    const URL url(ea::string_view("http://example.com/path?q").substr(0, 18));
+    REQUIRE(url.host_ == "example.com");
+    REQUIRE(url.path_.empty());
+    REQUIRE(url.query_.empty());
+}
+
 TEST_CASE("URL assembly and disassembly")
 {
     REQUIRE(!URL());

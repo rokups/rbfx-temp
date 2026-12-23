@@ -36,7 +36,7 @@ void URL::ParseURL(ea::string_view url)
     port_ = 0;
     std::regex rx (R"(^(([^:\/?#]+)://)?((([^:\/?#@]+)(:([^:\/?#@]+))?@)?([^\/?#:]*)(:([0-9]+))?)?(/([^?#]*))?(\?([^#]*))?(#(.*))?)", std::regex::extended);
     std::smatch matches;
-    std::string stringUrl(url.data());
+    std::string stringUrl(url.data(), url.size());
     if (std::regex_match(stringUrl, matches, rx) && matches.size() == 17)
     {
         scheme_ = matches[2].str().c_str();
