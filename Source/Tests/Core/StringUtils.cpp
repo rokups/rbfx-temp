@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Container/Str.h>
 #include <Urho3D/Core/StringUtils.h>
 
 TEST_CASE("HexStringToBuffer rejects odd number of digits")
@@ -14,4 +15,13 @@ TEST_CASE("HexStringToBuffer rejects odd number of digits")
 
     REQUIRE(HexStringToBuffer(buffer, "aB01"));
     REQUIRE(buffer == ea::vector<unsigned char>{0xab, 0x01});
+}
+
+TEST_CASE("Compare handles shared storage and empty strings")
+{
+    const char* text = "abc";
+    CHECK(Compare(text, text) == 0);
+    CHECK(Compare({text, 2}, {text, 3}) < 0);
+    CHECK(Compare("", "") == 0);
+    CHECK(Compare("", "a") < 0);
 }
