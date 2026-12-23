@@ -108,11 +108,11 @@ void Sphere::Merge(const Sphere& sphere)
     float dist = offset.Length();
 
     // If sphere fits inside, do nothing
-    if (dist + sphere.radius_ < radius_)
+    if (dist + sphere.radius_ <= radius_)
         return;
 
     // If we fit inside the other sphere, become it
-    if (dist + radius_ < sphere.radius_)
+    if (dist + radius_ <= sphere.radius_)
     {
         center_ = sphere.center_;
         radius_ = sphere.radius_;

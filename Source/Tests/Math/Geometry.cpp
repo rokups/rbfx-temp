@@ -13,3 +13,11 @@ TEST_CASE("Ray does not hit a sphere behind the origin")
     CHECK(ray.HitDistance(Sphere{{0.0f, 0.0f, -10.0f}, 1.0f}) == M_INFINITY);
     CHECK(ray.HitDistance(Sphere{{0.0f, 0.0f, 10.0f}, 1.0f}) == Catch::Approx(9.0f));
 }
+
+TEST_CASE("Sphere merge of equal spheres keeps the sphere")
+{
+    Sphere sphere{Vector3::ONE, 2.0f};
+    sphere.Merge(Sphere{Vector3::ONE, 2.0f});
+    CHECK(sphere.center_ == Vector3::ONE);
+    CHECK(sphere.radius_ == 2.0f);
+}
