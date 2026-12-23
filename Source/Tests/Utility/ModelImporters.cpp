@@ -413,3 +413,14 @@ TEST_CASE("glTF importer rejects data outside of the buffer")
     const ea::string primitive = R"({"attributes":{"POSITION":0},"indices":1})";
     CHECK_FALSE(TryImportGLTF(context, MakeTriangleGLTF(accessors, primitive), GetTestSettings()));
 }
+
+TEST_CASE("glTF importer rejects sparse indices outside of the accessor")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    // The base values are zero. The sparse index is 0 and the accessor has no elements.
+    const ea::string accessors =
+        R"({"componentType":5126,"count":0,"type":"VEC3","sparse":{"count":1,)"
+        R"("indices":{"bufferView":0,"componentType":5123},"values":{"bufferView":0}}})";
+    CHECK_FALSE(TryImportGLTF(
+        context, MakeTriangleGLTF(accessors, R"({"attributes":{"POSITION":0}})"), GetTestSettings()));
+}

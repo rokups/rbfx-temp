@@ -636,7 +636,11 @@ public:
                 accessor.componentType, accessor.type, numSparseElements, accessor.normalized);
 
             for (unsigned i = 0; i < indices.size(); ++i)
+            {
+                if (indices[i] >= accessor.count)
+                    throw RuntimeException("Sparse accessor index {} is out of range", indices[i]);
                 ea::copy_n(&values[i * numComponents], numComponents, &result[indices[i] * numComponents]);
+            }
         }
 
         return result;
