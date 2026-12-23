@@ -4077,7 +4077,8 @@ static bool ParseBuffer(Buffer *buffer, std::string *err, const json &o,
     } else {
       // load data from (embedded) binary data
 
-      if ((bin_size == 0) || (bin_data == nullptr)) {
+      // rbfx: the input is untrusted, and data.at(0) throws for an empty buffer
+      if ((bin_size == 0) || (bin_data == nullptr) || (byteLength == 0)) {
         if (err) {
           (*err) += "Invalid binary data in `Buffer'.\n";
         }
@@ -5947,6 +5948,16 @@ bool TinyGLTF::LoadFromString(Model *model, std::string *err, std::string *warn,
         }
         const Buffer &buffer = model->buffers[size_t(bufferView.buffer)];
 
+        // rbfx: the input is untrusted
+        if (bufferView.byteOffset >= buffer.data.size() ||
+            bufferView.byteLength >
+                buffer.data.size() - bufferView.byteOffset) {
+          if (err) {
+            (*err) += "image buffer view out of bounds\n";
+          }
+          return false;
+        }
+
         if (*LoadImageData == nullptr) {
           if (err) {
             (*err) += "No LoadImageData callback specified.\n";
@@ -6240,8 +6251,9 @@ bool TinyGLTF::LoadBinaryFromMemory(Model *model, std::string *err,
   // In case the Bin buffer is not present, the size is exactly 20 + size of
   // JSON contents,
   // so use "greater than" operator.
-  if ((20 + model_length > size) || (model_length < 1) || (length > size) ||
-      (20 + model_length > length) ||
+  // rbfx: the input is untrusted. Subtract, because the sum can wrap in 32 bits.
+  if ((length < 20) || (model_length > size - 20) || (model_length < 1) ||
+      (length > size) || (model_length > length - 20) ||
       (model_format != 0x4E4F534A)) {  // 0x4E4F534A = JSON format.
     if (err) {
       (*err) = "Invalid glTF binary.";
@@ -6256,8 +6268,9 @@ bool TinyGLTF::LoadBinaryFromMemory(Model *model, std::string *err,
   is_binary_ = true;
   bin_data_ = bytes + 20 + model_length +
               8;  // 4 bytes (buffer_length) + 4 bytes(buffer_format)
-  bin_size_ =
-      length - (20 + model_length);  // extract header + JSON scene data.
+  // rbfx: the size does not include the 8 bytes of the chunk header
+  const unsigned int remaining = length - 20 - model_length;
+  bin_size_ = remaining < 8 ? 0 : remaining - 8;
 
   bool ret = LoadFromString(model, err, warn,
                             reinterpret_cast<const char *>(&bytes[20]),

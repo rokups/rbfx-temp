@@ -476,6 +476,13 @@ public:
     const GLTFImporter::ResourceToFileNameMap& GetResourceNames() const { return resourceNameToAbsoluteFileName_; }
     GLTFImporterCallback* GetCallback() const { return callback_; }
 
+    /// Limit allocations that are sized by the input. No real model has this many elements in one accessor.
+    void CheckAccessorCount(size_t count) const
+    {
+        if (count > (1u << 26))
+            throw RuntimeException("Accessor with {} elements is too large", count);
+    }
+
     void CheckAnimation(int index) const { CheckT(index, model_.animations, "Invalid animation #{} referenced"); }
     void CheckAccessor(int index) const { CheckT(index, model_.accessors, "Invalid accessor #{} referenced"); }
     void CheckBufferView(int index) const { CheckT(index, model_.bufferViews, "Invalid buffer view #{} referenced"); }
@@ -519,7 +526,8 @@ public:
     }
 
     template <class T>
-    ea::vector<T> ReadBufferView(int bufferViewIndex, int byteOffset, int componentType, int type, int count, bool normalized) const
+    ea::vector<T> ReadBufferView(
+        int bufferViewIndex, size_t byteOffset, int componentType, int type, size_t count, bool normalized) const
     {
         base_.CheckBufferView(bufferViewIndex);
 
@@ -528,6 +536,11 @@ public:
             throw RuntimeException("Unexpected type {} of buffer view elements", type);
 
         const tg::BufferView& bufferView = model_.bufferViews[bufferViewIndex];
+        CheckBufferRange(bufferView, byteOffset, componentType, type, count);
+
+        // The vector size has 32 bits, and a small stride permits more elements than bytes
+        if (count > M_MAX_UNSIGNED / numComponents)
+            throw RuntimeException("Buffer view with {} elements is too large", count);
 
         ea::vector<T> result(count * numComponents);
         switch (componentType)
@@ -599,11 +612,13 @@ public:
         ea::vector<T> result;
         if (accessor.bufferView >= 0)
         {
-            result = ReadBufferView<T>(accessor.bufferView, static_cast<int>(accessor.byteOffset),
-                accessor.componentType, accessor.type, static_cast<unsigned>(accessor.count), accessor.normalized);
+            result = ReadBufferView<T>(accessor.bufferView, accessor.byteOffset,
+                accessor.componentType, accessor.type, accessor.count, accessor.normalized);
         }
         else
         {
+            // There is no buffer that limits the count
+            base_.CheckAccessorCount(accessor.count);
             result.resize(static_cast<unsigned>(accessor.count * numComponents));
         }
 
@@ -628,29 +643,46 @@ public:
     }
 
 private:
-    static int GetByteStride(const tg::BufferView& bufferViewObject, int componentType, int type)
+    static size_t GetByteStride(const tg::BufferView& bufferViewObject, int componentType, int type)
     {
         const int componentSizeInBytes = tg::GetComponentSizeInBytes(static_cast<uint32_t>(componentType));
         const int numComponents = tg::GetNumComponentsInType(static_cast<uint32_t>(type));
-        if (componentSizeInBytes <= 0 || numComponents <= 0)
-            return -1;
-
         return bufferViewObject.byteStride == 0
             ? componentSizeInBytes * numComponents
-            : static_cast<int>(bufferViewObject.byteStride);
+            : bufferViewObject.byteStride;
+    }
+
+    void CheckBufferRange(
+        const tg::BufferView& bufferView, size_t byteOffset, int componentType, int type, size_t count) const
+    {
+        const int componentSize = tg::GetComponentSizeInBytes(static_cast<uint32_t>(componentType));
+        if (componentSize <= 0)
+            throw RuntimeException("Unsupported component type {} of buffer view elements", componentType);
+        if (bufferView.buffer < 0 || bufferView.buffer >= model_.buffers.size())
+            throw RuntimeException("Invalid buffer #{} referenced", bufferView.buffer);
+
+        // Subtract and divide, the sum and the product can overflow
+        const size_t bufferSize = model_.buffers[bufferView.buffer].data.size();
+        const size_t elementSize = componentSize * tg::GetNumComponentsInType(static_cast<uint32_t>(type));
+        const size_t stride = GetByteStride(bufferView, componentType, type);
+        if (bufferView.byteOffset > bufferSize || byteOffset > bufferSize - bufferView.byteOffset)
+            throw RuntimeException("Buffer view offset is out of range");
+        const size_t available = bufferSize - bufferView.byteOffset - byteOffset;
+        if (count > 0 && (elementSize > available || count - 1 > (available - elementSize) / stride))
+            throw RuntimeException("Buffer view data is out of range");
     }
 
     template <class T, class U>
     void ReadBufferViewImpl(ea::vector<U>& result,
-        const tg::BufferView& bufferView, int byteOffset, int componentType, int type, int count) const
+        const tg::BufferView& bufferView, size_t byteOffset, int componentType, int type, size_t count) const
     {
         const tg::Buffer& buffer = model_.buffers[bufferView.buffer];
 
         const auto* bufferViewData = buffer.data.data() + bufferView.byteOffset + byteOffset;
-        const int stride = GetByteStride(bufferView, componentType, type);
+        const size_t stride = GetByteStride(bufferView, componentType, type);
 
         const int numComponents = tg::GetNumComponentsInType(type);
-        for (unsigned i = 0; i < count; ++i)
+        for (size_t i = 0; i < count; ++i)
         {
             for (unsigned j = 0; j < numComponents; ++j)
             {
@@ -2999,6 +3031,7 @@ private:
                 base_.CheckAccessor(attribute.second);
 
             const size_t numAccessorElements = model_.accessors[primitive.attributes.begin()->second].count;
+            base_.CheckAccessorCount(numAccessorElements);
             const unsigned numVertices = static_cast<unsigned>(numAccessorElements);
             geometryLODView.vertices_.resize(numVertices);
             for (const auto& attribute : primitive.attributes)
@@ -3021,6 +3054,13 @@ private:
             {
                 geometryLODView.indices_.resize(geometryLODView.vertices_.size());
                 ea::iota(geometryLODView.indices_.begin(), geometryLODView.indices_.end(), 0);
+            }
+
+            if (ea::any_of(geometryLODView.indices_.begin(), geometryLODView.indices_.end(),
+                    [&](unsigned index) { return index >= numVertices; }))
+            {
+                throw RuntimeException("Primitive #{} in mesh '{}' has a vertex index that is out of range.",
+                    geometryIndex, sourceMesh.name.c_str());
             }
 
             // Manually connect line loop to convert it to line strip

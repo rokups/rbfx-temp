@@ -100,6 +100,55 @@ ea::vector<AnimationKeyFrame> ImportBoneKeyFrames(Context* context, const ea::st
 
 } // namespace
 
+namespace
+{
+
+/// Make a binary glTF with a BIN chunk of zero bytes.
+ByteVector MakeBinaryGLTF(const ea::string& gltf, unsigned binSize)
+{
+    ea::string json = gltf;
+    json.resize((json.size() + 3) / 4 * 4, ' ');
+
+    VectorBuffer glb;
+    glb.WriteUInt(0x46546C67); // "glTF"
+    glb.WriteUInt(2);
+    glb.WriteUInt(12 + 8 + json.size() + 8 + binSize);
+    glb.WriteUInt(json.size());
+    glb.WriteUInt(0x4E4F534A); // "JSON"
+    glb.Write(json.data(), json.size());
+    glb.WriteUInt(binSize);
+    glb.WriteUInt(0x004E4942); // "BIN"
+    for (unsigned i = 0; i < binSize; ++i)
+        glb.WriteUByte(0);
+    return glb.GetBuffer();
+}
+
+} // namespace
+
+TEST_CASE("glTF importer rejects a damaged binary container")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto load = [&](const ByteVector& data)
+    { return MakeShared<GLTFImporter>(context, GetTestSettings())->LoadFileBinary(data); };
+    const auto makeWithBuffer = [](unsigned byteLength, unsigned binSize)
+    {
+        return MakeBinaryGLTF(
+            Format(R"({{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":{}}}]}})", byteLength), binSize);
+    };
+
+    CHECK(load(makeWithBuffer(36, 36)));
+    // The buffer is larger than the data of the BIN chunk
+    CHECK_FALSE(load(makeWithBuffer(44, 36)));
+    // The buffer is empty
+    CHECK_FALSE(load(makeWithBuffer(0, 4)));
+
+    // The sum of the header size and the JSON length does not fit in 32 bits
+    ByteVector data = makeWithBuffer(36, 36);
+    const unsigned jsonLength = 0xFFFFFFF0;
+    memcpy(data.data() + 12, &jsonLength, sizeof(jsonLength));
+    CHECK_FALSE(load(data));
+}
+
 TEST_CASE("glTF importer preserves handedness and cubic morph tangents")
 {
     static const ea::string gltf = R"({
@@ -341,4 +390,26 @@ TEST_CASE("glTF importer rejects invalid vertex attributes")
     CHECK(import(position, R"({"attributes":{"POSITION":0}})"));
     CHECK_FALSE(import(shortPosition + "," + position, R"({"attributes":{"NORMAL":0,"POSITION":1}})"));
     CHECK_FALSE(import(position, R"({"attributes":{"POSITION":7}})"));
+}
+
+TEST_CASE("glTF importer rejects data outside of the buffer")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto import = [&](const ea::string& accessors)
+    { return TryImportGLTF(context, MakeTriangleGLTF(accessors, R"({"attributes":{"POSITION":0}})"), GetTestSettings()); };
+
+    // The count is too large
+    CHECK_FALSE(import(R"({"bufferView":0,"componentType":5126,"count":4,"type":"VEC3"})"));
+    // The offset is too large
+    CHECK_FALSE(import(R"({"bufferView":0,"byteOffset":12,"componentType":5126,"count":3,"type":"VEC3"})"));
+    // The offset does not fit in 32 bits
+    CHECK_FALSE(import(R"({"bufferView":0,"byteOffset":4294967296,"componentType":5126,"count":3,"type":"VEC3"})"));
+    // The accessor has no data and the count is huge
+    CHECK_FALSE(import(R"({"componentType":5126,"count":4000000000,"type":"VEC3"})"));
+
+    // A vertex index is out of range
+    const ea::string accessors = R"({"bufferView":0,"componentType":5126,"count":0,"type":"VEC3"},)"
+        R"({"bufferView":0,"componentType":5123,"count":3,"type":"SCALAR"})";
+    const ea::string primitive = R"({"attributes":{"POSITION":0},"indices":1})";
+    CHECK_FALSE(TryImportGLTF(context, MakeTriangleGLTF(accessors, primitive), GetTestSettings()));
 }
