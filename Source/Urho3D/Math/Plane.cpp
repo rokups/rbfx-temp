@@ -19,17 +19,17 @@ const Plane Plane::UP(Vector3(0.0f, 1.0f, 0.0f), Vector3(0.0f, 0.0f, 0.0f));
 
 void Plane::Transform(const Matrix3& transform)
 {
-    Define(Matrix4(transform).Inverse().Transpose() * ToVector4());
+    *this = Transformed(transform);
 }
 
 void Plane::Transform(const Matrix3x4& transform)
 {
-    Define(transform.ToMatrix4().Inverse().Transpose() * ToVector4());
+    *this = Transformed(transform);
 }
 
 void Plane::Transform(const Matrix4& transform)
 {
-    Define(transform.Inverse().Transpose() * ToVector4());
+    *this = Transformed(transform);
 }
 
 Matrix3x4 Plane::ReflectionMatrix() const
@@ -52,17 +52,19 @@ Matrix3x4 Plane::ReflectionMatrix() const
 
 Plane Plane::Transformed(const Matrix3& transform) const
 {
-    return Plane(Matrix4(transform).Inverse().Transpose() * ToVector4());
+    return Transformed(Matrix4(transform));
 }
 
 Plane Plane::Transformed(const Matrix3x4& transform) const
 {
-    return Plane(transform.ToMatrix4().Inverse().Transpose() * ToVector4());
+    return Transformed(transform.ToMatrix4());
 }
 
 Plane Plane::Transformed(const Matrix4& transform) const
 {
-    return Plane(transform.Inverse().Transpose() * ToVector4());
+    const Vector4 plane = transform.Inverse().Transpose() * ToVector4();
+    const float length = Vector3(plane.x_, plane.y_, plane.z_).Length();
+    return Plane(length > 0.0f ? plane * (1.0f / length) : plane);
 }
 
 Ray Plane::Intersect(const Plane& other) const

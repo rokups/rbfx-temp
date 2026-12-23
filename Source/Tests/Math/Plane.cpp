@@ -75,3 +75,17 @@ TEST_CASE("Three planes intersect")
         CHECK(point.Equals(data.point_, 1e-6f));
     }
 }
+
+TEST_CASE("Transformed plane keeps a unit normal")
+{
+    const Plane plane{Vector3::UP, Vector3{0.0f, 1.0f, 0.0f}};
+    const Matrix3x4 transform{Vector3::ZERO, Quaternion::IDENTITY, 2.0f};
+
+    const Plane result = plane.Transformed(transform);
+    CHECK(result.normal_.Equals(Vector3::UP));
+    CHECK(result.Distance({0.0f, 5.0f, 0.0f}) == Catch::Approx(3.0f));
+
+    Plane inPlace = plane;
+    inPlace.Transform(transform);
+    CHECK(inPlace.ToVector4().Equals(result.ToVector4()));
+}
