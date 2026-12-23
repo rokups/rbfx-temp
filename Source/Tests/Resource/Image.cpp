@@ -318,4 +318,20 @@ TEST_CASE("KTX and PVR data must hold all mip levels")
     CHECK_FALSE(load(pvr));
 }
 
+TEST_CASE("Image is resampled to one pixel")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Image image(context);
+    REQUIRE(image.SetSize(4, 4, 4));
+    image.Clear(Color::RED);
+
+    Image target(context);
+    REQUIRE(target.SetSize(2, 2, 4));
+    REQUIRE(target.SetSubimage(&image, {0, 0, 1, 1}));
+    CHECK(target.GetPixel(0, 0) == Color::RED);
+
+    REQUIRE(image.Resize(1, 1));
+    CHECK(image.GetPixel(0, 0) == Color::RED);
+}
+
 } // namespace Tests

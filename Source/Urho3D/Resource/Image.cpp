@@ -1136,8 +1136,8 @@ bool Image::Resize(int width, int height)
         for (int x = 0; x < width; ++x)
         {
             // Calculate float coordinates between 0 - 1 for resampling
-            float xF = (width_ > 1) ? (float)x / (float)(width - 1) : 0.0f;
-            float yF = (height_ > 1) ? (float)y / (float)(height - 1) : 0.0f;
+            float xF = (width > 1) ? (float)x / (float)(width - 1) : 0.0f;
+            float yF = (height > 1) ? (float)y / (float)(height - 1) : 0.0f;
             unsigned uintColor = GetPixelBilinear(xF, yF).ToUInt();
             unsigned char* dest = newData.get() + (y * width + x) * components_;
             auto* src = (unsigned char*)&uintColor;
@@ -2130,8 +2130,8 @@ bool Image::SetSubimage(const Image* image, const IntRect& rect)
             for (int x = 0; x < destWidth; ++x)
             {
                 // Calculate float coordinates between 0 - 1 for resampling
-                const float xF = (image->width_ > 1) ? static_cast<float>(x) / (destWidth - 1) : 0.0f;
-                const float yF = (image->height_ > 1) ? static_cast<float>(y) / (destHeight - 1) : 0.0f;
+                const float xF = (destWidth > 1) ? static_cast<float>(x) / (destWidth - 1) : 0.0f;
+                const float yF = (destHeight > 1) ? static_cast<float>(y) / (destHeight - 1) : 0.0f;
                 const unsigned uintColor = image->GetPixelBilinear(xF, yF).ToUInt();
 
                 memcpy(dest, reinterpret_cast<const unsigned char*>(&uintColor), components_);
