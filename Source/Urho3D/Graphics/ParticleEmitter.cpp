@@ -62,7 +62,7 @@ void ParticleEmitter::RegisterObject(Context* context)
     URHO3D_COPY_BASE_ATTRIBUTES(Drawable);
     URHO3D_MIXED_ACCESSOR_ATTRIBUTE("Particles", GetParticlesAttr, SetParticlesAttr, VariantVector, Variant::emptyVariantVector,
         AM_DEFAULT | AM_NOEDIT);
-    URHO3D_MIXED_ACCESSOR_ATTRIBUTE("Billboards", GetParticleBillboardsAttr, SetBillboardsAttr, VariantVector, Variant::emptyVariantVector,
+    URHO3D_MIXED_ACCESSOR_ATTRIBUTE("Billboards", GetParticleBillboardsAttr, SetParticleBillboardsAttr, VariantVector, Variant::emptyVariantVector,
         AM_DEFAULT | AM_NOEDIT);
     URHO3D_ATTRIBUTE("Serialize Particles", bool, serializeParticles_, true, AM_DEFAULT);
 }
@@ -345,7 +345,8 @@ void ParticleEmitter::SetParticlesAttr(const VariantVector& value)
 {
     unsigned index = 0;
     const unsigned numParticles = index < value.size() ? value[index++].GetUInt() : 0;
-    SetNumParticles(ea::min(numParticles, MAX_SERIALIZED_BILLBOARDS));
+    // The effect can change after the scene is saved, so its count wins
+    SetNumParticles(effect_ ? effect_->GetNumParticles() : ea::min(numParticles, MAX_SERIALIZED_BILLBOARDS));
 
     for (auto i = particles_.begin(); i != particles_.end() && index + 8 <= value.size(); ++i)
     {
@@ -383,6 +384,12 @@ VariantVector ParticleEmitter::GetParticlesAttr() const
         ret.push_back(i->texIndex_);
     }
     return ret;
+}
+
+void ParticleEmitter::SetParticleBillboardsAttr(const VariantVector& value)
+{
+    SetBillboardsAttr(value);
+    SetNumBillboards(particles_.size());
 }
 
 VariantVector ParticleEmitter::GetParticleBillboardsAttr() const

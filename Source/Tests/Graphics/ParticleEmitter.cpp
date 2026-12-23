@@ -79,3 +79,20 @@ TEST_CASE("ParticleEmitter skips the frames that a long time step passes")
     CHECK(billboard->color_ == Color::BLUE);
     CHECK(billboard->uv_ == Rect::POSITIVE);
 }
+
+TEST_CASE("ParticleEmitter uses the particle count of the effect for saved particles")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto effect = MakeShared<ParticleEffect>(context);
+    effect->SetNumParticles(5);
+
+    auto node = MakeShared<Node>(context);
+    auto emitter = node->CreateComponent<ParticleEmitter>();
+    emitter->SetEffect(effect);
+
+    emitter->SetAttribute("Particles", VariantVector{20});
+    emitter->SetAttribute("Billboards", VariantVector{20});
+
+    CHECK(emitter->GetNumParticles() == 5);
+    CHECK(emitter->GetNumBillboards() == 5);
+}
