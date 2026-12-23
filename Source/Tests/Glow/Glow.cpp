@@ -385,4 +385,20 @@ TEST_CASE("Light bake keeps the old probe data until the new data exists")
     fileSystem->RemoveDir(directory, true);
 }
 
+TEST_CASE("Geometry preprocessing moves the position along the ray that hit")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    // Only the ray to +X hits, and it is not the last of the four rays
+    auto wall = AddQuad(scene, {0.05f, 0.0f, 0.0f}, Vector3::RIGHT, Vector2::ONE);
+
+    LightmapChartGeometryBuffer geometryBuffer = CreateTexel(Vector3::ZERO, Vector3::FORWARD);
+    GeometryBufferPreprocessSettings settings;
+    settings.constPositionBackfaceBias_ = 0.1f;
+    PreprocessGeometryBuffer(geometryBuffer, *CreateScene(scene, {wall}), {M_MAX_UNSIGNED, 0}, settings);
+    CHECK(geometryBuffer.positions_[0].x_ > 0.05f);
+    CHECK(geometryBuffer.positions_[0].y_ == 0.0f);
+    CHECK(geometryBuffer.positions_[0].z_ == 0.0f);
+}
+
 #endif

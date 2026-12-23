@@ -997,6 +997,7 @@ void PreprocessGeometryBuffer(LightmapChartGeometryBuffer& geometryBuffer,
             // Find closest backface hit
             float closestHitDistance = M_LARGE_VALUE;
             Vector3 closestHitDirection;
+            Vector3 closestHitOrigin;
 
             for (unsigned i = 0; i < NumSamples; ++i)
             {
@@ -1031,6 +1032,7 @@ void PreprocessGeometryBuffer(LightmapChartGeometryBuffer& geometryBuffer,
                 {
                     closestHitDistance = rayHit.ray.tfar;
                     closestHitDirection = rayDirection;
+                    closestHitOrigin = {rayHit.ray.org_x, rayHit.ray.org_y, rayHit.ray.org_z};
                 }
             }
 
@@ -1040,8 +1042,7 @@ void PreprocessGeometryBuffer(LightmapChartGeometryBuffer& geometryBuffer,
 
             if (closestHitDistance != M_LARGE_VALUE)
             {
-                mutablePosition = { rayHit.ray.org_x, rayHit.ray.org_y, rayHit.ray.org_z };
-                mutablePosition += closestHitDirection * offset;
+                mutablePosition = closestHitOrigin + closestHitDirection * offset;
             }
         }
     });
