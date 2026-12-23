@@ -405,8 +405,11 @@ bool Animation::Save(Serializer& dest) const
         {
             for (unsigned j = 0; j < track.keyFrames_.size(); ++j)
             {
-                dest.WriteVariantData(track.inTangents_[j].GetType() == trackType ? track.inTangents_[j] : defaultValue);
-                dest.WriteVariantData(track.outTangents_[j].GetType() == trackType ? track.outTangents_[j] : defaultValue);
+                // Tangents can be missing, for example if only keyframes are added
+                const bool hasIn = j < track.inTangents_.size() && track.inTangents_[j].GetType() == trackType;
+                const bool hasOut = j < track.outTangents_.size() && track.outTangents_[j].GetType() == trackType;
+                dest.WriteVariantData(hasIn ? track.inTangents_[j] : defaultValue);
+                dest.WriteVariantData(hasOut ? track.outTangents_[j] : defaultValue);
             }
         }
     }

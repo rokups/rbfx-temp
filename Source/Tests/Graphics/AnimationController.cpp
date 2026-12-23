@@ -166,3 +166,21 @@ TEST_CASE("Animation loaded from XML has a name hash and no old metadata")
     REQUIRE(animation->GetAnimationNameHash() == StringHash("Walk"));
     REQUIRE_FALSE(animation->HasMetadata());
 }
+
+TEST_CASE("Animation with missing spline tangents is saved")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animation = MakeShared<Animation>(context);
+    VariantAnimationTrack* track = animation->CreateVariantTrack("@/Position");
+    track->type_ = VAR_FLOAT;
+    track->interpolation_ = KeyFrameInterpolation::TangentSpline;
+    track->AddKeyFrame({0.0f, 1.0f});
+    track->AddKeyFrame({1.0f, 2.0f});
+
+    VectorBuffer buffer;
+    REQUIRE(animation->Save(buffer));
+    buffer.Seek(0);
+    auto loaded = MakeShared<Animation>(context);
+    REQUIRE(loaded->Load(buffer));
+    REQUIRE(loaded->GetVariantTrack(ea::string("@/Position"))->inTangents_.size() == 2);
+}
