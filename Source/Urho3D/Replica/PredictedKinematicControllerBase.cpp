@@ -248,7 +248,17 @@ void PredictedKinematicControllerBase::ReadPayload(PredictedKinematicControllerF
         payload.walkVelocity_ *= maxWalkSpeed_ / payload.walkVelocity_.Length();
 
     payload.needJump_ = src.ReadBool();
-    payload.rotation_ = src.ReadQuaternion();
+    // Zero, huge and not finite values are not usable: Normalized() is not accurate for huge values
+    const Quaternion rotation = src.ReadQuaternion();
+    const float lengthSquared = rotation.LengthSquared();
+    const bool isValidRotation = lengthSquared > M_EPSILON && lengthSquared < M_LARGE_VALUE;
+    // Keep a unit value as it is: Normalized() changes its bits, then server and client differ
+    if (!isValidRotation)
+        payload.rotation_ = Quaternion::IDENTITY;
+    else if (Equals(lengthSquared, 1.0f, M_LARGE_EPSILON))
+        payload.rotation_ = rotation;
+    else
+        payload.rotation_ = rotation.Normalized();
 }
 
 } // namespace Urho3D

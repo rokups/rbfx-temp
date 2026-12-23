@@ -87,6 +87,25 @@ TEST_CASE("Server does not trust the client input of the kinematic controller")
     CHECK(ReadClientInput(*controller, velocity, Quaternion::IDENTITY).walkVelocity_ == Vector3{0.0f, 0.0f, 2.0f});
 }
 
+TEST_CASE("Server normalizes the client rotation of the kinematic controller")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto controller = MakeShared<TestController>(context);
+
+    const auto readRotation = [&](const Quaternion& rotation)
+    { return ReadClientInput(*controller, Vector3::ZERO, rotation).rotation_; };
+
+    CHECK(readRotation({0.0f, 0.0f, 0.0f, 0.0f}) == Quaternion::IDENTITY);
+    CHECK(readRotation({NAN, 0.0f, 0.0f, 0.0f}) == Quaternion::IDENTITY);
+    CHECK(readRotation({M_INFINITY, 0.0f, 0.0f, 0.0f}) == Quaternion::IDENTITY);
+    CHECK(readRotation({0.0f, 2.0f, 0.0f, 0.0f}) == Quaternion{0.0f, 1.0f, 0.0f, 0.0f});
+    CHECK(readRotation({0.0f, 1e17f, 0.0f, 0.0f}) == Quaternion::IDENTITY);
+
+    // Values near the limits still become unit quaternions
+    CHECK(readRotation({0.0f, 9999.0f, 0.0f, 0.0f}).LengthSquared() == Catch::Approx(1.0f));
+    CHECK(readRotation({0.0f, 0.0011f, 0.0f, 0.0f}).LengthSquared() == Catch::Approx(1.0f));
+}
+
 TEST_CASE("Client input quality is evaluated")
 {
     ClientInputStatistics stats(10, 8);
