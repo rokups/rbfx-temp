@@ -279,6 +279,40 @@ TEST_CASE("Skeletal model is constructed and desconstructed")
     }
 }
 
+TEST_CASE("Geometry bone mappings survive model import and export")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = Tests::CreateSkinnedQuad_Model(context);
+
+    // More bones than one UBYTE4 index and one draw call can address
+    ea::vector<BoneView> bones = modelView->GetBones();
+    bones.resize(300, bones.back());
+    modelView->SetBones(bones);
+
+    GeometryView& geometry = modelView->GetGeometries()[0];
+    geometry.boneMapping_ = {299, 1};
+    for (ModelVertex& vertex : geometry.lods_[0].vertices_)
+    {
+        // Unused slots return as the first bone of the mapping
+        vertex.blendIndices_ = {299.0f, 1.0f, 299.0f, 299.0f};
+        vertex.blendWeights_ = {0.2f, 0.8f, 0.0f, 0.0f};
+    }
+
+    const auto model = modelView->ExportModel();
+    REQUIRE(model->GetGeometryBoneMappings()[0] == ea::vector<unsigned>{299, 1});
+
+    VectorBuffer modelData;
+    REQUIRE(model->Save(modelData));
+    modelData.Seek(0);
+    auto loadedModel = MakeShared<Model>(context);
+    REQUIRE(loadedModel->Load(modelData));
+    REQUIRE(loadedModel->GetGeometryBoneMappings() == model->GetGeometryBoneMappings());
+
+    auto secondModelView = MakeShared<ModelView>(context);
+    REQUIRE(secondModelView->ImportModel(loadedModel));
+    CHECK(modelView->GetGeometries() == secondModelView->GetGeometries());
+}
+
 TEST_CASE("Model with morphs is constructed and desconstructed")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

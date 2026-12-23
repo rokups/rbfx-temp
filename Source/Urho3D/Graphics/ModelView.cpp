@@ -389,6 +389,38 @@ void CreateGeometryBufferBuilders(const ea::vector<GeometryView>& geometries,
     }
 }
 
+/// Replace skeleton bone indices with indices in the bone mapping of the geometry.
+ea::vector<GeometryView> ToLocalBoneIndices(ea::vector<GeometryView> geometries)
+{
+    for (GeometryView& geometry : geometries)
+    {
+        ea::vector<unsigned>& mapping = geometry.boneMapping_;
+        if (mapping.empty())
+            continue;
+
+        for (GeometryLODView& lod : geometry.lods_)
+        {
+            for (ModelVertex& vertex : lod.vertices_)
+            {
+                for (unsigned i = 0; i < ModelVertex::MaxBones; ++i)
+                {
+                    const auto boneIndex = static_cast<unsigned>(RoundToInt(vertex.blendIndices_[i]));
+                    const bool isUsed = vertex.blendWeights_[i] > 0.0f;
+                    unsigned localIndex = mapping.index_of(boneIndex);
+                    if (localIndex >= mapping.size())
+                    {
+                        localIndex = isUsed ? mapping.size() : 0;
+                        if (isUsed)
+                            mapping.push_back(boneIndex);
+                    }
+                    vertex.blendIndices_[i] = static_cast<float>(localIndex);
+                }
+            }
+        }
+    }
+    return geometries;
+}
+
 ea::vector<unsigned> GetExportedGeometries(const ea::vector<GeometryView>& geometries)
 {
     ea::vector<unsigned> result;
@@ -721,7 +753,8 @@ bool GeometryLODView::operator ==(const GeometryLODView& rhs) const
 bool GeometryView::operator ==(const GeometryView& rhs) const
 {
     return lods_ == rhs.lods_
-        && material_ == rhs.material_;
+        && material_ == rhs.material_
+        && boneMapping_ == rhs.boneMapping_;
 }
 
 void BoneView::SetInitialTransform(const Vector3& position, const Quaternion& rotation, const Vector3& scale)
@@ -1140,11 +1173,15 @@ bool ModelView::ImportModel(const Model* model)
 
     // Read geometries
     const unsigned numGeometries = modelGeometries.size();
+    const auto& boneMappings = model->GetGeometryBoneMappings();
     geometries_.resize(numGeometries);
     for (unsigned geometryIndex = 0; geometryIndex < numGeometries; ++geometryIndex)
     {
         const unsigned numLods = modelGeometries[geometryIndex].size();
         geometries_[geometryIndex].lods_.resize(numLods);
+        if (geometryIndex < boneMappings.size())
+            geometries_[geometryIndex].boneMapping_ = boneMappings[geometryIndex];
+        const auto& boneMapping = geometries_[geometryIndex].boneMapping_;
         for (unsigned lodIndex = 0; lodIndex < numLods; ++lodIndex)
         {
             const Geometry* modelGeometry = modelGeometries[geometryIndex][lodIndex];
@@ -1268,6 +1305,19 @@ bool ModelView::ImportModel(const Model* model)
             ea::erase_if(geometry.morphs_,
                 [](const auto& elem) { return elem.second.empty(); });
 
+            if (!boneMapping.empty())
+            {
+                for (ModelVertex& vertex : geometry.vertices_)
+                {
+                    for (unsigned i = 0; i < ModelVertex::MaxBones; ++i)
+                    {
+                        const auto localIndex = static_cast<unsigned>(RoundToInt(vertex.blendIndices_[i]));
+                        if (localIndex < boneMapping.size())
+                            vertex.blendIndices_[i] = static_cast<float>(boneMapping[localIndex]);
+                    }
+                }
+            }
+
             geometries_[geometryIndex].lods_[lodIndex] = ea::move(geometry);
         }
     }
@@ -1316,11 +1366,13 @@ void ModelView::ExportModel(Model* model, ModelViewExportFlags flags) const
 {
     const bool inplace = flags.Test(ModelViewExportFlag::Inplace);
 
+    const ea::vector<GeometryView> geometries = ToLocalBoneIndices(geometries_);
+
     // Prepare buffer layout
     ea::vector<VertexBufferBuilder> vertexBufferBuilders;
     IndexBufferBuilder indexBufferBuilder;
     GeometryRangeMap geometryRanges;
-    CreateGeometryBufferBuilders(geometries_, vertexBufferBuilders, indexBufferBuilder, geometryRanges, inplace);
+    CreateGeometryBufferBuilders(geometries, vertexBufferBuilders, indexBufferBuilder, geometryRanges, inplace);
 
     // Create buffers or connect to existing buffers
     if (inplace)
@@ -1407,12 +1459,18 @@ void ModelView::ExportModel(Model* model, ModelViewExportFlags flags) const
     model->SetMorphs(morphs);
 
     // Write geometries
-    const auto exportedGeometries = GetExportedGeometries(geometries_);
+    const auto exportedGeometries = GetExportedGeometries(geometries);
     const unsigned numGeometries = exportedGeometries.size();
     model->SetNumGeometries(numGeometries);
+
+    ea::vector<ea::vector<unsigned>> boneMappings(numGeometries);
+    for (unsigned geometryIndex = 0; geometryIndex < numGeometries; ++geometryIndex)
+        boneMappings[geometryIndex] = geometries[exportedGeometries[geometryIndex]].boneMapping_;
+    model->SetGeometryBoneMappings(boneMappings);
+
     for (unsigned geometryIndex = 0; geometryIndex < numGeometries; ++geometryIndex)
     {
-        const GeometryView& sourceGeometry = geometries_[exportedGeometries[geometryIndex]];
+        const GeometryView& sourceGeometry = geometries[exportedGeometries[geometryIndex]];
         if (sourceGeometry.lods_.empty())
             continue;
 

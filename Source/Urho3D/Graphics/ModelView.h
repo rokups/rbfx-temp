@@ -215,6 +215,9 @@ struct URHO3D_API GeometryView
     ea::string material_;
     /// Whether this geometry should be exported to Model.
     bool exported_{true};
+    /// Bones used by this geometry. If not empty, exported vertices index into this list.
+    /// Blend indices of the vertices in this view are always indices of skeleton bones.
+    ea::vector<unsigned> boneMapping_;
 
     /// Calculate number of morphs in the model.
     unsigned CalculateNumMorphs() const;
