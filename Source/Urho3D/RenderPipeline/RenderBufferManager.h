@@ -28,6 +28,7 @@ struct DrawQuadParams
     Vector4 clipToUVOffsetAndScale_;
     Vector2 invInputSize_;
     bool bindSecondaryColorToDiffuse_{};
+    unsigned stencilRef_{};
     ea::span<const ShaderResourceDesc> resources_;
     ea::span<const ShaderParameterDesc> parameters_;
 };

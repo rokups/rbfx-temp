@@ -107,6 +107,7 @@ GraphicsPipelineStateDesc GetClearPipelineStateDesc(Graphics* graphics, ClearTar
     desc.colorWriteEnabled_ = flags.Test(CLEAR_COLOR);
     desc.blendMode_ = BLEND_REPLACE;
     desc.depthWriteEnabled_ = flags.Test(CLEAR_DEPTH);
+    desc.stencilTestEnabled_ = flags.Test(CLEAR_STENCIL);
     desc.stencilWriteMask_ = flags.Test(CLEAR_STENCIL) ? 0xff : 0x00;
     desc.stencilOperationOnPassed_ = OP_REF;
 
@@ -289,7 +290,11 @@ void RenderBufferManager::ClearOutputRect(const IntRect& viewportRect, ClearTarg
             {"Color", color},
             {"Depth", isOpenGL ? (depth * 2.0 - 1.0) : depth},
         };
-        DrawViewportQuad("Clear output subregion", clearPipelineState_[flags.AsInteger()], {}, params);
+        DrawQuadParams quadParams;
+        quadParams.pipelineStateId_ = clearPipelineState_[flags.AsInteger()];
+        quadParams.parameters_ = params;
+        quadParams.stencilRef_ = stencil;
+        DrawQuad("Clear output subregion", quadParams);
     }
 }
 
@@ -314,7 +319,6 @@ StaticPipelineStateId RenderBufferManager::CreateQuadPipelineState(GraphicsPipel
     Geometry* quadGeometry = renderer_->GetQuadGeometry();
 
     InitializeInputLayoutAndPrimitiveType(desc, quadGeometry);
-    desc.colorWriteEnabled_ = true;
 
     return pipelineStates_.CreateState(desc);
 }
@@ -327,6 +331,7 @@ StaticPipelineStateId RenderBufferManager::CreateQuadPipelineState(BlendMode ble
 
     GraphicsPipelineStateDesc desc;
     desc.debugName_ = Format("Quad with {}({})", shaderName, defines);
+    desc.colorWriteEnabled_ = true;
     desc.blendMode_ = blendMode;
     desc.vertexShader_ = graphics_->GetShader(VS, shaderName, defines);
     desc.pixelShader_ = graphics_->GetShader(PS, shaderName, defines);
@@ -363,6 +368,7 @@ void RenderBufferManager::DrawQuad(ea::string_view debugComment, const DrawQuadP
 
     drawQueue_->Reset();
     drawQueue_->SetPipelineState(pipelineState);
+    drawQueue_->SetStencilRef(params.stencilRef_);
 
     if (drawQueue_->BeginShaderParameterGroup(SP_FRAME))
     {
