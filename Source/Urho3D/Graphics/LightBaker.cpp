@@ -66,7 +66,8 @@ LightBaker::LightBaker(Context* context) :
 
 LightBaker::~LightBaker()
 {
-    if (state_ != InternalState::NotStarted)
+    // The task data does not exist while the bake is only scheduled
+    if (taskData_)
     {
         taskData_->stopToken_.Stop();
         task_.wait();
@@ -179,6 +180,7 @@ void LightBaker::Update()
 #if URHO3D_GLOW
         if (!UpdateSettings())
         {
+            state_ = InternalState::NotStarted;
             return;
         }
 
