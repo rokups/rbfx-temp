@@ -209,7 +209,8 @@ void SerializablePrefab::Export(Serializable* serializable, PrefabLoadFlags flag
     const ObjectReflection* reflection = serializable->GetReflection();
     if (!reflection)
     {
-        URHO3D_LOGERROR("Serializable '{}' is not reflected and cannot be serialized", reflection->GetTypeName());
+        URHO3D_LOGERROR("Serializable '{}' is not reflected and cannot be serialized",
+            !typeName_.empty() ? typeName_ : typeNameHash_.ToString());
         return;
     }
 
