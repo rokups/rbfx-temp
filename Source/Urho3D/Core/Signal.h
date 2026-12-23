@@ -60,7 +60,7 @@ struct PrioritySignalSubscription : public SignalSubscription<Handler>
     /// Compare subscriptions. Higher priority goes before.
     bool operator<(const PrioritySignalSubscription<Handler, Priority>& rhs) const
     {
-        return !(priority_ < rhs.priority_);
+        return rhs.priority_ < priority_;
     }
 };
 

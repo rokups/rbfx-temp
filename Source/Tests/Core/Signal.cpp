@@ -49,3 +49,16 @@ TEST_CASE("Signal handler can subscribe to the same signal")
     signal(nullptr);
     REQUIRE(calls == ea::vector<int>(100, 2));
 }
+
+TEST_CASE("PrioritySignal calls equal priorities in subscription order")
+{
+    auto receiver = MakeShared<RefCounted>();
+    PrioritySignal<void()> signal;
+
+    ea::vector<int> calls;
+    for (const auto& [priority, value] : {ea::make_pair(0, 2), ea::make_pair(1, 1), ea::make_pair(0, 3)})
+        signal.Subscribe(receiver.Get(), priority, [&, value = value](RefCounted*) { calls.push_back(value); });
+
+    signal(nullptr);
+    REQUIRE(calls == ea::vector<int>{1, 2, 3});
+}
