@@ -45,6 +45,9 @@ ea::optional<ea::string> GetMappedBoneName(
 
 float GetBaseScale(const Skeleton& skeleton)
 {
+    if (skeleton.GetBonesOrder().empty())
+        return 0.0f;
+
     const unsigned boneIndex = skeleton.GetBonesOrder().front();
     return skeleton.GetBones()[boneIndex].initialPosition_.Length();
 }
