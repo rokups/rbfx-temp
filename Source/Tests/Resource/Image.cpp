@@ -103,6 +103,19 @@ TEST_CASE("DX10 RGBA8 DDS image is loaded")
     CHECK(decompressed->GetPixelInt(1, 0) == 0x07060504);
 }
 
+TEST_CASE("Volume DDS image is decompressed with all slices")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Image image(context);
+    VectorBuffer buffer = MakeDDS(2, 2, 4, false);
+
+    REQUIRE(image.BeginLoad(buffer));
+    const auto decompressed = image.GetDecompressedImage();
+    REQUIRE(decompressed);
+    REQUIRE(decompressed->GetSize() == IntVector3{2, 2, 4});
+    CHECK(decompressed->GetPixelInt(0, 0, 3) == 0x33323130);
+}
+
 TEST_CASE("DXT, ETC and PVRTC images are decompressed")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

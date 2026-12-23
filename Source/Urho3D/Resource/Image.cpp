@@ -1564,28 +1564,31 @@ SharedPtr<Image> Image::GetNextLevel() const
     {
         for (int z = 0; z < depthOut; ++z)
         {
+            // Clamp the source offsets, a dimension can be 1
             const unsigned char* inOuter = &pixelDataIn[(z * 2) * width_ * height_ * components_];
-            const unsigned char* inInner = &pixelDataIn[(z * 2 + 1) * width_ * height_ * components_];
+            const unsigned char* inInner = &pixelDataIn[ea::min(z * 2 + 1, depth_ - 1) * width_ * height_ * components_];
 
             for (int y = 0; y < heightOut; ++y)
             {
+                const int lowerY = ea::min(y * 2 + 1, height_ - 1);
                 const unsigned char* inOuterUpper = &inOuter[(y * 2) * width_ * components_];
-                const unsigned char* inOuterLower = &inOuter[(y * 2 + 1) * width_ * components_];
+                const unsigned char* inOuterLower = &inOuter[lowerY * width_ * components_];
                 const unsigned char* inInnerUpper = &inInner[(y * 2) * width_ * components_];
-                const unsigned char* inInnerLower = &inInner[(y * 2 + 1) * width_ * components_];
+                const unsigned char* inInnerLower = &inInner[lowerY * width_ * components_];
                 unsigned char* out = &pixelDataOut[(z * widthOut * heightOut + y * widthOut) * components_];
 
-                for (int x = 0; x < widthOut; x += 2)
+                for (int x = 0; x < widthOut; ++x)
                 {
+                    const int rightX = ea::min(x * 2 + 1, width_ - 1);
                     const ea::array<const unsigned char*, 8> inputs{{
                         &inOuterUpper[(x * 2) * components_],
-                        &inOuterUpper[(x * 2 + 1) * components_],
+                        &inOuterUpper[rightX * components_],
                         &inOuterLower[(x * 2) * components_],
-                        &inOuterLower[(x * 2 + 1) * components_],
+                        &inOuterLower[rightX * components_],
                         &inInnerUpper[(x * 2) * components_],
-                        &inInnerUpper[(x * 2 + 1) * components_],
+                        &inInnerUpper[rightX * components_],
                         &inInnerLower[(x * 2) * components_],
-                        &inInnerLower[(x * 2 + 1) * components_],
+                        &inInnerLower[rightX * components_],
                     }};
                     CalculateNextLevelColor<8>(&out[x * components_], inputs, components_, mipParams_);
                 }
