@@ -205,4 +205,24 @@ TEST_CASE("Cube from one image reloads when the image changes")
     resourceCache->ReleaseResource<ImageCube>("memory://cube/cube.xml", true);
 }
 
+TEST_CASE("Cube with fewer than six faces fails to load")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    Image image(context);
+    REQUIRE(image.SetSize(1, 1, 4));
+    VectorBuffer png;
+    REQUIRE(image.Save(png));
+
+    const auto resourceCache = context->GetSubsystem<ResourceCache>();
+    auto mountPoint = MakeShared<MountedExternalMemory>(context, "memory");
+    const MountPointGuard mountPointGuard(mountPoint);
+    mountPoint->LinkMemory("faces/image.png", MemoryBuffer(png.GetBuffer()));
+    const ea::string xml = "<cubemap><face name=\"memory://faces/image.png\"/></cubemap>";
+
+    ImageCube cube(context);
+    MemoryBuffer source(xml);
+    CHECK_FALSE(cube.Load(source));
+}
+
 } // namespace Tests

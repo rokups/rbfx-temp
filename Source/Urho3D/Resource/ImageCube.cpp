@@ -176,6 +176,13 @@ bool ImageCube::BeginLoad(Deserializer& source)
         }
     }
 
+    // Spherical harmonics and textures read all six faces
+    if (faceImages_.size() < MAX_CUBEMAP_FACES || ea::count(faceImages_.begin(), faceImages_.end(), nullptr) != 0)
+    {
+        URHO3D_LOGERROR("Cube map " + GetName() + " does not have six face images");
+        return false;
+    }
+
     // Precalculate mip levels if async loading
     if (GetAsyncLoadState() == ASYNC_LOADING)
     {
