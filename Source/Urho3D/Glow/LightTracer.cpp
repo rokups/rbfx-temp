@@ -500,7 +500,10 @@ struct LightProbeDirectTracingKernel
     unsigned GetNumSamples() const { return numSamples_; }
 
     /// Return geometry mask to use.
-    unsigned GetGeometryMask() const { return RaytracerScene::PrimaryLODGeometry; }
+    unsigned GetGeometryMask() const
+    {
+        return RaytracerScene::PrimaryLODGeometry | RaytracerScene::DirectShadowOnlyGeometry;
+    }
 
     /// Return ray intersect context.
     DirectTracingContextForLightProbes GetRayContext()

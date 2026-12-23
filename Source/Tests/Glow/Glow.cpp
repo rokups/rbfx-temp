@@ -11,6 +11,7 @@
 
 #include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
+#include <Urho3D/Glow/BakedSceneChunk.h>
 #include <Urho3D/Graphics/Texture2D.h>
 #include <Urho3D/RenderPipeline/ShaderConsts.h>
 #include <Urho3D/Glow/LightmapUVGenerator.h>
@@ -299,6 +300,23 @@ TEST_CASE("Ignored LOD levels do not reduce the light")
     const BakedLight light = CreateDirectionalLight(Vector3::BACK);
     const Vector3 position{0.3f, 0.1f, 0.0f};
     CHECK(BakeTexel(*CreateScene(scene, {quad}), position, light).x_ == Catch::Approx(0.5f));
+}
+
+TEST_CASE("Direct-shadow-only geometry shadows light probes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto occluder = AddQuad(scene, {0.0f, 0.0f, 1.0f}, Vector3::BACK, {4.0f, 4.0f});
+    occluder->SetBakeLightmap(false);
+
+    LightProbeCollectionForBaking collection;
+    collection.worldPositions_ = {Vector3{0.3f, 0.1f, 0.0f}};
+    collection.lightMasks_ = {M_MAX_UNSIGNED};
+    LightProbeCollectionBakedData bakedData;
+    bakedData.Resize(1);
+    const BakedLight light = CreateDirectionalLight(Vector3::BACK);
+    BakeDirectLightForLightProbes(bakedData, collection, *CreateScene(scene, {occluder}), light, {});
+    CHECK(bakedData.sphericalHarmonics_[0].Evaluate(Vector3::FORWARD) == Vector3::ZERO);
 }
 
 #endif
