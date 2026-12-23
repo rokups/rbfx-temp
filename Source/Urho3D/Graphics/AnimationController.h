@@ -255,7 +255,7 @@ private:
     ea::vector<AnimationInstance> tempAnimations_;
 
     /// Triggers to be fired. Processed all at once due to possible side effects.
-    ea::vector<ea::pair<Animation*, const AnimationTriggerPoint*>> pendingTriggers_;
+    ea::vector<ea::pair<SharedPtr<Animation>, AnimationTriggerPoint>> pendingTriggers_;
     /// Revision that tracks substantial updates of animation state.
     unsigned revision_{};
 

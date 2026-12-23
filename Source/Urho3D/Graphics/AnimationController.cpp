@@ -476,6 +476,9 @@ void AnimationController::Update(float timeStep)
 
     // Node and attribute animations need to be applied manually
     CommitNodeAndAttributeAnimations();
+
+    // Handlers may remove this component, so send the events last
+    SendTriggerEvents();
 }
 
 const AnimationParameters& AnimationController::GetAnimationParameters(unsigned index) const
@@ -525,16 +528,24 @@ void AnimationController::CommitNodeAndAttributeAnimations()
 
 void AnimationController::SendTriggerEvents()
 {
-    for (const auto& [animation, trigger] : pendingTriggers_)
+    // Handlers may update or remove this component
+    const auto triggers = ea::move(pendingTriggers_);
+    pendingTriggers_.clear();
+
+    const WeakPtr<AnimationController> self{this};
+    for (const auto& [animation, trigger] : triggers)
     {
+        if (!self || !node_)
+            break;
+
         using namespace AnimationTrigger;
 
         VariantMap& eventData = node_->GetEventDataMap();
         eventData[P_NODE] = node_;
-        eventData[P_ANIMATION] = animation;
+        eventData[P_ANIMATION] = animation.Get();
         eventData[P_NAME] = animation->GetAnimationName();
-        eventData[P_TIME] = trigger->time_;
-        eventData[P_DATA] = trigger->data_;
+        eventData[P_TIME] = trigger.time_;
+        eventData[P_DATA] = trigger.data_;
 
         node_->SendEvent(E_ANIMATIONTRIGGER, eventData);
     }
@@ -1133,7 +1144,7 @@ ea::optional<float> AnimationController::UpdateInstanceTime(AnimationParameters&
         for (const AnimationTriggerPoint& trigger : animation->GetTriggers())
         {
             if (delta.ContainsExcludingBegin(ea::min(trigger.time_, length)))
-                pendingTriggers_.emplace_back(animation, &trigger);
+                pendingTriggers_.emplace_back(SharedPtr<Animation>(animation), trigger);
         }
     }
 

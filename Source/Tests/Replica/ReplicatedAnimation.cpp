@@ -9,6 +9,7 @@
 
 #include <Urho3D/Graphics/Animation.h>
 #include <Urho3D/Graphics/AnimationController.h>
+#include <Urho3D/Graphics/DrawableEvents.h>
 #include <Urho3D/Network/Network.h>
 #include <Urho3D/Scene/PrefabResource.h>
 #include <Urho3D/Scene/Scene.h>
@@ -136,4 +137,38 @@ TEST_CASE("Animation is synchronized between client and server")
             REQUIRE(clientParams.blendMode_ == ABM_ADDITIVE);
         }
     }
+}
+
+TEST_CASE("Animation trigger handler may remove the replicated node")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    context->GetSubsystem<Network>()->SetUpdateFps(Tests::NetworkSimulator::FramesInSecond);
+
+    auto prefabNode = MakeShared<Node>(context);
+    prefabNode->CreateComponent<AnimationController>();
+    prefabNode->CreateComponent<ReplicatedAnimation>();
+    prefabNode->CreateComponent<ReplicatedAnimation>();
+    auto prefab = Tests::ConvertNodeToPrefab(prefabNode);
+    prefab->SetName("@Tests/ReplicatedAnimation/Trigger.prefab");
+
+    auto animation = CreateTestAnimation1(context);
+    animation->AddTrigger(0.5f, false, 42);
+
+    auto serverScene = MakeShared<Scene>(context);
+    Node* serverNode = Tests::SpawnOnServer<BehaviorNetworkObject>(serverScene, prefab, "Node");
+    serverNode->GetComponent<AnimationController>()->PlayNew(AnimationParameters{animation}.Looped());
+
+    int numTriggers = 0;
+    serverScene->SubscribeToEvent(serverNode, E_ANIMATIONTRIGGER,
+        [&](VariantMap& eventData)
+    {
+        ++numTriggers;
+        static_cast<Node*>(eventData[AnimationTrigger::P_NODE].GetPtr())->Remove();
+    });
+
+    Tests::NetworkSimulator sim(serverScene);
+    sim.SimulateTime(1.0f);
+
+    CHECK(numTriggers == 1);
+    CHECK(!serverScene->GetChild("Node"));
 }

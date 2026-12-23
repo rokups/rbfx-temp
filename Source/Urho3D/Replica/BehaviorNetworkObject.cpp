@@ -440,10 +440,12 @@ void BehaviorNetworkObject::PostUpdate(float replicaTimeStep, float inputTimeSte
 
     if (callbackMask_.Test(NetworkCallbackMask::PostUpdate))
     {
-        for (const auto& connectedBehavior : behaviors_)
+        // A behavior may remove the node, which clears the behaviors and may destroy this object
+        const WeakPtr<BehaviorNetworkObject> self{this};
+        for (unsigned i = 0; self && i < behaviors_.size(); ++i)
         {
-            if (connectedBehavior.callbackMask_.Test(NetworkCallbackMask::PostUpdate))
-                connectedBehavior.component_->PostUpdate(replicaTimeStep, inputTimeStep);
+            if (behaviors_[i].callbackMask_.Test(NetworkCallbackMask::PostUpdate))
+                behaviors_[i].component_->PostUpdate(replicaTimeStep, inputTimeStep);
         }
     }
 }

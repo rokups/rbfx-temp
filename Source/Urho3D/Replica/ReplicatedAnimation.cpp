@@ -294,7 +294,11 @@ void ReplicatedAnimation::PostUpdate(float replicaTimeStep, float inputTimeStep)
         return;
 
     const float timeStep = IsAnimationReplicated() ? replicaTimeStep : inputTimeStep;
+    // Animation trigger handlers may remove the node or this component
+    const WeakPtr<ReplicatedAnimation> self{this};
     animationController_->Update(timeStep);
+    if (!self || !GetNetworkObject())
+        return;
 
     // On server, force updates now because there may be no Viewport.
     NetworkObject* networkObject = GetNetworkObject();

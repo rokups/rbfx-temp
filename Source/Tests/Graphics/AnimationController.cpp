@@ -9,6 +9,7 @@
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/AnimationController.h>
+#include <Urho3D/Graphics/DrawableEvents.h>
 
 TEST_CASE("AnimationController should remove animation on completion")
 {
@@ -25,4 +26,31 @@ TEST_CASE("AnimationController should remove animation on completion")
     Tests::RunFrame(context, length + 1.0f);
 
     CHECK(0 == controller->GetNumAnimations());
+}
+
+TEST_CASE("AnimationController sends trigger events")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto scene = MakeShared<Scene>(context);
+    auto node = scene->CreateChild();
+    auto controller = node->CreateComponent<AnimationController>();
+
+    auto animation = MakeShared<Animation>(context);
+    animation->SetLength(1.0f);
+    animation->AddTrigger(0.5f, false, 42);
+    controller->PlayNew(AnimationParameters{animation}.Looped());
+
+    int numTriggers = 0;
+    scene->SubscribeToEvent(node, E_ANIMATIONTRIGGER,
+        [&](VariantMap& eventData)
+    {
+        CHECK(eventData[AnimationTrigger::P_DATA].GetInt() == 42);
+        ++numTriggers;
+        // Handler may remove the controller
+        node->RemoveComponent<AnimationController>();
+    });
+    Tests::RunFrame(context, 0.75f);
+
+    CHECK(numTriggers == 1);
 }
