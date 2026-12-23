@@ -3,11 +3,16 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 #include "../CommonUtils.h"
+#include "../ModelUtils.h"
+
+#include <Urho3D/Graphics/Model.h>
 
 #if URHO3D_GLOW
 
 #include <Urho3D/Glow/BakedSceneCollector.h>
 #include <Urho3D/Glow/LightmapFilter.h>
+#include <Urho3D/Graphics/Material.h>
+#include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Glow/LightTracer.h>
 #include <Urho3D/Glow/RaytracerScene.h>
 #include <Urho3D/Graphics/Octree.h>
@@ -43,6 +48,84 @@ ea::vector<Vector3> FilterSpot(int radius)
     ea::vector<Vector3> output(16 * 16);
     FilterDirectLight(bakedDirect, output, CreateFlatChart(), params, 1);
     return output;
+}
+
+/// Add a quad to the scene. The front side of the quad looks along the given direction.
+StaticModel* AddQuad(Scene* scene, const Vector3& position, const Vector3& front, const Vector2& size,
+    unsigned numLods = 1, float lodOffset = 0.0f)
+{
+    ModelVertexFormat format = Tests::GetVertexFormat();
+    format.uv_[1] = TYPE_VECTOR2;
+
+    GeometryView geometry;
+    geometry.lods_.resize(numLods);
+    for (unsigned lod = 0; lod < numLods; ++lod)
+    {
+        GeometryLODView& view = geometry.lods_[lod];
+        view.primitiveType_ = TRIANGLE_LIST;
+        view.vertexFormat_ = format;
+        view.lodDistance_ = lod * 10.0f;
+        Tests::AppendQuad(view, Vector3{0.0f, 0.0f, lod * lodOffset}, Quaternion::IDENTITY, size, Color::WHITE);
+    }
+
+    auto modelView = MakeShared<ModelView>(scene->GetContext());
+    modelView->SetGeometries({geometry});
+
+    Node* node = scene->CreateChild();
+    node->SetPosition(position);
+    node->SetRotation(Quaternion{Vector3::BACK, front});
+    auto staticModel = node->CreateComponent<StaticModel>();
+    staticModel->SetModel(modelView->ExportModel());
+    // The default material needs the renderer, which a headless test does not have
+    staticModel->SetMaterial(MakeShared<Material>(scene->GetContext()));
+    staticModel->SetBakeLightmap(true);
+    return staticModel;
+}
+
+SharedPtr<RaytracerScene> CreateScene(Scene* scene, const ea::vector<Component*>& geometries)
+{
+    BakedSceneBackground background;
+    background.color_ = Color::WHITE;
+    background.intensity_ = 1.0f;
+    const auto backgrounds = ea::make_shared<const ea::vector<BakedSceneBackground>>(1, background);
+    return CreateRaytracingScene(scene->GetContext(), geometries, 1, backgrounds);
+}
+
+/// Chart of one texel that belongs to the geometry ID 1.
+LightmapChartGeometryBuffer CreateTexel(const Vector3& position, const Vector3& normal)
+{
+    LightmapChartGeometryBuffer geometryBuffer{0, 1};
+    geometryBuffer.geometryIds_[0] = 1;
+    geometryBuffer.lightMasks_[0] = M_MAX_UNSIGNED;
+    geometryBuffer.positions_[0] = position;
+    geometryBuffer.smoothNormals_[0] = normal;
+    geometryBuffer.faceNormals_[0] = normal;
+    geometryBuffer.texelRadiuses_[0] = 1.0f;
+    return geometryBuffer;
+}
+
+BakedLight CreateDirectionalLight(const Vector3& direction)
+{
+    BakedLight light;
+    light.lightType_ = LIGHT_DIRECTIONAL;
+    light.lightMode_ = LM_BAKED;
+    light.lightMask_ = M_MAX_UNSIGNED;
+    light.color_ = Color::WHITE;
+    light.direction_ = direction.Normalized();
+    light.rotation_ = Quaternion{Vector3::FORWARD, light.direction_};
+    return light;
+}
+
+/// Direct light of the texel. The texel is on the given geometry of the raytracer scene.
+Vector3 BakeTexel(const RaytracerScene& raytracerScene, const Vector3& position, const BakedLight& light,
+    unsigned raytracerGeometry = 0)
+{
+    DirectLightTracingSettings settings;
+    settings.maxSamples_ = 1024;
+    LightmapChartBakedDirect bakedDirect{1};
+    BakeDirectLightForCharts(bakedDirect, CreateTexel(position, -light.direction_), raytracerScene,
+        {M_MAX_UNSIGNED, raytracerGeometry}, light, settings);
+    return bakedDirect.directLight_[0];
 }
 
 }
@@ -92,6 +175,21 @@ TEST_CASE("Light tracer skips geometry that the raytracer scene does not have")
     LightmapChartBakedDirect bakedDirect{16};
     BakeDirectLightForCharts(bakedDirect, geometryBuffer, *raytracerScene, mapping, light, {});
     CHECK(bakedDirect.directLight_[0] == Vector3::ZERO);
+}
+
+TEST_CASE("Soft shadow of a directional light follows the light rotation")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    // The light goes along +X, the occluder covers the half of the light disk with Z above zero
+    auto occluder = AddQuad(scene, {-10.0f, 0.0f, 50.01f}, Vector3::RIGHT, {100.0f, 100.0f});
+
+    BakedLight light = CreateDirectionalLight(Vector3::RIGHT);
+    light.angle_ = 45.0f;
+    light.halfAngleTan_ = 0.5f;
+    const float lit = BakeTexel(*CreateScene(scene, {occluder}), Vector3::ZERO, light).x_;
+    CHECK(lit > 0.3f);
+    CHECK(lit < 0.7f);
 }
 
 #endif
