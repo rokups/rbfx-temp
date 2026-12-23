@@ -72,4 +72,16 @@ TEST_CASE("JSONFile does not save non-finite numbers")
     CHECK(file.ToString().empty());
 }
 
+TEST_CASE("Localization selects the language of a single language file")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Localization localization(context);
+    JSONValue source;
+    source.Set("greeting", "Hello");
+    localization.LoadSingleLanguageJSON(source, "en");
+
+    CHECK(localization.GetLanguageIndex() == 0);
+    CHECK(localization.Get("greeting") == "Hello");
+}
+
 } // namespace Tests

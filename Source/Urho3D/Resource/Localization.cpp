@@ -265,6 +265,8 @@ void Localization::LoadSingleLanguageJSON(const JSONValue& source, const ea::str
             strings_[StringHash(language)][StringHash(id)] = value.GetString();
             if (!languages_.contains(language))
                 languages_.push_back(language);
+            if (languageIndex_ == -1)
+                languageIndex_ = 0;
         }
         else
             URHO3D_LOGWARNING("Error loading localization JSON values for \"{}\" ({})", id, language);
