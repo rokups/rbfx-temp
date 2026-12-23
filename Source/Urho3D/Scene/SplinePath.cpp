@@ -235,6 +235,10 @@ void SplinePath::SetControlPointIdsAttr(const VariantVector& value)
         if (numInstances > M_MAX_INT)
             numInstances = 0;
 
+        // The count can exceed the supplied IDs when it is edited, but must not use all memory
+        static constexpr unsigned maxAddedPoints = 1024;
+        numInstances = ea::min(numInstances, ea::max(value.size() - 1, maxAddedPoints));
+
         controlPointIdsAttr_.push_back(numInstances);
         while (numInstances--)
         {

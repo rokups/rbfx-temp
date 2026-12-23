@@ -256,6 +256,15 @@ TEST_CASE("Invalid enum value is saved as a number")
     CHECK(prefab.GetComponents().size() == 1);
 }
 
+TEST_CASE("SplinePath limits the control point count")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto path = MakeShared<SplinePath>(context);
+
+    path->SetControlPointIdsAttr({Variant{2000000000u}});
+    CHECK(path->GetControlPointIdsAttr().size() == 1025);
+}
+
 TEST_CASE("Unknown component keeps its data on save")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
