@@ -374,7 +374,7 @@ void BillboardSet::SetBillboardsAttr(const VariantVector& value)
 {
     unsigned index = 0;
     unsigned numBillboards = index < value.size() ? value[index++].GetUInt() : 0;
-    SetNumBillboards(numBillboards);
+    SetNumBillboards(ea::min(numBillboards, MAX_SERIALIZED_BILLBOARDS));
 
     // Dealing with old billboard format
     if (value.size() == billboards_.size() * 6 + 1)

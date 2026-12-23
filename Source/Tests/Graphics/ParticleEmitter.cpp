@@ -37,3 +37,17 @@ TEST_CASE("ParticleEmitter finishes without a view")
     CHECK(removedEmitter.Expired());
     CHECK(keptNode->GetParent() == scene);
 }
+
+TEST_CASE("ParticleEmitter ignores damaged particle data")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto node = MakeShared<Node>(context);
+    auto emitter = node->CreateComponent<ParticleEmitter>();
+
+    // The record stops after the velocity
+    emitter->SetAttribute("Particles", VariantVector{2, Vector3::ONE});
+    CHECK(emitter->GetNumParticles() == 2);
+
+    emitter->SetAttribute("Particles", VariantVector{M_MAX_INT});
+    CHECK(emitter->GetNumParticles() == MAX_SERIALIZED_BILLBOARDS);
+}

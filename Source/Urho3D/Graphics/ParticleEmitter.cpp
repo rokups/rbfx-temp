@@ -350,9 +350,10 @@ ResourceRef ParticleEmitter::GetEffectAttr() const
 void ParticleEmitter::SetParticlesAttr(const VariantVector& value)
 {
     unsigned index = 0;
-    SetNumParticles(index < value.size() ? value[index++].GetUInt() : 0);
+    const unsigned numParticles = index < value.size() ? value[index++].GetUInt() : 0;
+    SetNumParticles(ea::min(numParticles, MAX_SERIALIZED_BILLBOARDS));
 
-    for (auto i = particles_.begin(); i != particles_.end() && index < value.size(); ++i)
+    for (auto i = particles_.begin(); i != particles_.end() && index + 8 <= value.size(); ++i)
     {
         i->velocity_ = value[index++].GetVector3();
         i->size_ = value[index++].GetVector2();

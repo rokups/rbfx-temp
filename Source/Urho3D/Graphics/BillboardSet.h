@@ -41,6 +41,9 @@ struct URHO3D_API Billboard
     float screenScaleFactor_;
 };
 
+/// Maximum number of billboards or particles to load. A damaged file must not set the allocation size.
+static const unsigned MAX_SERIALIZED_BILLBOARDS = 1u << 20;
+
 /// %Billboard component.
 class URHO3D_API BillboardSet : public Drawable
 {
