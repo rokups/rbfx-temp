@@ -14,7 +14,6 @@
 #include "Urho3D/Graphics/Octree.h"
 #include "Urho3D/Graphics/Renderer.h"
 #include "Urho3D/Graphics/Skybox.h"
-#include "Urho3D/Graphics/Zone.h"
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/Scene/Scene.h"
 
@@ -147,13 +146,12 @@ void LightBaker::BakeAsync()
 bool LightBaker::UpdateSettings()
 {
     Scene* scene = GetScene();
-    auto octree = scene->GetComponent<Octree>();
-    auto gi = scene->GetComponent<GlobalIllumination>();
-    Zone* zone = octree->GetBackgroundZone();
+    auto gi = scene ? scene->GetComponent<GlobalIllumination>() : nullptr;
 
-    if (!gi)
+    // The scene collector queries the octree
+    if (!gi || !scene->GetComponent<Octree>())
     {
-        URHO3D_LOGERROR("GlobalIllumination scene system is required to bake light");
+        URHO3D_LOGERROR("Octree and GlobalIllumination scene systems are required to bake light");
         return false;
     }
 
