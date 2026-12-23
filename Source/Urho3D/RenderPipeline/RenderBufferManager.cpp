@@ -256,7 +256,7 @@ void RenderBufferManager::ClearDepthStencil(RenderBuffer* depthStencilBuffer,
     const RenderTargetView depthStencil = depthStencilBuffer->GetView(face);
     renderContext_->SetRenderTargets(depthStencil, {});
     renderContext_->SetFullViewport();
-    renderContext_->ClearDepthStencil(CLEAR_DEPTH | CLEAR_STENCIL, depth, stencil);
+    renderContext_->ClearDepthStencil(flags, depth, stencil);
 }
 
 void RenderBufferManager::ClearColor(RenderBuffer* colorBuffer,
