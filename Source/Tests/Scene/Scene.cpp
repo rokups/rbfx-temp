@@ -155,6 +155,46 @@ TEST_CASE("Scene async load from SceneResource")
     CHECK(scene->GetChild("Child"));
 }
 
+namespace
+{
+
+class FailingComponent : public Component
+{
+    URHO3D_OBJECT(FailingComponent, Component);
+
+public:
+    using Component::Component;
+    static void RegisterObject(Context* context) { context->AddFactoryReflection<FailingComponent>(); }
+
+    bool LoadXML(const XMLElement& source) override { return false; }
+    bool LoadJSON(const JSONValue& source) override { return false; }
+};
+
+} // namespace
+
+TEST_CASE("Failed async scene load does not stay in the loading state")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto guard = Tests::MakeScopedReflection<Tests::RegisterObject<FailingComponent>>(context);
+
+    const bool isJson = GENERATE(false, true);
+    const ea::string fileName = context->GetSubsystem<FileSystem>()->GetTemporaryDir() + "rbfx_test_failed.scene";
+    {
+        File file(context, fileName, FILE_WRITE);
+        const ea::string data = isJson ? R"({"components": [{"type": "FailingComponent"}]})"
+                                       : R"(<scene><component type="FailingComponent"/></scene>)";
+        REQUIRE(file.Write(data.data(), data.size()) == data.size());
+    }
+
+    auto scene = MakeShared<Scene>(context);
+    auto file = MakeShared<File>(context, fileName);
+    if (isJson)
+        CHECK_FALSE(scene->LoadAsyncJSON(file));
+    else
+        CHECK_FALSE(scene->LoadAsyncXML(file));
+    CHECK_FALSE(scene->IsAsyncLoading());
+}
+
 TEST_CASE("Unknown component keeps its data on save")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

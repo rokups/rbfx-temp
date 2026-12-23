@@ -665,7 +665,10 @@ bool Scene::LoadAsyncXML(AbstractFilePtr file, LoadMode mode)
 
         // Load the root level components first
         if (!Node::LoadXML(rootElement, resolver_, false))
+        {
+            StopAsyncLoading();
             return false;
+        }
 
         // Then prepare for loading all root level child nodes in the async update
         XMLElement childNodeElement = rootElement.GetChild("node");
@@ -750,7 +753,10 @@ bool Scene::LoadAsyncJSON(AbstractFilePtr file, LoadMode mode)
 
         // Load the root level components first
         if (!Node::LoadJSON(rootVal, resolver_, false))
+        {
+            StopAsyncLoading();
             return false;
+        }
 
         // Then prepare for loading all root level child nodes in the async update
         JSONArray childrenArray = rootVal.Get("children").GetArray();
