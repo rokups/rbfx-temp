@@ -127,3 +127,19 @@ TEST_CASE("ListView highlight follows the selected item on insert")
     CHECK_FALSE(list->GetItem(1)->IsSelected());
     CHECK(list->GetItem(2)->IsSelected());
 }
+
+TEST_CASE("ListView sends an event when a selected item is removed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 3);
+    list->SetSelection(1);
+    unsigned numEvents = 0;
+    list->SubscribeToEvent(list, E_SELECTIONCHANGED, [&] { ++numEvents; });
+
+    list->RemoveItem(0u);
+    CHECK(numEvents == 0);
+
+    list->RemoveItem(0u);
+    CHECK(numEvents == 1);
+    CHECK(list->GetSelections().empty());
+}

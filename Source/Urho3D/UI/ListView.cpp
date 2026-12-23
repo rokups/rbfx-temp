@@ -418,6 +418,7 @@ void ListView::RemoveItem(UIElement* item, unsigned index)
         if (GetItem(i) == item)
         {
             item->SetSelected(false);
+            const unsigned numSelections = selections_.size();
             selections_.erase_first(i);
 
             unsigned removed = 1;
@@ -476,6 +477,10 @@ void ListView::RemoveItem(UIElement* item, unsigned index)
             }
 
             contentElement_->RemoveChildAtIndex(i);
+
+            // Last statement, a handler can destroy the list
+            if (selections_.size() != numSelections)
+                SendEvent(E_SELECTIONCHANGED);
             break;
         }
     }
