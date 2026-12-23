@@ -34,6 +34,8 @@ namespace Urho3D
 static const unsigned MAX_LINES = 1000000;
 // Cap the amount of triangles to prevent crash.
 static const unsigned MAX_TRIANGLES = 100000;
+// Geometry buffers up to this capacity are not trimmed at the end of a frame.
+static const unsigned MIN_TRIMMED_CAPACITY = 65536;
 
 DebugRenderer::DebugRenderer(Context* context)
     : Component(context)
@@ -725,25 +727,20 @@ bool DebugRenderer::HasContent() const
 
 void DebugRenderer::HandleEndFrame(StringHash eventType, VariantMap& eventData)
 {
-    // When the amount of debug geometry is reduced, release memory
-    unsigned linesSize = lines_.size();
-    unsigned noDepthLinesSize = noDepthLines_.size();
-    unsigned trianglesSize = triangles_.size();
-    unsigned noDepthTrianglesSize = noDepthTriangles_.size();
+    // When the amount of debug geometry is reduced, release memory.
+    // Small buffers keep their memory, so that normal use does not allocate each frame.
+    const auto clearAndTrim = [](auto& geometry)
+    {
+        const unsigned size = geometry.size();
+        geometry.clear();
+        if (geometry.capacity() > ea::max(size * 2, MIN_TRIMMED_CAPACITY))
+            geometry.set_capacity(ea::max(size, MIN_TRIMMED_CAPACITY));
+    };
 
-    lines_.clear();
-    noDepthLines_.clear();
-    triangles_.clear();
-    noDepthTriangles_.clear();
-
-    if (lines_.capacity() > linesSize * 2)
-        lines_.reserve(linesSize);
-    if (noDepthLines_.capacity() > noDepthLinesSize * 2)
-        noDepthLines_.reserve(noDepthLinesSize);
-    if (triangles_.capacity() > trianglesSize * 2)
-        triangles_.reserve(trianglesSize);
-    if (noDepthTriangles_.capacity() > noDepthTrianglesSize * 2)
-        noDepthTriangles_.reserve(noDepthTrianglesSize);
+    clearAndTrim(lines_);
+    clearAndTrim(noDepthLines_);
+    clearAndTrim(triangles_);
+    clearAndTrim(noDepthTriangles_);
 }
 
 void DebugRenderer::InitializePipelineStates()
