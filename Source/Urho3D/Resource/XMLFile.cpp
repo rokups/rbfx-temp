@@ -321,7 +321,13 @@ void XMLFile::AddNode(const pugi::xml_node& patch, const pugi::xpath_node& origi
 
         pugi::xml_node pos = original.node().first_child();
         for (; start != end; start++)
-            original.node().insert_copy_before(*start, pos);
+        {
+            // An element without children has no node to insert before
+            if (pos)
+                original.node().insert_copy_before(*start, pos);
+            else
+                original.node().append_copy(*start);
+        }
     }
     else if (strcmp(pos.value(), "before") == 0)
     {

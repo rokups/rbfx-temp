@@ -194,4 +194,18 @@ TEST_CASE("Custom values are loaded from XML variants")
     CHECK_FALSE(json.GetVariantValue(VAR_CUSTOM, context).GetCustom<SharedPtr<Serializable>>());
 }
 
+TEST_CASE("XML patch prepends into an empty element")
+{
+    const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    XMLFile xmlFile(context);
+    XMLFile patch(context);
+    REQUIRE(xmlFile.FromString("<root/>"));
+    REQUIRE(patch.FromString("<patch><add sel=\"/root\" pos=\"prepend\"><a/><b/></add></patch>"));
+    xmlFile.Patch(&patch);
+
+    const XMLElement first = xmlFile.GetRoot().GetChild();
+    CHECK(first.GetName() == "a");
+    CHECK(first.GetNext().GetName() == "b");
+}
+
 } // namespace Tests
