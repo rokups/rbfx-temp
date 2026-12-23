@@ -212,8 +212,6 @@ private:
     Resource* FindSpecificResource(StringHash type, StringHash nameHash);
     /// Find a resource by name only. Searches all type groups.
     void FindMatchingResources(StringHash nameHash, ea::vector<SharedPtr<Resource>>& resources);
-    /// Release resources loaded from a package file.
-    void ReleasePackageResources(PackageFile* package, bool force = false);
     /// Release the oldest resources of a group while it is over its memory budget.
     void UpdateResourceGroup(StringHash type);
     /// Handle begin frame event. The finalization of background loaded resources are processed here.

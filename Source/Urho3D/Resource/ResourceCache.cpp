@@ -10,7 +10,6 @@
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Core/WorkQueue.h"
 #include "Urho3D/IO/Log.h"
-#include "Urho3D/IO/PackageFile.h"
 #include "Urho3D/IO/VirtualFileSystem.h"
 #include "Urho3D/Resource/BackgroundLoader.h"
 #include "Urho3D/Resource/BinaryFile.h"
@@ -32,26 +31,6 @@
 
 namespace Urho3D
 {
-
-static const char* checkDirs[] =
-{
-    "Fonts",
-    "Materials",
-    "Models",
-    "Music",
-    "Objects",
-    "Particle",
-    "PostProcess",
-    "RenderPaths",
-    "Scenes",
-    "Scripts",
-    "Sounds",
-    "Shaders",
-    "Techniques",
-    "Textures",
-    "UI",
-    nullptr
-};
 
 ResourceCache::ResourceCache(Context* context) :
     Object(context),
@@ -759,38 +738,6 @@ void ResourceCache::FindMatchingResources(StringHash nameHash, ea::vector<Shared
         if (const auto iter = group.resources_.find(nameHash); iter != group.resources_.end())
             resources.push_back(iter->second);
     }
-}
-
-void ResourceCache::ReleasePackageResources(PackageFile* package, bool force)
-{
-    MutexLock lock(resourceMutex_);
-    ea::hash_set<StringHash> affectedGroups;
-
-    const ea::unordered_map<ea::string, PackageEntry>& entries = package->GetEntries();
-    for (auto i = entries.begin(); i != entries.end(); ++i)
-    {
-        StringHash nameHash(i->first);
-
-        // We do not know the actual resource type, so search all type containers
-        for (auto j = resourceGroups_.begin(); j !=
-            resourceGroups_.end(); ++j)
-        {
-            auto k = j->second.resources_.find(nameHash);
-            if (k != j->second.resources_.end())
-            {
-                // If other references exist, do not release, unless forced
-                if ((k->second.Refs() == 1 && k->second.WeakRefs() == 0) || force)
-                {
-                    j->second.resources_.erase(k);
-                    affectedGroups.insert(j->first);
-                }
-                break;
-            }
-        }
-    }
-
-    for (auto i = affectedGroups.begin(); i != affectedGroups.end(); ++i)
-        UpdateResourceGroup(*i);
 }
 
 void ResourceCache::UpdateResourceGroup(StringHash type)
