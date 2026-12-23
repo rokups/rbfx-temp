@@ -177,21 +177,21 @@ int Texture::GetMipsToSkip(MaterialQuality quality) const
 
 int Texture::GetLevelWidth(unsigned level) const
 {
-    if (level > GetLevels())
+    if (level >= GetLevels())
         return 0;
     return Max(GetWidth() >> level, 1);
 }
 
 int Texture::GetLevelHeight(unsigned level) const
 {
-    if (level > GetLevels())
+    if (level >= GetLevels())
         return 0;
     return Max(GetHeight() >> level, 1);
 }
 
 int Texture::GetLevelDepth(unsigned level) const
 {
-    if (level > GetLevels())
+    if (level >= GetLevels())
         return 0;
     return Max(GetDepth() >> level, 1);
 }

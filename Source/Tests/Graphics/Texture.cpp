@@ -33,3 +33,17 @@ TEST_CASE("Mipmap generation keeps the default alpha scale")
 
     CHECK(TestTexture::CreateMipMapParamsFromXML(file).alphaScaleFactor_ == 1.0f);
 }
+
+TEST_CASE("Texture has no size for a level past the last one")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto texture = MakeShared<Texture2D>(context);
+    REQUIRE(texture->SetSize(4, 4, TextureFormat::TEX_FORMAT_RGBA8_UNORM));
+    REQUIRE(texture->GetLevels() > 0);
+    const unsigned lastLevel = texture->GetLevels() - 1;
+
+    CHECK(texture->GetLevelWidth(lastLevel) == 1);
+    CHECK(texture->GetLevelWidth(lastLevel + 1) == 0);
+    CHECK(texture->GetLevelHeight(lastLevel + 1) == 0);
+    CHECK(texture->GetLevelDepth(lastLevel + 1) == 0);
+}
