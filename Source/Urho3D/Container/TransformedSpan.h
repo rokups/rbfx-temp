@@ -83,7 +83,7 @@ public:
         Iterator operator-(difference_type n) const
         {
             Iterator result = *this;
-            result.iter_ += n;
+            result.iter_ -= n;
             return result;
         }
 
