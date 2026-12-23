@@ -290,3 +290,19 @@ TEST_CASE("Animation event frames are sent once")
     element->SetAttributeAnimationTime("Position", 0.0f);
     CHECK(numEvents == 3);
 }
+
+TEST_CASE("Double animation is interpolated")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const InterpMethod method = GENERATE(IM_LINEAR, IM_SPLINE);
+
+    auto animation = MakeShared<ValueAnimation>(context);
+    animation->SetInterpolationMethod(method);
+    animation->SetKeyFrame(0.0f, 0.0);
+    animation->SetKeyFrame(1.0f, 2.0);
+    animation->SetKeyFrame(2.0f, 4.0);
+
+    const double value = animation->GetAnimationValue(0.5f).GetDouble();
+    CHECK(value > 0.0);
+    CHECK(value < 2.0);
+}
