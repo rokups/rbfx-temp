@@ -114,3 +114,16 @@ TEST_CASE("ListView deselect handler can clear the selection")
 
     CHECK(list->GetSelections() == ea::vector<unsigned>{0});
 }
+
+TEST_CASE("ListView highlight follows the selected item on insert")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto list = CreateList(context, 2);
+    list->SetSelection(1);
+
+    list->InsertItem(0, new Text(context));
+
+    CHECK(list->GetSelection() == 2);
+    CHECK_FALSE(list->GetItem(1)->IsSelected());
+    CHECK(list->GetItem(2)->IsSelected());
+}

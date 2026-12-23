@@ -404,8 +404,6 @@ void ListView::InsertItem(unsigned index, UIElement* item, UIElement* parentItem
             if (selections_[i] >= index)
                 ++selections_[i];
         }
-
-        UpdateSelectionEffect();
     }
 }
 
