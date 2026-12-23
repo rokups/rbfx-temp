@@ -1026,7 +1026,7 @@ bool RawTexture::Read(unsigned slice, unsigned level, void* buffer, unsigned buf
 
     const auto& formatInfo = Diligent::GetTextureFormatAttribs(params_.format_);
 
-    const IntVector3 sizeInBlocks = GetSizeInBlocks(params_.size_, params_.format_);
+    const IntVector3 sizeInBlocks = GetSizeInBlocks(sizeInTexels, params_.format_);
     const unsigned rowSize = GetBlockSize(params_.format_) * sizeInBlocks.x_;
 
     const auto srcBuffer = reinterpret_cast<const unsigned char*>(mappedData.pData);
