@@ -159,9 +159,18 @@ void Light::ProcessRayQuery(const RayOctreeQuery& query, ea::vector<RayQueryResu
 
     case RAY_OBB:
         {
-            Matrix3x4 inverse(node_->GetWorldTransform().Inverse());
-            Ray localRay = query.ray_.Transformed(inverse);
-            distance = localRay.HitDistance(GetWorldBoundingBox().Transformed(inverse));
+            // The light volume ignores the node scale, so the local distance is the world distance
+            const Matrix3x4 transform(node_->GetWorldPosition(), node_->GetWorldRotation(), 1.0f);
+            const float size = lightType_ == LIGHT_POINT ? range_ : M_LARGE_VALUE;
+            BoundingBox localBox(-size, size);
+            if (lightType_ == LIGHT_SPOT)
+            {
+                Frustum frustum;
+                frustum.Define(fov_, aspectRatio_, 1.0f, M_MIN_NEARCLIP, range_);
+                localBox.Clear();
+                localBox.Define(frustum);
+            }
+            distance = query.ray_.Transformed(transform.Inverse()).HitDistance(localBox);
             if (distance >= query.maxDistance_)
                 return;
         }
