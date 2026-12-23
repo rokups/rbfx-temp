@@ -175,7 +175,7 @@ void LightProbeGroup::ArrangeLightProbesInVolume()
     if (autoPlacementStep_ <= M_LARGE_EPSILON)
         return;
 
-    const Vector3 volumeSize = VectorAbs(node_->GetScale());
+    const Vector3 volumeSize = VectorAbs(node_->GetWorldScale());
     const IntVector3 gridSize = VectorMax(IntVector3::ONE * 2,
         IntVector3::ONE + VectorRoundToInt(volumeSize / autoPlacementStep_));
     const int maxGridSize = ea::max({ gridSize.x_, gridSize.y_, gridSize.z_ });
@@ -286,9 +286,10 @@ void LightProbeGroup::OnNodeSet(Node* previousNode, Node* currentNode)
 
 void LightProbeGroup::OnMarkedDirty(Node* node)
 {
-    if (autoPlacementEnabled_ && lastNodeScale_ != node->GetScale())
+    // World scale has rounding noise on rotation, and a new placement resets the baked data
+    if (autoPlacementEnabled_ && !lastNodeScale_.Equals(node->GetWorldScale(), M_LARGE_EPSILON))
     {
-        lastNodeScale_ = node->GetScale();
+        lastNodeScale_ = node->GetWorldScale();
         ArrangeLightProbesInVolume();
     }
 }
