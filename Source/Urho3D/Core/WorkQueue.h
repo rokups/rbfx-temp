@@ -327,10 +327,15 @@ void ForEachParallel(WorkQueue* workQueue, unsigned bucket, Collection&& collect
 }
 
 /// Process collection in multiple threads with default bucket size.
+/// Big collections are split into several buckets per thread, because threads contend for each bucket.
 template <class Callback, class Collection>
 void ForEachParallel(WorkQueue* workQueue, Collection&& collection, const Callback& callback)
 {
-    ForEachParallel(workQueue, 1u, collection, callback);
+    using namespace ea;
+    static constexpr unsigned bucketsPerThread = 16;
+    const unsigned maxBuckets = ea::max(1u, workQueue->GetNumProcessingThreads()) * bucketsPerThread;
+    const unsigned bucket = ea::max(1u, static_cast<unsigned>(size(collection)) / maxBuckets);
+    ForEachParallel(workQueue, bucket, collection, callback);
 }
 
 /// WorkQueueVector implementation

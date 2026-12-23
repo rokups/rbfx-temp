@@ -6,10 +6,12 @@
 
 #include <Urho3D/Core/WorkQueue.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <random>
 #include <thread>
+#include <vector>
 
 namespace
 {
@@ -70,4 +72,39 @@ TEST_CASE("WorkQueue tasks are waitable and completion token is reusable")
     // Graceful shutdown
     isRunning->store(false, std::memory_order_relaxed);
     workQueue->CompleteAll();
+}
+
+TEST_CASE("ForEachParallel processes each element once")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+
+    const auto check = [&](const auto& collection, unsigned size)
+    {
+        std::vector<std::atomic_uint> counts(size);
+        std::atomic_uint mismatches{};
+        ForEachParallel(workQueue, collection, [&](unsigned index, unsigned element)
+        {
+            counts[index].fetch_add(1, std::memory_order_relaxed);
+            mismatches.fetch_add(index != element, std::memory_order_relaxed);
+        });
+        CHECK(mismatches == 0);
+        CHECK(std::all_of(counts.begin(), counts.end(), [](const auto& count) { return count == 1; }));
+    };
+
+    // The default bucket has several elements only for the biggest size
+    for (const unsigned size : {0u, 1u, 100u, 100003u})
+    {
+        ea::vector<unsigned> vector;
+        MultiVector<unsigned> multiVector;
+        multiVector.Clear(5);
+        for (unsigned i = 0; i < size; ++i)
+        {
+            vector.push_back(i);
+            // The inner vectors 0, 2 and 4 are empty
+            multiVector.PushBack(i < size / 3 ? 1 : 3, i);
+        }
+        check(vector, size);
+        check(multiVector, size);
+    }
 }
