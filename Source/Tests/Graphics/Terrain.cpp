@@ -42,3 +42,15 @@ TEST_CASE("Terrain patches get lightmap coordinates from the attribute")
 
     CHECK(terrain->GetPatch(1, 1)->GetVertexBuffer()->GetElementMask().Test(MASK_TEXCOORD2));
 }
+
+TEST_CASE("Terrain removes its patches with the height map")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Terrain* terrain = CreateTestTerrain(scene);
+    REQUIRE(terrain->GetNode()->GetNumChildren() == 4);
+
+    terrain->SetHeightMap(nullptr);
+
+    CHECK(terrain->GetNode()->GetNumChildren() == 0);
+}

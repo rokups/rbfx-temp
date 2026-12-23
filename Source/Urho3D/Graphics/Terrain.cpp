@@ -895,6 +895,7 @@ void Terrain::CreateGeometry()
         patchWorldOrigin_ = Vector2::ZERO;
         heightData_.reset();
         sourceHeightData_.reset();
+        updateAll = true; // Remove the old patch nodes
     }
 
     lastNumVertices_ = numVertices_;
