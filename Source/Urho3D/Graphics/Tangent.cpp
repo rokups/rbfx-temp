@@ -34,7 +34,8 @@ void GenerateTangents(void* vertexData, unsigned vertexSize, const void* indexDa
     unsigned maxVertex = 0;
     auto* vertices = (unsigned char*)vertexData;
 
-    auto* indexPointer = const_cast<void*>(indexData);
+    void* const firstIndex = const_cast<unsigned char*>(static_cast<const unsigned char*>(indexData)) + indexStart * indexSize;
+    void* indexPointer = firstIndex;
     for (unsigned i = indexStart; i < indexStart + indexCount; ++i)
     {
         unsigned v = GetIndex(indexPointer, indexSize);
@@ -49,7 +50,7 @@ void GenerateTangents(void* vertexData, unsigned vertexSize, const void* indexDa
     Vector3* tan2 = tan1 + vertexCount;
     memset(tan1, 0, sizeof(Vector3) * vertexCount * 2);
 
-    indexPointer = const_cast<void*>(indexData);
+    indexPointer = firstIndex;
     for (unsigned i = indexStart; i < indexStart + indexCount; i += 3)
     {
         unsigned i1 = GetIndex(indexPointer, indexSize);

@@ -11,6 +11,7 @@
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/ModelView.h>
 #include <Urho3D/Graphics/SoftwareModelAnimator.h>
+#include <Urho3D/Graphics/Tangent.h>
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/Scene/Scene.h>
 
@@ -983,6 +984,25 @@ TEST_CASE("Morph element that the vertex buffer does not have is skipped")
     animator->ApplyMorphs(morphs);
     CHECK(position(0).Equals(first + Vector3::UP));
     CHECK(position(1).Equals(second + Vector3::UP));
+}
+
+TEST_CASE("Tangents are generated from the start index")
+{
+    struct Vertex { Vector3 position_; Vector3 normal_; Vector2 uv_; Vector4 tangent_; };
+    Vertex vertices[] = {
+        {{0, 0, 0}, {0, 0, 1}, {0, 0}},
+        {{1, 0, 0}, {0, 0, 1}, {1, 0}},
+        {{0, 1, 0}, {0, 0, 1}, {0, 1}},
+        {{0, 0, 0}, {0, 0, 1}, {0, 0}},
+        {{1, 0, 0}, {0, 0, 1}, {0, 1}},
+        {{0, 1, 0}, {0, 0, 1}, {-1, 0}},
+    };
+    const unsigned short indices[] = {0, 1, 2, 3, 4, 5};
+
+    GenerateTangents(vertices, sizeof(Vertex), indices, sizeof(unsigned short), 3, 3, offsetof(Vertex, normal_),
+        offsetof(Vertex, uv_), offsetof(Vertex, tangent_));
+
+    CHECK(vertices[3].tangent_.ToVector3().Equals(Vector3::DOWN));
 }
 
 TEST_CASE("Inplace export stops when the model does not fit")
