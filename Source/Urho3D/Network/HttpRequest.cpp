@@ -118,6 +118,9 @@ HttpRequest::HttpRequest(
         LogFetch("HTTP OnFetchError", fetch);
 
         HttpRequest* request = static_cast<HttpRequest*>(fetch->userData);
+        // The destructor closes the fetch, and emscripten_fetch_close can call this function.
+        if (!request)
+            return;
         MutexLock lock(request->mutex_);
         const bool error = fetch->status == 0;
         request->state_ = error ? HTTP_ERROR : HTTP_CLOSED;
@@ -185,7 +188,7 @@ HttpRequest::HttpRequest(
         }
     }
 
-    emscripten_fetch(&attr, url.c_str());
+    requestHandle_ = emscripten_fetch(&attr, url.c_str());
 
     if (requestHandle_)
         state_ = HTTP_OPEN;
@@ -208,7 +211,9 @@ HttpRequest::~HttpRequest()
 #ifdef URHO3D_PLATFORM_WEB
     if (requestHandle_)
     {
-        emscripten_fetch_close((emscripten_fetch_t*)requestHandle_);
+        auto* fetch = static_cast<emscripten_fetch_t*>(requestHandle_);
+        fetch->userData = nullptr;
+        emscripten_fetch_close(fetch);
         requestHandle_ = nullptr;
     }
 #endif
