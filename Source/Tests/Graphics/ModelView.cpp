@@ -9,6 +9,7 @@
 #include <Urho3D/Graphics/IndexBuffer.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/ModelView.h>
+#include <Urho3D/Graphics/SoftwareModelAnimator.h>
 #include <Urho3D/IO/FileSystem.h>
 
 TEST_CASE("Simple model is constructed and desconstructed")
@@ -816,6 +817,18 @@ TEST_CASE("Skeleton with an illegal bone count or parent is rejected")
     badParent.Resize(badParent.GetSize() + 100);
     badParent.Seek(0);
     CHECK_FALSE(skeleton.Load(badParent));
+}
+
+TEST_CASE("Software skinning ignores a vertex buffer that it cannot clone")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = Tests::CreateSkinnedQuad_Model(context);
+    modelView->GetGeometries()[0].lods_[0].vertexFormat_.position_ = TYPE_VECTOR4;
+    modelView->GetGeometries()[0].lods_[0].vertexFormat_.normal_ = ModelVertexFormat::Undefined;
+
+    auto animator = MakeShared<SoftwareModelAnimator>(context);
+    animator->Initialize(modelView->ExportModel(), true, 4);
+    CHECK(animator->GetVertexBuffers()[0] == nullptr);
 }
 
 TEST_CASE("Inplace export stops when the model does not fit")

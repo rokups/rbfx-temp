@@ -318,6 +318,9 @@ void SoftwareModelAnimator::InitializeAnimationData()
     {
         VertexBuffer* originalBuffer = originalModel_->GetVertexBuffers()[bufferIndex];
         VertexBuffer* clonedBuffer = vertexBuffers_[bufferIndex];
+        // Cloning skips buffers without positions to animate and buffers that it does not support
+        if (!clonedBuffer)
+            continue;
 
         const unsigned originalVertexSize = originalBuffer->GetVertexSize();
         const unsigned indicesOffset = originalBuffer->GetElementOffset(TYPE_UBYTE4, SEM_BLENDINDICES);
