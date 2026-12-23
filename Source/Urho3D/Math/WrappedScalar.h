@@ -124,36 +124,29 @@ public:
     /// Add delta to the scalar, wrapping value at the boundaries. Return the range of the change.
     WrappedScalarRange<T> UpdateWrapped(T delta)
     {
-        if (delta == 0 || static_cast<double>(max_ - min_) < M_LARGE_EPSILON)
+        if (delta == 0 || !std::isfinite(static_cast<double>(delta))
+            || static_cast<double>(max_ - min_) < M_LARGE_EPSILON)
+        {
             return {value_, min_, max_};
+        }
 
         int numWraps = 0;
 
         const auto oldValue = value_;
-        while (delta > 0)
+        const T range = max_ - min_;
+        value_ += delta;
+        // No loop: a small range with a large delta does not converge in floating point
+        if (delta > 0 && value_ >= max_)
         {
-            value_ += delta;
-            if (value_ < max_)
-                delta = 0;
-            else
-            {
-                delta = value_ - max_;
-                value_ = min_;
-                ++numWraps;
-            }
+            const T offset = value_ - min_;
+            numWraps = static_cast<int>(Urho3D::Min(static_cast<double>(offset / range), 1e9));
+            value_ = min_ + static_cast<T>(std::fmod(offset, range));
         }
-
-        while (delta < 0)
+        else if (delta < 0 && value_ <= min_)
         {
-            value_ += delta;
-            if (value_ > min_)
-                delta = 0;
-            else
-            {
-                delta = value_ - min_;
-                value_ = max_;
-                --numWraps;
-            }
+            const T offset = max_ - value_;
+            numWraps = -static_cast<int>(Urho3D::Min(static_cast<double>(offset / range), 1e9));
+            value_ = max_ - static_cast<T>(std::fmod(offset, range));
         }
 
         return {oldValue, value_, min_, max_, numWraps};

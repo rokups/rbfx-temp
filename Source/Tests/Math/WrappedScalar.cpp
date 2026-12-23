@@ -274,3 +274,17 @@ TEST_CASE("WrappedScalar is clamped on update and returns expected ranges")
     REQUIRE(scalar.UpdateClamped(-3.0f) == Range{1.5f, 1.0f, 1.0f, 2.5f, 0});
     REQUIRE(scalar.Value() == 1.0f);
 }
+
+TEST_CASE("WrappedScalar handles a delta much larger than the range")
+{
+    WrappedScalar<float> scalar{0.0f, 0.0f, 1.0f};
+    const auto forward = scalar.UpdateWrapped(1e8f);
+    CHECK(scalar.Value() == 0.0f);
+    CHECK(forward == WrappedScalarRange<float>{0.0f, 0.0f, 0.0f, 1.0f, 100000000});
+
+    scalar.UpdateWrapped(-1e8f);
+    CHECK(scalar.Value() == 1.0f);
+
+    scalar.UpdateWrapped(-1.0f);
+    CHECK(scalar.Value() == 1.0f);
+}
