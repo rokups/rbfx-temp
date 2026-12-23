@@ -445,8 +445,10 @@ void SoftwareModelAnimator::ApplyMorph(VertexBuffer* buffer, const VertexBufferM
             dest[0] += src[0] * weight;
             dest[1] += src[1] * weight;
             dest[2] += src[2] * weight;
-            srcData += 3 * sizeof(float);
         }
+        // The morph data contains this element even if the buffer does not
+        if (morph.elementMask_ & MASK_POSITION)
+            srcData += 3 * sizeof(float);
         if (elementMask & MASK_NORMAL)
         {
             auto dest = reinterpret_cast<float*>(destData + vertexIndex * vertexSize + normalOffset);
@@ -454,8 +456,9 @@ void SoftwareModelAnimator::ApplyMorph(VertexBuffer* buffer, const VertexBufferM
             dest[0] += src[0] * weight;
             dest[1] += src[1] * weight;
             dest[2] += src[2] * weight;
-            srcData += 3 * sizeof(float);
         }
+        if (morph.elementMask_ & MASK_NORMAL)
+            srcData += 3 * sizeof(float);
         if (elementMask & MASK_TANGENT)
         {
             auto dest = reinterpret_cast<float*>(destData + vertexIndex * vertexSize + tangentOffset);
@@ -463,8 +466,9 @@ void SoftwareModelAnimator::ApplyMorph(VertexBuffer* buffer, const VertexBufferM
             dest[0] += src[0] * weight;
             dest[1] += src[1] * weight;
             dest[2] += src[2] * weight;
-            srcData += 3 * sizeof(float);
         }
+        if (morph.elementMask_ & MASK_TANGENT)
+            srcData += 3 * sizeof(float);
     }
 }
 

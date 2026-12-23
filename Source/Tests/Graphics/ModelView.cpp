@@ -686,6 +686,76 @@ TEST_CASE("Non-indexed geometry with a vertex start is imported with local indic
     CHECK(secondModelView->GetGeometries()[0].lods_[0].indices_ == ea::vector<unsigned>{0, 1, 2});
 }
 
+TEST_CASE("Model with empty buffers is saved and loaded")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto model = Tests::CreateSkinnedQuad_Model(context)->ExportModel();
+
+    auto vertexBuffers = model->GetVertexBuffers();
+    auto emptyVertexBuffer = MakeShared<VertexBuffer>(context);
+    emptyVertexBuffer->SetShadowed(true);
+    emptyVertexBuffer->SetSize(0, vertexBuffers[0]->GetElements());
+    vertexBuffers.push_back(emptyVertexBuffer);
+    REQUIRE(model->SetVertexBuffers(vertexBuffers, {}, {}));
+
+    auto indexBuffers = model->GetIndexBuffers();
+    auto emptyIndexBuffer = MakeShared<IndexBuffer>(context);
+    emptyIndexBuffer->SetShadowed(true);
+    emptyIndexBuffer->SetSize(0, false);
+    indexBuffers.push_back(emptyIndexBuffer);
+    REQUIRE(model->SetIndexBuffers(indexBuffers));
+
+    VectorBuffer fileData;
+    REQUIRE(model->Save(fileData));
+    fileData.Seek(0);
+
+    auto loadedModel = MakeShared<Model>(context);
+    REQUIRE(loadedModel->Load(fileData));
+    CHECK(loadedModel->GetVertexBuffers().size() == vertexBuffers.size());
+    CHECK(loadedModel->GetIndexBuffers().size() == indexBuffers.size());
+}
+
+TEST_CASE("Damaged model file is rejected")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto modelView = Tests::CreateSkinnedQuad_Model(context);
+    modelView->GetGeometries()[0].lods_[0].morphs_[0] = {{0, Vector3::UP, Vector3::ZERO, Vector3::ZERO}};
+    modelView->SetMorphs({{"Morph", 0.0f}});
+    const auto model = modelView->ExportModel();
+
+    VectorBuffer fileData;
+    REQUIRE(model->Save(fileData));
+    const ByteVector bytes = fileData.GetBuffer();
+
+    const auto loads = [&](const ByteVector& data)
+    {
+        MemoryBuffer buffer(data);
+        return MakeShared<Model>(context)->Load(buffer);
+    };
+    REQUIRE(loads(bytes));
+
+    // Truncate at each position before the optional geometry centers
+    const unsigned requiredSize = bytes.size() - sizeof(Vector3);
+    for (unsigned size = 0; size < requiredSize; ++size)
+    {
+        INFO(size);
+        REQUIRE_FALSE(loads(ByteVector(bytes.begin(), bytes.begin() + size)));
+    }
+
+    // Vertex count of the first vertex buffer
+    ByteVector hugeVertexCount = bytes;
+    const unsigned huge = M_MAX_UNSIGNED;
+    memcpy(&hugeVertexCount[12], &huge, sizeof(huge));
+    CHECK_FALSE(loads(hugeVertexCount));
+
+    // Index outside of the vertex buffer
+    const unsigned short badIndex = 1000;
+    model->GetIndexBuffers()[0]->UpdateRange(&badIndex, 0, 1);
+    VectorBuffer badIndexData;
+    REQUIRE(model->Save(badIndexData));
+    CHECK_FALSE(loads(badIndexData.GetBuffer()));
+}
+
 TEST_CASE("Inplace export stops when the model does not fit")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

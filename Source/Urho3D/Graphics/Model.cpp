@@ -80,8 +80,19 @@ bool Model::BeginLoad(Deserializer& source)
     unsigned memoryUse = sizeof(Model);
     bool async = GetAsyncLoadState() == ASYNC_LOADING;
 
+    // Counts come from the file, so each of them must fit into the rest of the file
+    const auto fitsIntoFile = [&](unsigned long long count, unsigned elementSize)
+    { return count * elementSize <= source.GetSize() - source.GetPosition(); };
+    const auto fail = [&]()
+    {
+        URHO3D_LOGERROR(source.GetName() + " is a damaged model file");
+        return false;
+    };
+
     // Read vertex buffers
     unsigned numVertexBuffers = source.ReadUInt();
+    if (!fitsIntoFile(numVertexBuffers, 4 * sizeof(unsigned)))
+        return fail();
     vertexBuffers_.reserve(numVertexBuffers);
     morphRangeStarts_.resize(numVertexBuffers);
     morphRangeCounts_.resize(numVertexBuffers);
@@ -100,12 +111,16 @@ bool Model::BeginLoad(Deserializer& source)
         {
             desc.vertexElements_.clear();
             unsigned numElements = source.ReadUInt();
+            if (!fitsIntoFile(numElements, sizeof(unsigned)))
+                return fail();
             for (unsigned j = 0; j < numElements; ++j)
             {
                 unsigned elementDesc = source.ReadUInt();
                 auto type = (VertexElementType)(elementDesc & 0xffu);
                 auto semantic = (VertexElementSemantic)((elementDesc >> 8u) & 0xffu);
                 auto index = (unsigned char)((elementDesc >> 16u) & 0xffu);
+                if (type >= MAX_VERTEX_ELEMENT_TYPES || semantic >= MAX_VERTEX_ELEMENT_SEMANTICS)
+                    return fail();
                 desc.vertexElements_.push_back(VertexElement(type, semantic, index));
             }
         }
@@ -115,6 +130,10 @@ bool Model::BeginLoad(Deserializer& source)
 
         SharedPtr<VertexBuffer> buffer(MakeShared<VertexBuffer>(context_));
         unsigned vertexSize = VertexBuffer::GetVertexSize(desc.vertexElements_);
+        const unsigned long long morphRangeEnd = static_cast<unsigned long long>(morphRangeStarts_[i]) + morphRangeCounts_[i];
+        if ((vertexSize == 0 && desc.vertexCount_ != 0) || !fitsIntoFile(desc.vertexCount_, vertexSize)
+            || morphRangeEnd > desc.vertexCount_)
+            return fail();
         desc.dataSize_ = desc.vertexCount_ * vertexSize;
 
         buffer->SetDebugName(Format("Model '{}' Vertex Buffer #{}", GetName(), i));
@@ -131,9 +150,15 @@ bool Model::BeginLoad(Deserializer& source)
             desc.data_.reset(); // Make sure no previous data
             buffer->SetShadowed(true);
             buffer->SetSize(desc.vertexCount_, desc.vertexElements_);
-            void* dest = buffer->Map();
-            source.Read(dest, desc.vertexCount_ * vertexSize);
-            buffer->Unmap();
+            // An empty buffer cannot be mapped
+            if (desc.dataSize_ != 0)
+            {
+                void* dest = buffer->Map();
+                if (!dest)
+                    return fail();
+                source.Read(dest, desc.dataSize_);
+                buffer->Unmap();
+            }
         }
 
         memoryUse += sizeof(VertexBuffer) + desc.vertexCount_ * vertexSize;
@@ -142,20 +167,25 @@ bool Model::BeginLoad(Deserializer& source)
 
     // Read index buffers
     unsigned numIndexBuffers = source.ReadUInt();
+    if (!fitsIntoFile(numIndexBuffers, 2 * sizeof(unsigned)))
+        return fail();
     indexBuffers_.reserve(numIndexBuffers);
     loadIBData_.resize(numIndexBuffers);
     for (unsigned i = 0; i < numIndexBuffers; ++i)
     {
         unsigned indexCount = source.ReadUInt();
         unsigned indexSize = source.ReadUInt();
+        const bool isKnownSize = indexSize == sizeof(unsigned short) || indexSize == sizeof(unsigned);
+        if ((!isKnownSize && indexCount != 0) || !fitsIntoFile(indexCount, indexSize))
+            return fail();
 
         SharedPtr<IndexBuffer> buffer(MakeShared<IndexBuffer>(context_));
         buffer->SetDebugName(Format("Model '{}' Index Buffer #{}", GetName(), i));
 
         // Prepare index buffer data to be uploaded during EndLoad()
+        loadIBData_[i].indexCount_ = indexCount;
         if (async)
         {
-            loadIBData_[i].indexCount_ = indexCount;
             loadIBData_[i].indexSize_ = indexSize;
             loadIBData_[i].dataSize_ = indexCount * indexSize;
             loadIBData_[i].data_ = new unsigned char[loadIBData_[i].dataSize_];
@@ -167,9 +197,14 @@ bool Model::BeginLoad(Deserializer& source)
             loadIBData_[i].data_.reset(); // Make sure no previous data
             buffer->SetShadowed(true);
             buffer->SetSize(indexCount, indexSize > sizeof(unsigned short));
-            void* dest = buffer->Map();
-            source.Read(dest, indexCount * indexSize);
-            buffer->Unmap();
+            if (indexCount != 0)
+            {
+                void* dest = buffer->Map();
+                if (!dest)
+                    return fail();
+                source.Read(dest, indexCount * indexSize);
+                buffer->Unmap();
+            }
         }
 
         memoryUse += sizeof(IndexBuffer) + indexCount * indexSize;
@@ -178,6 +213,8 @@ bool Model::BeginLoad(Deserializer& source)
 
     // Read geometries
     unsigned numGeometries = source.ReadUInt();
+    if (!fitsIntoFile(numGeometries, 2 * sizeof(unsigned)))
+        return fail();
     geometries_.reserve(numGeometries);
     geometryBoneMappings_.reserve(numGeometries);
     geometryCenters_.reserve(numGeometries);
@@ -186,12 +223,16 @@ bool Model::BeginLoad(Deserializer& source)
     {
         // Read bone mappings
         unsigned boneMappingCount = source.ReadUInt();
+        if (!fitsIntoFile(boneMappingCount, sizeof(unsigned)))
+            return fail();
         ea::vector<unsigned> boneMapping(boneMappingCount);
         for (unsigned j = 0; j < boneMappingCount; ++j)
             boneMapping[j] = source.ReadUInt();
         geometryBoneMappings_.push_back(boneMapping);
 
         unsigned numLodLevels = source.ReadUInt();
+        if (!fitsIntoFile(numLodLevels, 6 * sizeof(unsigned)))
+            return fail();
         ea::vector<SharedPtr<Geometry> > geometryLodLevels;
         geometryLodLevels.reserve(numLodLevels);
         loadGeometries_[i].resize(numLodLevels);
@@ -222,6 +263,8 @@ bool Model::BeginLoad(Deserializer& source)
                 loadGeometries_.clear();
                 return false;
             }
+            if (type > TRIANGLE_FAN)
+                return fail();
 
             SharedPtr<Geometry> geometry(MakeShared<Geometry>(context_));
             geometry->SetLodDistance(distance);
@@ -242,6 +285,8 @@ bool Model::BeginLoad(Deserializer& source)
 
     // Read morphs
     unsigned numMorphs = source.ReadUInt();
+    if (!fitsIntoFile(numMorphs, 1 + sizeof(unsigned)))
+        return fail();
     morphs_.reserve(numMorphs);
     for (unsigned i = 0; i < numMorphs; ++i)
     {
@@ -252,6 +297,8 @@ bool Model::BeginLoad(Deserializer& source)
         if (version >= morphWeightVersion)
             newMorph.weight_ = source.ReadFloat();
         unsigned numBuffers = source.ReadUInt();
+        if (!fitsIntoFile(numBuffers, 3 * sizeof(unsigned)))
+            return fail();
 
         for (unsigned j = 0; j < numBuffers; ++j)
         {
@@ -270,10 +317,21 @@ bool Model::BeginLoad(Deserializer& source)
                 vertexSize += sizeof(Vector3);
             if (newBuffer.elementMask_ & MASK_TANGENT)
                 vertexSize += sizeof(Vector3);
+            if (bufferIndex >= vertexBuffers_.size() || !fitsIntoFile(newBuffer.vertexCount_, vertexSize))
+                return fail();
             newBuffer.dataSize_ = newBuffer.vertexCount_ * vertexSize;
             newBuffer.morphData_ = new unsigned char[newBuffer.dataSize_];
 
-            source.Read(&newBuffer.morphData_[0], newBuffer.vertexCount_ * vertexSize);
+            source.Read(newBuffer.morphData_.get(), newBuffer.dataSize_);
+
+            const unsigned numVertices = loadVBData_[bufferIndex].vertexCount_;
+            for (unsigned k = 0; k < newBuffer.vertexCount_; ++k)
+            {
+                unsigned vertexIndex{};
+                memcpy(&vertexIndex, newBuffer.morphData_.get() + k * vertexSize, sizeof(vertexIndex));
+                if (vertexIndex >= numVertices)
+                    return fail();
+            }
 
             newMorph.buffers_[bufferIndex] = newBuffer;
             memoryUse += sizeof(VertexBufferMorph) + newBuffer.vertexCount_ * vertexSize;
@@ -287,7 +345,18 @@ bool Model::BeginLoad(Deserializer& source)
     skeleton_.Load(source);
     memoryUse += skeleton_.GetNumBones() * sizeof(Bone);
 
-    // Read bounding box
+    for (const auto& boneMapping : geometryBoneMappings_)
+    {
+        for (const unsigned boneIndex : boneMapping)
+        {
+            if (boneIndex >= skeleton_.GetNumBones())
+                return fail();
+        }
+    }
+
+    // Read bounding box. If any read above was short, nothing is left for it
+    if (!fitsIntoFile(1, 2 * sizeof(Vector3)))
+        return fail();
     boundingBox_ = source.ReadBoundingBox();
 
     // Read geometry centers
@@ -345,7 +414,19 @@ bool Model::EndLoad()
             GeometryDesc& desc = loadGeometries_[i][j];
             geometry->SetVertexBuffer(0, vertexBuffers_[desc.vbRef_]);
             geometry->SetIndexBuffer(indexBuffers_[desc.ibRef_]);
-            geometry->SetDrawRange(desc.type_, desc.indexStart_, desc.indexCount_);
+
+            // The vertex range comes from the indices, so this also rejects an index outside of the vertex buffer
+            const auto indexEnd = static_cast<unsigned long long>(desc.indexStart_) + desc.indexCount_;
+            const bool isValidRange = indexEnd <= indexBuffers_[desc.ibRef_]->GetIndexCount()
+                && geometry->SetDrawRange(desc.type_, desc.indexStart_, desc.indexCount_)
+                && (desc.indexCount_ == 0 || geometry->GetVertexCount() != 0)
+                && static_cast<unsigned long long>(geometry->GetVertexStart()) + geometry->GetVertexCount()
+                    <= vertexBuffers_[desc.vbRef_]->GetVertexCount();
+            if (!isValidRange)
+            {
+                URHO3D_LOGERROR("{} is a damaged model file", GetName());
+                return false;
+            }
         }
     }
 
