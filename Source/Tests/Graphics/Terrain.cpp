@@ -15,7 +15,7 @@ namespace
 
 Terrain* CreateTestTerrain(Scene* scene)
 {
-    // 2x2 patches, because an update without height changes rebuilds the first patch
+    // 2x2 patches
     auto image = MakeShared<Image>(scene->GetContext());
     image->SetSize(65, 65, 1);
     image->Clear(Color::BLACK);
@@ -82,4 +82,27 @@ TEST_CASE("Terrain debug draw skips a removed patch")
     REQUIRE_FALSE(terrain->GetPatch(1, 1));
 
     terrain->DrawDebugGeometry(nullptr, false);
+}
+
+TEST_CASE("Terrain rebuilds only the patches with changed heights")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Terrain* terrain = CreateTestTerrain(scene);
+
+    // A rebuild overwrites the marker in the first vertex
+    const auto getMarker = [&](int x) -> float&
+    { return *reinterpret_cast<float*>(terrain->GetPatch(x, 0)->GetVertexBuffer()->GetShadowData()); };
+    getMarker(0) = 123.0f;
+    getMarker(1) = 123.0f;
+
+    terrain->ApplyHeightMap();
+    CHECK(getMarker(0) == 123.0f);
+    CHECK(getMarker(1) == 123.0f);
+
+    // A change of one height on the border of two patches
+    terrain->GetHeightMap()->SetPixel(32, 54, Color::WHITE);
+    terrain->ApplyHeightMap();
+    CHECK(getMarker(0) != 123.0f);
+    CHECK(getMarker(1) != 123.0f);
 }

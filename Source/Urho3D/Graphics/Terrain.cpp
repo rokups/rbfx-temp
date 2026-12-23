@@ -1012,7 +1012,8 @@ void Terrain::CreateGeometry()
         }
 
         // If updating a region of the heightmap, check which patches change
-        if (!updateAll)
+        // The region stays at -1 when no height changes
+        if (!updateAll && updateRegion.left_ >= 0)
         {
             int lodExpand = 1u << (numLodLevels_ - 1);
             // Expand the right & bottom 1 pixel more, as patches share vertices at the edge
