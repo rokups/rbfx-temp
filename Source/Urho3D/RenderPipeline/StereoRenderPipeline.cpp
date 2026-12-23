@@ -227,7 +227,9 @@ public:
 
         // Process drawables
         drawableProcessor_->ProcessVisibleDrawables(drawables_,
-            currentOcclusionBuffer_ ? ea::span(&currentOcclusionBuffer_, 1u) : ea::span<OcclusionBuffer*>());
+            currentOcclusionBuffers_[0]
+                ? ea::span<OcclusionBuffer*>(currentOcclusionBuffers_.data(), currentOcclusionBuffers_.size())
+                : ea::span<OcclusionBuffer*>());
         drawableProcessor_->ProcessLights(this);
         drawableProcessor_->ProcessForwardLighting();
 
