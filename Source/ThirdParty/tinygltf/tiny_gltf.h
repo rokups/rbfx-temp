@@ -5764,18 +5764,24 @@ bool TinyGLTF::LoadFromString(Model *model, std::string *err, std::string *warn,
       }
 
       for (auto &attribute : primitive.attributes) {
-        model
-            ->bufferViews[size_t(
-                model->accessors[size_t(attribute.second)].bufferView)]
-            .target = TINYGLTF_TARGET_ARRAY_BUFFER;
+        // rbfx: the input is untrusted, and an accessor can have no bufferView
+        if (size_t(attribute.second) >= model->accessors.size()) continue;
+        auto bufferView =
+            model->accessors[size_t(attribute.second)].bufferView;
+        if (size_t(bufferView) < model->bufferViews.size()) {
+          model->bufferViews[size_t(bufferView)].target =
+              TINYGLTF_TARGET_ARRAY_BUFFER;
+        }
       }
 
       for (auto &target : primitive.targets) {
         for (auto &attribute : target) {
+          // rbfx: the input is untrusted
+          if (size_t(attribute.second) >= model->accessors.size()) continue;
           auto bufferView =
               model->accessors[size_t(attribute.second)].bufferView;
           // bufferView could be null(-1) for sparse morph target
-          if (bufferView >= 0) {
+          if (size_t(bufferView) < model->bufferViews.size()) {
             model->bufferViews[size_t(bufferView)].target =
                 TINYGLTF_TARGET_ARRAY_BUFFER;
           }

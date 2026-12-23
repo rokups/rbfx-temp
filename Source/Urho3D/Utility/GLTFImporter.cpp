@@ -2995,11 +2995,20 @@ private:
             if (primitive.attributes.empty())
                 throw RuntimeException("No attributes in primitive #{} in mesh '{}'.", geometryIndex, sourceMesh.name.c_str());
 
-            const unsigned numVertices = static_cast<unsigned>(model_.accessors[primitive.attributes.begin()->second].count);
+            for (const auto& attribute : primitive.attributes)
+                base_.CheckAccessor(attribute.second);
+
+            const size_t numAccessorElements = model_.accessors[primitive.attributes.begin()->second].count;
+            const unsigned numVertices = static_cast<unsigned>(numAccessorElements);
             geometryLODView.vertices_.resize(numVertices);
             for (const auto& attribute : primitive.attributes)
             {
                 const tg::Accessor& accessor = model_.accessors[attribute.second];
+                if (accessor.count != numAccessorElements)
+                {
+                    throw RuntimeException("Primitive #{} in mesh '{}' has attributes of different sizes.",
+                        geometryIndex, sourceMesh.name.c_str());
+                }
                 ReadVertexData(geometryLODView.vertexFormat_, geometryLODView.vertices_, attribute.first.c_str(), accessor);
             }
 

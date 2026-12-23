@@ -24,8 +24,8 @@ GLTFImporterSettings GetTestSettings()
     return settings;
 }
 
-/// Import glTF text from memory. The imported resources stay in the resource cache while the importer is alive.
-SharedPtr<GLTFImporter> ImportGLTF(Context* context, const ea::string& gltf, const GLTFImporterSettings& settings)
+/// Import glTF text from memory. Return null if the importer rejects the input.
+SharedPtr<GLTFImporter> TryImportGLTF(Context* context, const ea::string& gltf, const GLTFImporterSettings& settings)
 {
     // The importer loads only the binary format from memory, so put the text in a GLB container.
     ea::string json = gltf;
@@ -40,9 +40,29 @@ SharedPtr<GLTFImporter> ImportGLTF(Context* context, const ea::string& gltf, con
     glb.Write(json.data(), json.size());
 
     auto importer = MakeShared<GLTFImporter>(context, settings);
-    REQUIRE(importer->LoadFileBinary(glb.GetBuffer()));
-    REQUIRE(importer->Process("", "Test/", nullptr));
+    if (!importer->LoadFileBinary(glb.GetBuffer()) || !importer->Process("", "Test/", nullptr))
+        return nullptr;
     return importer;
+}
+
+/// Import glTF text from memory. The imported resources stay in the resource cache while the importer is alive.
+SharedPtr<GLTFImporter> ImportGLTF(Context* context, const ea::string& gltf, const GLTFImporterSettings& settings)
+{
+    auto importer = TryImportGLTF(context, gltf, settings);
+    REQUIRE(importer);
+    return importer;
+}
+
+/// Make glTF text with one mesh primitive. All accessors read a buffer of 36 zero bytes, which is one VEC3 triangle.
+ea::string MakeTriangleGLTF(const ea::string& accessors, const ea::string& primitive)
+{
+    return R"({"asset":{"version":"2.0"},)"
+        R"("buffers":[{"byteLength":36,"uri":"data:application/octet-stream;base64,)"
+        + ea::string(48, 'A') + R"("}],)"
+        R"("bufferViews":[{"buffer":0,"byteLength":36}],)"
+        R"("accessors":[)" + accessors + R"(],)"
+        R"("meshes":[{"primitives":[)" + primitive + R"(]}],)"
+        R"("nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0})";
 }
 
 const VariantAnimationTrack* FindVariantTrack(const Animation& animation, const ea::string& nameSuffix)
@@ -308,4 +328,17 @@ TEST_CASE("glTF importer samples cubic spline bone animation with a constant ste
         CHECK(Equals(dense[i].time_ - dense[i - 1].time_, 1.0f / sampleRate, M_LARGE_EPSILON));
     CHECK(dense.back().time_ == 1.0f);
     CHECK(dense.back().position_.Equals(Vector3{-1.0f, 0.0f, 0.0f}));
+}
+
+TEST_CASE("glTF importer rejects invalid vertex attributes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const ea::string position = R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"})";
+    const ea::string shortPosition = R"({"bufferView":0,"componentType":5126,"count":1,"type":"VEC3"})";
+    const auto import = [&](const ea::string& accessors, const ea::string& primitive)
+    { return TryImportGLTF(context, MakeTriangleGLTF(accessors, primitive), GetTestSettings()); };
+
+    CHECK(import(position, R"({"attributes":{"POSITION":0}})"));
+    CHECK_FALSE(import(shortPosition + "," + position, R"({"attributes":{"NORMAL":0,"POSITION":1}})"));
+    CHECK_FALSE(import(position, R"({"attributes":{"POSITION":7}})"));
 }
