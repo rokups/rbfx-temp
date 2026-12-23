@@ -73,13 +73,20 @@ bool Texture3D::BeginLoad(Deserializer& source)
         if (volumeTexPath.empty())
             name = texPath + name;
 
+        // Store the dependency first, so that a fixed file reloads the texture
+        cache->StoreResourceDependency(this, name);
+
         loadImage_ = cache->GetTempResource<Image>(name);
+        if (!loadImage_)
+        {
+            loadParameters_.Reset();
+            return false;
+        }
         loadImage_->SetMipMapParams(mipMapParams);
 
         // Precalculate mip levels if async loading
-        if (loadImage_ && GetAsyncLoadState() == ASYNC_LOADING)
+        if (GetAsyncLoadState() == ASYNC_LOADING)
             loadImage_->PrecalculateLevels();
-        cache->StoreResourceDependency(this, name);
         return true;
     }
     else if (colorlutElem)
@@ -92,11 +99,13 @@ bool Texture3D::BeginLoad(Deserializer& source)
         if (colorlutTexPath.empty())
             name = texPath + name;
 
-        AbstractFilePtr file = GetSubsystem<ResourceCache>()->GetFile(name);
+        cache->StoreResourceDependency(this, name);
+
+        AbstractFilePtr file = cache->GetFile(name);
         loadImage_ = MakeShared<Image>(context_);
         loadImage_->SetMipMapParams(mipMapParams);
 
-        if (!loadImage_->LoadColorLUT(*(file.Get())))
+        if (!file || !loadImage_->LoadColorLUT(*(file.Get())))
         {
             loadParameters_.Reset();
             loadImage_.Reset();
@@ -105,7 +114,6 @@ bool Texture3D::BeginLoad(Deserializer& source)
         // Precalculate mip levels if async loading
         if (loadImage_ && GetAsyncLoadState() == ASYNC_LOADING)
             loadImage_->PrecalculateLevels();
-        cache->StoreResourceDependency(this, name);
         return true;
     }
 
