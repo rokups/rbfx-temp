@@ -277,11 +277,15 @@ TEST_CASE("Test simple particle graph")
     CHECK(emitter->EmitNewParticle(0));
 
     Tests::RunFrame(context, 0.1f, 0.1f);
-    //emitter->Tick(0.1f);
 
-    auto l = emitter->GetLayer(0);
-    //auto sizeMem = l->GetAttributeMemory(0);
-    //CHECK(((float*)sizeMem.data())[0] == 40.0);
+    auto layerInstance = emitter->GetLayer(0);
+    REQUIRE(layerInstance->GetNumActiveParticles() == 1);
+    CHECK(GetValues<Vector3>(layerInstance, "pos")[0].Equals({1.0f, 2.0f, 3.0f}));
+
+    // The billboard is at the position from the curve.
+    const auto drawables = GetDrawables(scene);
+    REQUIRE(drawables.size() == 1);
+    CHECK(drawables[0]->GetWorldBoundingBox().Center().Equals({0.0f, 1.0f, 2.0f}));
 }
 
 TEST_CASE("Test const")
