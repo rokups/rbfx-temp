@@ -9,6 +9,7 @@
 #include <Urho3D/Core/ProcessUtils.h>
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
+#include <Urho3D/Resource/JSONFile.h>
 #include <Urho3D/Utility/AssetPipeline.h>
 #include <Urho3D/Utility/AssetTransformer.h>
 
@@ -224,4 +225,20 @@ TEST_CASE("Project does not save over damaged files")
 
     CHECK(test.Read("Project.json") == "<<<<<<< HEAD\n{}");
     CHECK(test.Read("Settings.json") == "{\"Settings\": ");
+}
+
+TEST_CASE("Project keeps the settings of pages that are not registered")
+{
+    TestProject test;
+    test.Write("Settings.json",
+        R"({"Plugin.Page": {"Value": 7}, "Editor.ExternalTools": {"BlenderPath": "old"}})");
+
+    test.Open();
+    test.Close();
+
+    JSONFile file(test.context_);
+    REQUIRE(file.LoadFile(test.path_ + "Settings.json"));
+    const JSONValue& settings = file.GetRoot();
+    CHECK(settings.Get("Plugin.Page").Get("Value").GetInt() == 7);
+    CHECK(settings.Get("Editor.ExternalTools").Get("BlenderPath").GetString() == "old");
 }

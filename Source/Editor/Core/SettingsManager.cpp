@@ -5,6 +5,7 @@
 #include "../Core/SettingsManager.h"
 
 #include <Urho3D/IO/ArchiveSerialization.h>
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/TemporaryFile.h>
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/JSONFile.h>
@@ -57,9 +58,22 @@ bool SettingsManager::LoadFile(const ea::string& fileName)
 void SettingsManager::SaveFile(const ea::string& fileName) const
 {
     auto jsonFile = MakeShared<JSONFile>(context_);
+    if (!jsonFile->SaveObject("Settings", *this))
+        return;
+
+    // Keep the settings of pages that are not registered now, for example pages of a plugin
+    JSONFile oldFile(context_);
+    if (GetSubsystem<FileSystem>()->FileExists(fileName) && oldFile.LoadFile(fileName))
+    {
+        for (const auto& [key, value] : oldFile.GetRoot().GetObject())
+        {
+            if (!sortedPages_.contains(key))
+                jsonFile->GetRoot().Set(key, value);
+        }
+    }
+
     VectorBuffer buffer;
-    if (!jsonFile->SaveObject("Settings", *this) || !jsonFile->Save(buffer)
-        || !WriteFileThroughTemporary(context_, fileName, buffer.GetBuffer()))
+    if (!jsonFile->Save(buffer) || !WriteFileThroughTemporary(context_, fileName, buffer.GetBuffer()))
         URHO3D_LOGERROR("Cannot write '{}'", fileName);
 }
 
