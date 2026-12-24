@@ -45,7 +45,53 @@ add_subdirectory(IconFontCppHeaders)
 add_subdirectory(CLI11)
 add_subdirectory(fmt)
 add_subdirectory(spdlog)
+
+set (SDL_STATIC ON CACHE BOOL "" FORCE)
+set (SDL_SHARED OFF CACHE BOOL "" FORCE)
+set (SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+set (SDL_TESTS OFF CACHE BOOL "" FORCE)
+set (SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+set (SDL_INSTALL OFF CACHE BOOL "" FORCE)
+set (SDL_UNINSTALL OFF CACHE BOOL "" FORCE)
+set (SDL_RENDER OFF CACHE BOOL "" FORCE)
+set (SDL_GPU OFF CACHE BOOL "" FORCE)
+set (SDL_CAMERA OFF CACHE BOOL "" FORCE)
+# The MoltenVK path uses SDL_Metal_CreateView, which SDL_METAL enables.
+set (SDL_VULKAN OFF CACHE BOOL "" FORCE)
 add_subdirectory(SDL)
+set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(SDL3_Headers PROPERTIES EXPORT_NAME SDL3_Headers)
+if (BUILD_SHARED_LIBS)
+    # The engine library exports the SDL API.
+    target_compile_definitions(SDL3-static PRIVATE DLL_EXPORT)
+endif ()
+if (WEB)
+    target_compile_options(SDL3-static PUBLIC -sUSE_SDL=0)
+endif ()
+# Urho3D copies only plain names from INTERFACE_LINK_LIBRARIES. SDL uses generator expressions for its libraries.
+if (WIN32)
+    target_link_libraries(SDL3-static INTERFACE kernel32 user32 gdi32 winmm imm32 ole32 oleaut32 version uuid advapi32 setupapi shell32 dinput8)
+elseif (ANDROID)
+    target_link_libraries(SDL3-static INTERFACE dl log android OpenSLES)
+elseif (APPLE)
+    target_link_libraries(SDL3-static INTERFACE iconv "-framework AudioToolbox" "-framework AVFoundation" "-framework CoreAudio" "-framework CoreVideo"
+        "-framework Foundation" "-framework GameController" "-framework Metal" "-framework QuartzCore" "-weak_framework CoreHaptics")
+    if (IOS)
+        target_link_libraries(SDL3-static INTERFACE "-framework CoreBluetooth" "-framework CoreGraphics" "-framework CoreMotion"
+            "-framework OpenGLES" "-framework UIKit")
+    else ()
+        target_link_libraries(SDL3-static INTERFACE "-framework Carbon" "-framework Cocoa" "-framework CoreFoundation"
+            "-framework CoreServices" "-framework ForceFeedback" "-framework IOKit" "-framework OpenGL"
+            "-framework SystemConfiguration" "-weak_framework UniformTypeIdentifiers")
+    endif ()
+endif ()
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/SDL/include/SDL3/
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/SDL3
+    FILES_MATCHING PATTERN "*.h" PATTERN "SDL_revision.h" EXCLUDE)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/SDL/include-revision/SDL3/SDL_revision.h
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/SDL3)
+install_third_party_libs(SDL3_Headers SDL3-static)
+
 add_subdirectory(ETCPACK)
 add_subdirectory(enkiTS)
 
@@ -271,7 +317,7 @@ if (URHO3D_PROFILING)
         if (TARGET nfd AND NOT TARGET nfd::nfd)
             add_library(nfd::nfd ALIAS nfd)
         endif ()
-        add_library(TracyGlfw3 ALIAS SDL2-static)
+        add_library(TracyGlfw3 ALIAS SDL3-static)
         add_library(TracyFreetype ALIAS FreeType)
 
         set(LEGACY ON)

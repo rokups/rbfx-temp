@@ -239,7 +239,7 @@ if (TBB_FOUND)
 endif ()
 
 target_sources(${PROJECT_NAME} PRIVATE ../../ImGui/backends/imgui_impl_opengl3.cpp)
-target_compile_definitions(${PROJECT_NAME} PRIVATE -DIMGUI_STATIC -DSDL_STATIC -DNFD_STATIC)
+target_compile_definitions(${PROJECT_NAME} PRIVATE -DIMGUI_STATIC -DNFD_STATIC)
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME Profiler)
 install(TARGETS ${PROJECT_NAME}
     LIBRARY DESTINATION ${DEST_LIBRARY_DIR_CONFIG}
