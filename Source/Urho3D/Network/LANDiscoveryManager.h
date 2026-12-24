@@ -30,6 +30,7 @@ class URHO3D_API LANDiscoveryManager : public Object
     URHO3D_OBJECT(LANDiscoveryManager, Object);
 public:
     explicit LANDiscoveryManager(Context* context);
+    ~LANDiscoveryManager() override;
 
     /// Specify data, which will be broadcast to the network for other nodes to be discovered.
     void SetBroadcastData(const VariantMap& data) { broadcastData_ = data; }
@@ -45,6 +46,8 @@ public:
 private:
     VariantMap broadcastData_ = {};
     int socket_ = -1;
+    /// Number of Stop calls that closed a socket.
+    unsigned stopCount_ = 0;
     Timer timer_;
     VectorBuffer buffer_;
     unsigned broadcastTimeMs_ = 5000;

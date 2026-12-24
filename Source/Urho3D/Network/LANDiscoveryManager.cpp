@@ -44,8 +44,14 @@ LANDiscoveryManager::LANDiscoveryManager(Context* context)
 {
 }
 
+LANDiscoveryManager::~LANDiscoveryManager()
+{
+    Stop();
+}
+
 bool LANDiscoveryManager::Start(unsigned short port, LANDiscoveryModeFlags mode)
 {
+    Stop();
     socket_ = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (socket_ == -1)
     {
@@ -74,6 +80,7 @@ bool LANDiscoveryManager::Start(unsigned short port, LANDiscoveryModeFlags mode)
 #else
         close(socket_);
 #endif
+        socket_ = -1;
         return false;
     }
 
@@ -107,6 +114,7 @@ bool LANDiscoveryManager::Start(unsigned short port, LANDiscoveryModeFlags mode)
         {
             // Read all queued packets. The limit stops a flood of packets from blocking the frame.
             const WeakPtr<LANDiscoveryManager> self(this);
+            const unsigned stopCount = stopCount_;
             for (unsigned i = 0; i < 100 && socket_ != -1; ++i)
             {
                 struct sockaddr_in addr = {};
@@ -134,8 +142,8 @@ bool LANDiscoveryManager::Start(unsigned short port, LANDiscoveryModeFlags mode)
                         continue;
                     args[P_BEACON] = msg.ReadVariantMap();
                     SendEvent(E_NETWORKHOSTDISCOVERED, args);
-                    // A handler can stop or destroy the manager. Stop() also destroys this lambda and its captures.
-                    if (!self || self->socket_ == -1)
+                    // A handler can stop, restart or destroy the manager. Stop() also destroys this lambda and its captures.
+                    if (!self || self->stopCount_ != stopCount)
                         return;
                 }
                 else if (result < 0)
@@ -198,12 +206,16 @@ bool LANDiscoveryManager::Start(unsigned short port, LANDiscoveryModeFlags mode)
 
 void LANDiscoveryManager::Stop()
 {
+    if (socket_ == -1)
+        return;
+
 #ifdef _WIN32
     closesocket(socket_);
 #else
     close(socket_);
 #endif
     socket_ = -1;
+    ++stopCount_;
     UnsubscribeFromAllEvents();
 }
 

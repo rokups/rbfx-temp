@@ -17,6 +17,25 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+TEST_CASE("LANDiscoveryManager closes its sockets")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto nextDescriptor = []
+    {
+        const int descriptor = dup(0);
+        close(descriptor);
+        return descriptor;
+    };
+    const int before = nextDescriptor();
+
+    auto discovery = MakeShared<LANDiscoveryManager>(context);
+    REQUIRE(discovery->Start(27641, LANDiscoveryMode::Local));
+    REQUIRE(discovery->Start(27641, LANDiscoveryMode::Local));
+    discovery = nullptr;
+    CHECK(nextDescriptor() == before);
+}
+
 TEST_CASE("LANDiscoveryManager reports each host")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
@@ -51,19 +70,35 @@ TEST_CASE("LANDiscoveryManager reports each host")
     discovery->SendEvent(E_UPDATE);
     CHECK(hosts == ea::vector<ea::string>{"host", "host", "host"});
 
-    // A handler can stop and release the manager while it reads the queued packets.
+    const auto sendTwice = [&]
+    {
+        for (unsigned i = 0; i < 2; ++i)
+        {
+            sendto(sender, beacon.GetData(), beacon.GetSize(), 0, reinterpret_cast<sockaddr*>(&address),
+                sizeof(address));
+        }
+    };
+
+    // A handler can start the manager again. The new socket has no queued packets.
     unsigned numCalls = 0;
+    listener->SubscribeToEvent(E_NETWORKHOSTDISCOVERED, [&]
+    {
+        ++numCalls;
+        CHECK(discovery->Start(port, LANDiscoveryMode::Local));
+    });
+    sendTwice();
+    discovery->SendEvent(E_UPDATE);
+    CHECK(numCalls == 1);
+
+    // A handler can stop and release the manager while it reads the queued packets.
+    numCalls = 0;
     listener->SubscribeToEvent(E_NETWORKHOSTDISCOVERED, [&]
     {
         ++numCalls;
         discovery->Stop();
         discovery = nullptr;
     });
-    for (unsigned i = 0; i < 2; ++i)
-    {
-        sendto(sender, beacon.GetData(), beacon.GetSize(), 0, reinterpret_cast<sockaddr*>(&address),
-            sizeof(address));
-    }
+    sendTwice();
     discovery->SendEvent(E_UPDATE);
     CHECK(numCalls == 1);
 
