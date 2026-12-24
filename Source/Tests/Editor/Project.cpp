@@ -6,6 +6,7 @@
 #include <Editor/Core/EditorPluginManager.h>
 #include <Editor/Foundation/ResourceBrowserTab.h>
 #include <Editor/Project/Project.h>
+#include <Editor/Project/ResourceEditorTab.h>
 #include <Editor/Project/ToolManager.h>
 
 #include <Urho3D/Core/ProcessUtils.h>
@@ -380,3 +381,66 @@ TEST_CASE("Project does not wait for the check of the external tools")
     CHECK(toolManager->HasBlender());
 }
 #endif
+
+namespace
+{
+
+/// Tab that counts its open resources. The resources are unsaved until a save.
+class TestResourceTab : public ResourceEditorTab
+{
+    URHO3D_OBJECT(TestResourceTab, ResourceEditorTab);
+
+public:
+    explicit TestResourceTab(Context* context)
+        : ResourceEditorTab(context, "Test", "", EditorTabFlag::None, EditorTabPlacement::DockCenter)
+    {
+    }
+
+    bool CanOpenResource(const ResourceFileDescriptor& desc) override { return false; }
+    bool SupportMultipleResources() override { return supportMultiple_; }
+
+    bool supportMultiple_{};
+
+protected:
+    void OnResourceLoaded(const ea::string& resourceName) override {}
+    void OnResourceUnloaded(const ea::string& resourceName) override {}
+    void OnActiveResourceChanged(const ea::string& oldName, const ea::string& newName) override {}
+    void OnResourceSaved(const ea::string& resourceName) override {}
+    void OnResourceShallowSaved(const ea::string& resourceName) override {}
+};
+
+class EmptyTestAction : public EditorAction
+{
+public:
+    void Redo() const override {}
+    void Undo() const override {}
+};
+
+} // namespace
+
+TEST_CASE("Resource stays unsaved when its oldest actions leave the undo history")
+{
+    TestProject test;
+    test.Open();
+    UndoManager* undoManager = test.project_->GetUndoManager();
+    const auto tab = MakeShared<TestResourceTab>(test.context_);
+    tab->OpenResource("A");
+
+    for (unsigned i = 0; i < 600; ++i)
+    {
+        undoManager->NewFrame();
+        tab->PushAction(MakeShared<EmptyTestAction>());
+    }
+    CHECK(tab->IsResourceUnsaved("A"));
+
+    // The first actions are not in the history, so the resource is still not in the saved state
+    while (undoManager->Undo())
+        ;
+    CHECK(tab->IsResourceUnsaved("A"));
+
+    tab->SaveResource("A");
+    CHECK_FALSE(tab->IsResourceUnsaved("A"));
+    while (undoManager->Redo())
+        ;
+    CHECK(tab->IsResourceUnsaved("A"));
+}

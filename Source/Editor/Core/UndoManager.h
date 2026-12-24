@@ -124,6 +124,7 @@ private:
     bool NeedNewGroup() const;
 
     const unsigned actionCompletionTimeoutMs_{1000};
+    const unsigned maxUndoSteps_{500};
 
     ea::vector<ActionGroup> undoStack_;
     ea::vector<ActionGroup> redoStack_;

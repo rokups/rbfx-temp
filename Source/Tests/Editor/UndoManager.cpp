@@ -198,3 +198,26 @@ TEST_CASE("Undo reports a node that cannot be restored")
     parent->Remove();
     CHECK_THROWS_AS(action.Undo(), UndoException);
 }
+
+TEST_CASE("Undo history drops the oldest actions")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto undoManager = MakeShared<UndoManager>(context);
+    const WeakPtr<PendingTestAction> oldest{new PendingTestAction()};
+    undoManager->PushAction(SharedPtr<EditorAction>(oldest.Get()));
+
+    SharedPtr<PendingTestAction> action;
+    for (unsigned i = 0; i < 500; ++i)
+    {
+        undoManager->NewFrame();
+        action = MakeShared<PendingTestAction>();
+        undoManager->PushAction(action);
+    }
+
+    CHECK(oldest.Expired());
+    unsigned numSteps = 0;
+    while (undoManager->Undo())
+        ++numSteps;
+    CHECK(numSteps == 500);
+    CHECK(action->numUndo_ == 1);
+}

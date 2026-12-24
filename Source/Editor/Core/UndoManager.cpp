@@ -108,7 +108,11 @@ EditorActionFrame UndoManager::PushAction(const EditorActionPtr& action)
         redoStack_.clear();
 
     if (NeedNewGroup())
+    {
         undoStack_.push_back(ActionGroup{frame_});
+        if (undoStack_.size() > maxUndoSteps_)
+            undoStack_.erase(undoStack_.begin());
+    }
 
     // Try merge first
     ActionGroup& group = undoStack_.back();
