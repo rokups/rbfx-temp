@@ -8,6 +8,8 @@
 
 #include <Urho3D/Core/Timer.h>
 
+#include <future>
+
 namespace Urho3D
 {
 
@@ -24,6 +26,8 @@ public:
     ~ToolManager() override;
 
     void Update();
+    /// Return whether the first check of all tools is done.
+    bool IsReady() const { return blender_.scanned_ && fbx2gltf_.scanned_; }
 
     bool HasBlender() const { return blender_.found_; }
     ea::string GetBlender() const;
@@ -40,31 +44,27 @@ public:
     /// @}
 
 private:
-    static const unsigned scanCooldownMs_ = 3000;
-
-    void ScanBlender(bool force = false);
-    void ScanFBX2glTF(bool force = false);
-    void RenderStatus(bool found, const ea::string& path, const ea::string& hint);
-
-    struct Blender
+    struct Tool
     {
-        bool firstScan_{true};
         bool found_{};
         ea::string path_;
 
-        Timer scanTimer_;
-        bool scanPending_{};
-    } blender_;
+        /// Whether the result of a scan is known.
+        bool scanned_{};
+        /// Path that is checked by the current or last scan.
+        ea::string scannedPath_;
+        bool scanPending_{true};
+        bool isPathEdited_{};
+        /// The destructor waits for the end of the scan.
+        std::future<bool> scanResult_;
+    };
 
-    struct FBX2glTF
-    {
-        bool firstScan_{true};
-        bool found_{};
-        ea::string path_;
+    void UpdateTool(Tool& tool, const ea::string& command, const ea::vector<ea::string>& arguments);
+    void SerializeTool(Archive& archive, const ea::string& name, Tool& tool);
+    void RenderTool(const char* id, Tool& tool, const ea::string& hint);
 
-        Timer scanTimer_;
-        bool scanPending_{};
-    } fbx2gltf_;
+    Tool blender_;
+    Tool fbx2gltf_;
 };
 
 }

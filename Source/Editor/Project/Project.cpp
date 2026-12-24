@@ -852,12 +852,18 @@ void Project::Render()
 
     if (!assetManagerInitialized_ && !pluginManager_->IsReloadPending())
     {
-        assetManagerInitialized_ = true;
+        // The importers ask which tools are available
         toolManager_->Update();
-        assetManager_->Initialize(flags_.Test(ProjectFlag::ReadOnly));
+        if (toolManager_->IsReady())
+        {
+            assetManagerInitialized_ = true;
+            assetManager_->Initialize(flags_.Test(ProjectFlag::ReadOnly));
+        }
     }
 
-    assetManager_->Update();
+    // The first update marks the project as initialized
+    if (assetManagerInitialized_)
+        assetManager_->Update();
 
     bool initialFocusPending = false;
     if (!initialized_ && initializationGuard_.expired())

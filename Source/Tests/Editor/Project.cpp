@@ -6,6 +6,7 @@
 #include <Editor/Core/EditorPluginManager.h>
 #include <Editor/Foundation/ResourceBrowserTab.h>
 #include <Editor/Project/Project.h>
+#include <Editor/Project/ToolManager.h>
 
 #include <Urho3D/Core/ProcessUtils.h>
 #include <Urho3D/Core/Timer.h>
@@ -201,6 +202,7 @@ TEST_CASE("Project imports an asset again after a failed import")
         FailingTransformer::fail = fail;
         FailingTransformer::numCalls = 0;
         test.Open();
+        REQUIRE(test.RenderUntil([&] { return test.project_->GetToolManager()->IsReady(); }));
         for (unsigned i = 0; i < 10; ++i)
             test.project_->Render();
         test.Close();
@@ -354,5 +356,27 @@ TEST_CASE("Project imports only new and changed assets while it is open")
     REQUIRE(test.fs_->SetLastModifiedTime(test.path_ + "Data/Default.assetpipeline", 1000));
     REQUIRE(test.RenderUntil([&] { return names.size() >= 3; }));
     CHECK(names == StringVector{"New/Dir/New.src", "Old.src", "Other.src"});
+}
+#endif
+
+#ifndef _WIN32
+TEST_CASE("Project does not wait for the check of the external tools")
+{
+    TestProject test;
+    test.Write("Project.json", "{}");
+    test.Write("Tool.sh", "#!/bin/sh\nsleep 1\n");
+    chmod((test.path_ + "Tool.sh").c_str(), 0700);
+    test.Write("Settings.json",
+        Format(R"({{"Editor.ExternalTools": {{"BlenderPath": "{}Tool.sh", "BlenderScanned": false}}}})", test.path_));
+
+    test.Open();
+    const ToolManager* toolManager = test.project_->GetToolManager();
+    Timer timer;
+    test.project_->Render();
+    CHECK(timer.GetMSec(false) < 500);
+    CHECK_FALSE(toolManager->IsReady());
+
+    REQUIRE(test.RenderUntil([&] { return toolManager->IsReady(); }));
+    CHECK(toolManager->HasBlender());
 }
 #endif

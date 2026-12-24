@@ -45,52 +45,50 @@ ea::string ToolManager::GetFBX2glTF() const
 
 void ToolManager::SerializeInBlock(Archive& archive)
 {
-    if (!archive.IsInput())
-    {
-        if (blender_.firstScan_)
-            ScanBlender(true);
-        if (fbx2gltf_.firstScan_)
-            ScanFBX2glTF(true);
-    }
+    SerializeTool(archive, "Blender", blender_);
+    SerializeTool(archive, "FBX2glTF", fbx2gltf_);
+}
 
-    SerializeOptionalValue(archive, "BlenderFound", blender_.found_);
-    SerializeOptionalValue(archive, "BlenderPath", blender_.path_);
-    SerializeOptionalValue(archive, "FBX2glTFFound", fbx2gltf_.found_);
-    SerializeOptionalValue(archive, "FBX2glTFPath", fbx2gltf_.path_);
+void ToolManager::SerializeTool(Archive& archive, const ea::string& name, Tool& tool)
+{
+    SerializeOptionalValue(archive, (name + "Found").c_str(), tool.found_);
+    SerializeOptionalValue(archive, (name + "Path").c_str(), tool.path_);
+    // Old files do not have this value, their result is always known. The result of an old path or of a running check is not.
+    bool scanned = tool.scanned_ && !tool.scanPending_ && !tool.scanResult_.valid() && tool.path_ == tool.scannedPath_;
+    SerializeOptionalValue(archive, (name + "Scanned").c_str(), scanned, true);
 
     if (archive.IsInput())
     {
-        blender_.firstScan_ = false;
-        fbx2gltf_.firstScan_ = false;
+        tool.scanned_ = scanned;
+        tool.scannedPath_ = tool.path_;
+        tool.scanPending_ = !tool.scanned_;
     }
 }
 
 void ToolManager::RenderSettings()
 {
     ui::Text("Path to Blender executable (use system PATH if empty):");
-    RenderStatus(blender_.found_, blender_.path_, blenderDownloadUrl);
-    if (ui::InputText("##BlenderPath", &blender_.path_))
-        ScanBlender();
+    RenderTool("##BlenderPath", blender_, blenderDownloadUrl);
 
     ui::Separator();
 
     ui::Text("Path to FBX2glTF executable (use system PATH if empty):");
-    RenderStatus(fbx2gltf_.found_, fbx2gltf_.path_, fbx2gltfDownloadUrl);
-    if (ui::InputText("##FBX2glTFPath", &fbx2gltf_.path_))
-        ScanFBX2glTF();
+    RenderTool("##FBX2glTFPath", fbx2gltf_, fbx2gltfDownloadUrl);
 
     ui::Separator();
 
     if (ui::Button(ICON_FA_ARROWS_ROTATE " Refresh All"))
     {
-        ScanBlender();
-        ScanFBX2glTF();
+        blender_.scanPending_ = true;
+        fbx2gltf_.scanPending_ = true;
     }
 }
 
-void ToolManager::RenderStatus(bool found, const ea::string& path, const ea::string& hint)
+void ToolManager::RenderTool(const char* id, Tool& tool, const ea::string& hint)
 {
-    if (found)
+    if (tool.scanResult_.valid() || tool.scanPending_ || tool.path_ != tool.scannedPath_)
+        ui::Text(ICON_FA_HOURGLASS " Tool is not checked yet");
+    else if (tool.found_)
     {
         const ColorScopeGuard guard{ImGuiCol_Text, ImVec4{0.0f, 1.0f, 0.0f, 1.0f}};
         ui::Text(ICON_FA_SQUARE_CHECK " Tool is found and available");
@@ -99,52 +97,55 @@ void ToolManager::RenderStatus(bool found, const ea::string& path, const ea::str
     {
         {
             const ColorScopeGuard guard{ImGuiCol_Text, ImVec4{1.0f, 0.0f, 0.0f, 1.0f}};
-            if (!path.empty())
-                ui::Text(ICON_FA_TRIANGLE_EXCLAMATION " Tool is not found by the path '%s'", path.c_str());
+            if (!tool.path_.empty())
+                ui::Text(ICON_FA_TRIANGLE_EXCLAMATION " Tool is not found by the path '%s'", tool.path_.c_str());
             else
                 ui::Text(ICON_FA_TRIANGLE_EXCLAMATION " Tool is not found in system PATH");
         }
 
         Widgets::TextURL("Download 3rdParty tool...", hint);
     }
+
+    ui::InputText(id, &tool.path_);
+    tool.isPathEdited_ = ui::IsItemActive();
 }
 
 void ToolManager::Update()
 {
-    if (blender_.scanPending_ || blender_.firstScan_)
-        ScanBlender(blender_.firstScan_);
-    if (fbx2gltf_.scanPending_ || fbx2gltf_.firstScan_)
-        ScanFBX2glTF(fbx2gltf_.firstScan_);
+    UpdateTool(blender_, GetBlender(), {"-b", "-noaudio", "--python-expr", "import bpy; bpy.ops.wm.quit_blender()"});
+    UpdateTool(fbx2gltf_, GetFBX2glTF(), {"-h"});
 }
 
-void ToolManager::ScanBlender(bool force)
+void ToolManager::UpdateTool(Tool& tool, const ea::string& command, const ea::vector<ea::string>& arguments)
 {
-    blender_.scanPending_ = true;
-    if (!force && blender_.scanTimer_.GetMSec(false) < scanCooldownMs_)
+    if (tool.scanResult_.valid())
+    {
+        if (tool.scanResult_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            return;
+
+        tool.found_ = tool.scanResult_.get();
+        tool.scanned_ = true;
+    }
+
+    // Do not run a path that the user still types. The page sets the flag again in each frame.
+    const bool isPathEdited = ea::exchange(tool.isPathEdited_, false);
+    if (isPathEdited || (!tool.scanPending_ && tool.path_ == tool.scannedPath_))
         return;
 
-    ea::string dummy;
-    auto fs = GetSubsystem<FileSystem>();
-    blender_.found_ = fs->SystemRun(GetBlender(), {"-b", "-noaudio", "--python-expr", "import bpy; bpy.ops.wm.quit_blender()"}, dummy) >= 0;
+    tool.scanPending_ = false;
+    tool.scannedPath_ = tool.path_;
 
-    blender_.scanTimer_.Reset();
-    blender_.scanPending_ = false;
-    blender_.firstScan_ = false;
-}
-
-void ToolManager::ScanFBX2glTF(bool force)
-{
-    fbx2gltf_.scanPending_ = true;
-    if (!force && fbx2gltf_.scanTimer_.GetMSec(false) < scanCooldownMs_)
-        return;
-
-    ea::string dummy;
-    auto fs = GetSubsystem<FileSystem>();
-    fbx2gltf_.found_ = fs->SystemRun(GetFBX2glTF(), {"-h"}, dummy) >= 0;
-
-    fbx2gltf_.scanTimer_.Reset();
-    fbx2gltf_.scanPending_ = false;
-    fbx2gltf_.firstScan_ = false;
+    const auto runTool = [=, fs = GetSubsystem<FileSystem>()]
+    {
+        ea::string output;
+        return fs->SystemRun(command, arguments, output) >= 0;
+    };
+#ifdef URHO3D_THREADING
+    tool.scanResult_ = std::async(std::launch::async, runTool);
+#else
+    tool.found_ = runTool();
+    tool.scanned_ = true;
+#endif
 }
 
 }
