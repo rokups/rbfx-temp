@@ -93,6 +93,10 @@ SharedPtr<BaseWidget> PrefabInspector::MakePreviewWidget(Resource* resource)
         bbox.Merge(drawable->GetWorldBoundingBox());
     }
 
+    // Prefab without drawables has no size
+    if (!bbox.Defined())
+        bbox = BoundingBox{-0.5f, 0.5f};
+
     // Scale up small objects
     const float radius = bbox.Size().Length() * 0.5f;
     const float minRadius = 10.0f;
