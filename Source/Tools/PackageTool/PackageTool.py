@@ -94,10 +94,11 @@ def scan_dir_recursive(directory: str) -> List[str]:
     """Recursively scan directory for files."""
     files = []
     for root, dirs, filenames in os.walk(directory):
-        files = [f for f in files if not f[0] == '.']
         dirs[:] = [d for d in dirs if not d[0] == '.']
 
         for filename in filenames:
+            if filename[0] == '.':
+                continue
             full_path = os.path.join(root, filename)
             rel_path = os.path.relpath(full_path, directory)
             # Convert Windows path separators to forward slashes
