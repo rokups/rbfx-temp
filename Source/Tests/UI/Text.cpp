@@ -1,0 +1,29 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "FontUtils.h"
+
+#include <Urho3D/UI/Text.h>
+#include <Urho3D/UI/UI.h>
+
+TEST_CASE("Text width agrees with the character positions of a subpixel font")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedGraphics graphics(context);
+
+    // Subpixel positions need light hinting
+    auto ui = context->GetSubsystem<UI>();
+    const FontHintLevel hintLevel = ui->GetFontHintLevel();
+    ui->SetFontHintLevel(FONT_HINT_LEVEL_LIGHT);
+
+    auto text = MakeShared<Text>(context);
+    text->SetFont(Tests::LoadFont(context, "Fonts/NotoSans-Condensed.ttf"), 10.0f);
+    text->SetText("The quick brown fox jumps over the lazy dog");
+
+    const float end = text->GetCharPosition(text->GetNumChars()).x_ - text->GetCharPosition(0).x_;
+    CHECK(Abs(text->GetRowWidth(0) - end) < 0.01f);
+    CHECK(text->GetWidth() == CeilToInt(text->GetRowWidth(0)));
+
+    ui->SetFontHintLevel(hintLevel);
+}

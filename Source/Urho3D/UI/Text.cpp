@@ -481,7 +481,7 @@ void Text::UpdateText(bool onResize)
 
         int width = 0;
         int height = 0;
-        int rowWidth = 0;
+        float rowWidth = 0;
         auto rowHeight = RoundToInt(rowSpacing_ * rowHeight_);
 
         // First see if the text must be split up
@@ -510,7 +510,7 @@ void Text::UpdateText(bool onResize)
 
                     if (nextBreak <= i)
                     {
-                        int futureRowWidth = rowWidth;
+                        float futureRowWidth = rowWidth;
                         for (j = i; j < unicodeText_.size(); ++j)
                         {
                             unsigned d = unicodeText_[j];
@@ -609,7 +609,7 @@ void Text::UpdateText(bool onResize)
             }
             else
             {
-                width = Max(width, rowWidth);
+                width = Max(width, CeilToInt(rowWidth));
                 height += rowHeight;
                 rowWidths_.push_back(rowWidth);
                 rowWidth = 0;
@@ -618,7 +618,7 @@ void Text::UpdateText(bool onResize)
 
         if (rowWidth)
         {
-            width = Max(width, rowWidth);
+            width = Max(width, CeilToInt(rowWidth));
             height += rowHeight;
             rowWidths_.push_back(rowWidth);
         }
