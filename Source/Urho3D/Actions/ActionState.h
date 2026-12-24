@@ -57,6 +57,8 @@ private:
     WeakPtr<Object> _target;
     /// Original target reference. To track target references in ActionManager.
     WeakPtr<Object> _originalTarget;
+    /// Whether ActionManager skips the action.
+    bool _paused{};
 
     friend class Urho3D::ActionManager;
 };

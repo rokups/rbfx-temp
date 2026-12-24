@@ -1374,3 +1374,33 @@ TEST_CASE("Each ease can be reversed without an inner action")
     }
     CHECK(numEases == 15);
 }
+
+TEST_CASE("Paused actions can be resumed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto node = MakeShared<Node>(context);
+    const auto moveX = ActionBuilder(context).MoveBy(10.0f, Vector3(10, 0, 0)).Build();
+    const auto moveY = ActionBuilder(context).MoveBy(10.0f, Vector3(0, 10, 0)).Build();
+
+    // The first action creates the target, and the second one finds it.
+    auto* stateX = actionManager->AddAction(moveX, node, true);
+    auto* stateY = actionManager->AddAction(moveY, node, true);
+    actionManager->Update(0.0f);
+    actionManager->Update(1.0f);
+    CHECK(node->GetPosition().Equals(Vector3::ZERO));
+
+    actionManager->SetActionPaused(stateY, false);
+    actionManager->Update(0.0f);
+    actionManager->Update(1.0f);
+    CHECK(node->GetPosition().Equals(Vector3(0, 1, 0)));
+
+    actionManager->SetActionPaused(stateX, false);
+    actionManager->SetActionPaused(stateY, true);
+    actionManager->Update(0.0f);
+    actionManager->Update(2.0f);
+    CHECK(node->GetPosition().Equals(Vector3(2, 1, 0)));
+
+    actionManager->CompleteAllActions();
+    CHECK(node->GetPosition().Equals(Vector3(10, 10, 0)));
+}

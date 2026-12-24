@@ -31,7 +31,6 @@ private:
         SharedPtr<Actions::ActionState> CurrentActionState;
         bool CurrentActionSalvaged {};
         bool CurrentActionCompleted {};
-        bool Paused {};
         WeakPtr<Object> Target;
     };
 
@@ -54,7 +53,10 @@ public:
 
     unsigned GetNumActions(Object* target) const;
 
-    /// Add action to the action manager.
+    /// Pause or resume an action of this action manager.
+    void SetActionPaused(Actions::ActionState* actionState, bool paused);
+
+    /// Add action to the action manager. A paused action waits for SetActionPaused().
     Actions::ActionState* AddAction(Actions::BaseAction* action, Object* target, bool paused = false);
 
     void Update(float dt);

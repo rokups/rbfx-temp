@@ -269,6 +269,12 @@ void ActionManager::CancelAction(ActionState* actionState)
     }
 }
 
+void ActionManager::SetActionPaused(ActionState* actionState, bool paused)
+{
+    if (actionState)
+        actionState->_paused = paused;
+}
+
 unsigned ActionManager::GetNumActions(Object* target) const
 {
     if (!target)
@@ -300,7 +306,6 @@ ActionState* ActionManager::AddAction(BaseAction* action, Object* target, bool p
         element = &targets_[target];
         // Hack to handle expired target with reused pointer.
         element->ActionStates.clear();
-        element->Paused = paused;
         element->Target = target;
     }
     else
@@ -319,7 +324,10 @@ ActionState* ActionManager::AddAction(BaseAction* action, Object* target, bool p
     }
     auto state = action->StartAction(target);
     if (state)
+    {
+        state->_paused = paused;
         element->ActionStates.push_back(state);
+    }
 
     return state;
 }
@@ -355,45 +363,42 @@ void ActionManager::Update(float dt)
         currentTarget_ = element.Target.Get();
         currentTargetSalvaged_ = false;
 
-        if (!element.Paused)
+        // The 'actions' may change while inside this loop.
+        for (element.ActionIndex = 0; element.ActionIndex < element.ActionStates.size(); element.ActionIndex++)
         {
-            // The 'actions' may change while inside this loop.
-            for (element.ActionIndex = 0; element.ActionIndex < element.ActionStates.size(); element.ActionIndex++)
+            if (element.ActionStates[element.ActionIndex]->_paused)
+                continue;
+            element.CurrentActionState = element.ActionStates[element.ActionIndex];
+            if (element.Target.Expired())
+                break;
+
+            element.CurrentActionSalvaged = false;
+            element.CurrentActionCompleted = false;
+
+            element.CurrentActionState->Step(dt);
+
+            if (element.CurrentActionSalvaged)
             {
-                element.CurrentActionState = element.ActionStates[element.ActionIndex];
-                if (!element.CurrentActionState)
-                    continue;
-                if (element.Target.Expired())
-                    break;
+                // The currentAction told the node to remove it. To prevent the action from
+                // accidentally deallocating itself before finishing its step, we retained
+                // it. Now that step is done, it's safe to release it.
 
-                element.CurrentActionSalvaged = false;
-                element.CurrentActionCompleted = false;
+                // currentTarget->currentAction->release();
 
-                element.CurrentActionState->Step(dt);
-
-                if (element.CurrentActionSalvaged)
-                {
-                    // The currentAction told the node to remove it. To prevent the action from
-                    // accidentally deallocating itself before finishing its step, we retained
-                    // it. Now that step is done, it's safe to release it.
-
-                    // currentTarget->currentAction->release();
-
-                    if (element.CurrentActionCompleted)
-                        CompleteAction(element.CurrentActionState);
-                    else
-                        element.CurrentActionState->Stop();
-                }
-                else if (element.CurrentActionState->IsDone())
-                {
-                    auto actionState = element.CurrentActionState;
-                    // Make currentAction nil to prevent removeAction from salvaging it.
-                    element.CurrentActionState.Reset();
-                    CancelAction(actionState);
-                }
-
-                element.CurrentActionState.Reset();
+                if (element.CurrentActionCompleted)
+                    CompleteAction(element.CurrentActionState);
+                else
+                    element.CurrentActionState->Stop();
             }
+            else if (element.CurrentActionState->IsDone())
+            {
+                auto actionState = element.CurrentActionState;
+                // Make currentAction nil to prevent removeAction from salvaging it.
+                element.CurrentActionState.Reset();
+                CancelAction(actionState);
+            }
+
+            element.CurrentActionState.Reset();
         }
 
         // The callbacks can add targets, so the iterator can be invalid here.
