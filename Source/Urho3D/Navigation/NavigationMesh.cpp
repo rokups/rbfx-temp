@@ -253,6 +253,7 @@ void NavigationMesh::DrawDebugGeometry(DebugRenderer* debug, bool depthTest)
         // Draw NavArea components
         if (drawNavAreas_)
         {
+            EnsureNavAreas();
             for (unsigned i = 0; i < areas_.size(); ++i)
             {
                 NavArea* area = areas_[i];
@@ -828,6 +829,8 @@ void NavigationMesh::FindPath(ea::vector<NavigationPathPoint>& dest, const Vecto
     navMeshQuery_->findStraightPath(&localStart.x_, &actualLocalEnd.x_, pathData_->polys_, numPolys,
         &pathData_->pathPoints_[0].x_, pathData_->pathFlags_, pathData_->pathPolys_, &numPathPoints, MAX_POLYS);
 
+    EnsureNavAreas();
+
     // Transform path result back to world space
     for (int i = 0; i < numPathPoints; ++i)
     {
@@ -1142,6 +1145,7 @@ void NavigationMesh::CollectGeometries(NavigationGeometryInfoVector& geometryLis
     ea::vector<NavArea*> navAreas;
     node_->FindComponents<NavArea>(navAreas);
     areas_.clear();
+    areasCollected_ = true;
     for (unsigned i = 0; i < navAreas.size(); ++i)
     {
         NavArea* area = navAreas[i];
@@ -1720,8 +1724,20 @@ bool NavigationMesh::InitializeQuery()
     return true;
 }
 
+void NavigationMesh::EnsureNavAreas()
+{
+    if (areasCollected_ || !node_)
+        return;
+
+    ea::vector<NavArea*> navAreas;
+    node_->FindComponents<NavArea>(navAreas);
+    areas_.assign(navAreas.begin(), navAreas.end());
+    areasCollected_ = true;
+}
+
 void NavigationMesh::ReleaseNavigationMesh()
 {
+    areasCollected_ = false;
     dtFreeNavMesh(navMesh_);
     navMesh_ = nullptr;
 

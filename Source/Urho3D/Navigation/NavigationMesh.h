@@ -437,6 +437,10 @@ protected:
     bool drawNavAreas_;
     /// NavAreas for this NavMesh.
     ea::vector<WeakPtr<NavArea> > areas_;
+    /// Whether the areas are collected for the current navigation data. Loaded data does not collect them.
+    bool areasCollected_{};
+    /// Collect nav areas if not done for the current data.
+    void EnsureNavAreas();
     /// Current asynchronous tile build.
     ea::unordered_map<IntVector2, NavBuildDataPtr> asyncTileBuilds_;
 };

@@ -220,4 +220,22 @@ TEST_CASE("Tile size of the dynamic navigation mesh is limited")
     CHECK(mesh->GetTileSize() == 255);
 }
 
+TEMPLATE_TEST_CASE("Paths report nav areas after a load of navigation data", "", NavigationMesh, DynamicNavigationMesh)
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<TestType>(scene);
+    auto* area = mesh->GetNode()->CreateChild("Area")->template CreateComponent<NavArea>();
+    area->SetAreaID(3);
+    REQUIRE(mesh->Rebuild());
+    const Variant data = mesh->GetAttribute("Navigation Data");
+    mesh->Clear();
+    mesh->SetAttribute("Navigation Data", data);
+
+    ea::vector<NavigationPathPoint> path;
+    mesh->FindPath(path, {0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f});
+    REQUIRE(!path.empty());
+    CHECK(path.front().areaID_ == 3);
+}
+
 #endif
