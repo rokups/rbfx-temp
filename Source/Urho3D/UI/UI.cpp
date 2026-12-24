@@ -1423,6 +1423,8 @@ void UI::ProcessClickBegin(const IntVector2& windowCursorPos, MouseButton button
 
             if (clickTimer_.GetMSec(true) < (unsigned)(doubleClickInterval_ * 1000) && lastMouseButtons_ == buttons && (windowCursorPos - doubleClickFirstPos_).Length() < maxDoubleClickDist_)
                 SendDoubleClickEvent(nullptr, element, doubleClickFirstPos_, cursorPos, button, buttons, qualifiers);
+            else
+                doubleClickFirstPos_ = windowCursorPos;
         }
 
         lastMouseButtons_ = buttons;

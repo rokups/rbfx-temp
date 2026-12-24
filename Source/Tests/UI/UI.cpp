@@ -159,3 +159,18 @@ TEST_CASE("UI removes a closed modal window without a parent")
     CHECK_FALSE(ui->HasModalElement());
     CHECK(window->GetParent() == nullptr);
 }
+
+TEST_CASE("UI detects a double click on empty space")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto ui = CreateMouseUI(context);
+    ui->SetMaxDoubleClickDistance(10.0f);
+    unsigned numDoubleClicks = 0;
+    ui->SubscribeToEvent(ui, E_UIMOUSEDOUBLECLICK, [&] { ++numDoubleClicks; });
+
+    SendMouse(ui, E_MOUSEMOVE, {500, 500}, MOUSEB_NONE);
+    SendMouse(ui, E_MOUSEBUTTONDOWN, {500, 500}, MOUSEB_LEFT);
+    SendMouse(ui, E_MOUSEBUTTONDOWN, {500, 500}, MOUSEB_LEFT);
+
+    CHECK(numDoubleClicks == 1);
+}
