@@ -87,12 +87,6 @@ bool RawBuffer::Create(const RawBufferParams& params, const void* data)
     if (params_.size_ == 0)
         return true;
 
-    // TODO: This is a workaround for a bug in Vulkan driver, maybe it should be configured in real-time.
-    static const bool disableDefaultBuffers = false;
-
-    if (disableDefaultBuffers && !params_.flags_.Test(BufferFlag::Dynamic))
-        params_.flags_.Set(BufferFlag::Immutable);
-
     if (params_.flags_.Test(BufferFlag::Dynamic) && params_.flags_.Test(BufferFlag::Immutable))
     {
         URHO3D_ASSERTLOG(false, "Dynamic buffer cannot be immutable");
