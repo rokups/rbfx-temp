@@ -327,6 +327,11 @@ void TileMapLayer2D::SetTileLayer(const TmxTileLayer2D* tileLayer)
     int height = tileLayer->GetHeight();
     nodes_.resize((unsigned) (width * height));
 
+    // Keep the order below 65536 for a large map, else the last tiles cover the next layer.
+    const long long numTiles = static_cast<long long>(width) * height;
+    const auto getOrder = [numTiles](int index)
+    { return numTiles > 65536 ? static_cast<int>(index * 65536LL / numTiles) : index; };
+
     const TileMapInfo2D& info = tileMap_->GetInfo();
     for (int y = 0; y < height; ++y)
     {
@@ -343,7 +348,7 @@ void TileMapLayer2D::SetTileLayer(const TmxTileLayer2D* tileLayer)
             staticSprite->SetSprite(tile->GetSprite());
             staticSprite->SetFlip(tile->GetFlipX(), tile->GetFlipY(), tile->GetSwapXY());
             staticSprite->SetLayer(drawOrder_);
-            staticSprite->SetOrderInLayer(y * width + x);
+            staticSprite->SetOrderInLayer(getOrder(y * width + x));
 
             nodes_[y * width + x] = tileNode;
         }

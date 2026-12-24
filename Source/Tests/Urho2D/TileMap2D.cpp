@@ -60,6 +60,24 @@ TEST_CASE("TileMap2D keeps the layer components on reload")
     CHECK(layer->GetNode()->GetNumChildren() == 1);
 }
 
+TEST_CASE("Tiles of a large map stay in their layer")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto tmxFile = MakeShared<TmxFile2D>(context);
+    ea::string data;
+    for (int i = 0; i < 300 * 300 - 1; ++i)
+        data += "0,";
+    REQUIRE(LoadTmx(tmxFile, "<layer name='tiles' width='300' height='300'><data encoding='csv'>" + data + "1</data></layer>",
+        "orthogonal", 300, 300));
+
+    auto scene = MakeShared<Scene>(context);
+    auto tileMap = scene->CreateChild()->CreateComponent<TileMap2D>();
+    tileMap->SetTmxFile(tmxFile);
+    Node* tileNode = tileMap->GetLayer(0)->GetTileNode(299, 299);
+    REQUIRE(tileNode);
+    CHECK(tileNode->GetComponent<StaticSprite2D>()->GetOrderInLayer() == 65535);
+}
+
 TEST_CASE("Removal of TileMap2D removes the tiles")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

@@ -123,7 +123,8 @@ protected:
     virtual void UpdateSourceBatches() = 0;
 
     /// Return draw order by layer and order in layer.
-    int GetDrawOrder() const { return layer_ << 16u | orderInLayer_; }
+    /// Add, do not combine bits: an order in layer out of 16 bits (negative, large tile map) keeps its place.
+    int GetDrawOrder() const { return layer_ * 65536 + orderInLayer_; }
 
     /// Layer.
     int layer_;
