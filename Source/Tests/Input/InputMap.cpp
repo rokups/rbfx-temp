@@ -147,3 +147,17 @@ TEST_CASE("InputMap rebind removes the old binding")
     CHECK(map->GetMapping("A").screenButtons_.empty());
     CHECK(map->GetMapping("B").keyboardKeys_.size() == 1);
 }
+
+TEST_CASE("InputMap MapMouseButton stores the button index")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto map = MakeShared<InputMap>(context);
+
+    for (const MouseButton button : {MOUSEB_LEFT, MOUSEB_MIDDLE, MOUSEB_RIGHT, MOUSEB_X1, MOUSEB_X2})
+    {
+        map->MapMouseButton("A", button);
+        CHECK(map->GetMapping("A").mouseButtons_.back().GetMask() == button);
+    }
+    map->MapMouseButton("B", MOUSEB_LEFT);
+    CHECK(map->GetMapping("A").mouseButtons_.size() == 4);
+}

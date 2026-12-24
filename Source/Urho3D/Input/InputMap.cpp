@@ -717,10 +717,10 @@ void InputMap::MapMouseButton(const ea::string& action, MouseButton mouseButton)
     for (auto& kv : actions_)
     {
         ea::erase_if(kv.second.mouseButtons_,
-            [=](const Detail::MouseButtonMapping& m) { return m.mouseButton_ == mouseButton; });
+            [=](const Detail::MouseButtonMapping& m) { return m.mouseButton_ == value; });
     }
     auto& map = GetOrAddMapping(action);
-    map.mouseButtons_.emplace_back(mouseButton);
+    map.mouseButtons_.emplace_back(value);
 }
 
 void InputMap::MapScreenButton(const ea::string& action, const ea::string& elementName)
