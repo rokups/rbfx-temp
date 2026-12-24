@@ -129,3 +129,16 @@ TEST_CASE("Anchor change moves a UI element without enabled anchors")
 
     CHECK(child->GetScreenPosition() == IntVector2(50, 50));
 }
+
+TEST_CASE("UIElement updates the derived color with SetUseDerivedOpacity")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto element = MakeShared<UIElement>(context);
+    element->SetOpacity(0.5f);
+    UIElement* child = element->CreateChild<UIElement>();
+    REQUIRE(child->GetDerivedColor().a_ == 0.5f);
+
+    child->SetUseDerivedOpacity(false);
+
+    CHECK(child->GetDerivedColor().a_ == 1.0f);
+}

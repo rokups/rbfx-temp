@@ -903,6 +903,7 @@ void UIElement::SetSortChildren(bool enable)
 void UIElement::SetUseDerivedOpacity(bool enable)
 {
     useDerivedOpacity_ = enable;
+    MarkDirty();
 }
 
 void UIElement::SetEnabled(bool enable)
