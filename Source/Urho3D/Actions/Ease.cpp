@@ -64,6 +64,7 @@ private:
 ActionEase::ActionEase(Context* context)
     : BaseClassName(context)
 {
+    SetInnerAction(nullptr);
 }
 
 /// Get action duration.
@@ -125,7 +126,6 @@ void EaseElastic::SerializeInBlock(Archive& archive)
 EaseBackIn::EaseBackIn(Context* context)
     : BaseClassName(context)
 {
-    SetInnerAction(nullptr);
 }
 
 SharedPtr<FiniteTimeAction> EaseBackIn::Reverse() const

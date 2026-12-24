@@ -12,6 +12,7 @@
 #include <Urho3D/Math/EaseMath.h>
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Actions/ActionManager.h>
+#include <Urho3D/Actions/Ease.h>
 #include <Urho3D/Actions/Misc.h>
 #include <Urho3D/Actions/Move.h>
 #include <Urho3D/Actions/Parallel.h>
@@ -1355,4 +1356,21 @@ TEST_CASE("ScaleBy accepts a zero scale")
     CHECK(other->GetScale().Equals(Vector3::ONE));
     actionManager->Update(1.0f);
     CHECK(other->GetScale().Equals(Vector3(1.0f, 0.5f, 1.0f)));
+}
+
+TEST_CASE("Each ease can be reversed without an inner action")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto* actionManager = context->GetSubsystem<ActionManager>();
+    unsigned numEases = 0;
+    for (const auto& [type, reflection] : actionManager->GetObjectReflections())
+    {
+        const auto ease = DynamicCast<Actions::ActionEase>(reflection->CreateObject());
+        if (!ease)
+            continue;
+        ++numEases;
+        CHECK(ease->GetInnerAction() == actionManager->GetEmptyAction());
+        CHECK(ease->Reverse());
+    }
+    CHECK(numEases == 15);
 }
