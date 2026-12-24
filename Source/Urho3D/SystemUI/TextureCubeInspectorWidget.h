@@ -26,7 +26,10 @@ public:
     explicit SphericalHarmonicsGenerator(Context* context);
     ~SphericalHarmonicsGenerator() override;
 
+    /// Return spherical harmonics of the texture. Log an error and return the default value on failure.
     SphericalHarmonicsColor9 Generate(TextureCube* texture);
+    /// Return spherical harmonics of the texture, or nothing on failure.
+    ea::optional<SphericalHarmonicsColor9> TryGenerate(TextureCube* texture);
     void Generate(TextureCube* texture, XMLFile* imageXml);
 
 private:

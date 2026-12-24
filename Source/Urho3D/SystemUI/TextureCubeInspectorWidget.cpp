@@ -165,13 +165,24 @@ void SphericalHarmonicsGenerator::InitializeTextures()
 
 SphericalHarmonicsColor9 SphericalHarmonicsGenerator::Generate(TextureCube* texture)
 {
+    const ea::optional<SphericalHarmonicsColor9> result = TryGenerate(texture);
+    if (!result)
+    {
+        URHO3D_LOGERROR("Cannot generate Spherical Harmonics for texture {}", texture->GetName());
+        return {};
+    }
+    return *result;
+}
+
+ea::optional<SphericalHarmonicsColor9> SphericalHarmonicsGenerator::TryGenerate(TextureCube* texture)
+{
     if (!copyTexturePipelineState_)
         InitializePipelineStates();
     if (!tempTexture_)
         InitializeTextures();
 
     if (!copyTexturePipelineState_ || !copyTexturePipelineState_->IsValid() || !tempTexture_)
-        return {};
+        return ea::nullopt;
 
     auto renderDevice = GetSubsystem<RenderDevice>();
     RenderContext* renderContext = renderDevice->GetRenderContext();
@@ -182,7 +193,7 @@ SphericalHarmonicsColor9 SphericalHarmonicsGenerator::Generate(TextureCube* text
     {
         const auto view = CreateCubemapView(texture, static_cast<CubeMapFace>(face));
         if (!view)
-            return {};
+            return ea::nullopt;
         faceViews.push_back(view);
     }
 
@@ -208,7 +219,8 @@ SphericalHarmonicsColor9 SphericalHarmonicsGenerator::Generate(TextureCube* text
         drawQueue->ExecuteInContext(renderContext);
     }
 
-    tempTexture_->Read(0, 0, tempTextureData_.data(), tempTextureData_.size() * sizeof(Vector4));
+    if (!tempTexture_->Read(0, 0, tempTextureData_.data(), tempTextureData_.size() * sizeof(Vector4)))
+        return ea::nullopt;
 
     SphericalHarmonicsColor9 result;
     float weightSum = 0.0f;
@@ -243,8 +255,13 @@ SphericalHarmonicsColor9 SphericalHarmonicsGenerator::Generate(TextureCube* text
 
 void SphericalHarmonicsGenerator::Generate(TextureCube* texture, XMLFile* imageXml)
 {
-    const SphericalHarmonicsColor9 rawSH = Generate(texture);
-    const SphericalHarmonicsDot9 packedSH{rawSH};
+    const ea::optional<SphericalHarmonicsColor9> rawSH = TryGenerate(texture);
+    if (!rawSH)
+    {
+        URHO3D_LOGERROR("Cannot generate Spherical Harmonics for texture {}", texture->GetName());
+        return;
+    }
+    const SphericalHarmonicsDot9 packedSH{*rawSH};
 
     XMLElement rootElement = imageXml->GetRoot();
     while (rootElement.RemoveChild("sh"))
