@@ -137,7 +137,8 @@ FontFace* Font::GetFace(float pointSize)
     auto i = faces_.find(key);
     if (i != faces_.end())
     {
-        if (!i->second->IsDataLost())
+        // A null face records a failed load
+        if (!i->second || !i->second->IsDataLost())
             return i->second;
         else
         {
@@ -207,7 +208,7 @@ FontFace* Font::GetFaceFreeType(float pointSize)
 {
     SharedPtr<FontFace> newFace(new FontFaceFreeType(this));
     if (!newFace->Load(&fontData_[0], fontDataSize_, pointSize))
-        return nullptr;
+        newFace = nullptr;
 
     int key = FloatToFixed(pointSize);
     faces_[key] = newFace;
@@ -218,7 +219,7 @@ FontFace* Font::GetFaceBitmap(float pointSize)
 {
     SharedPtr<FontFace> newFace(new FontFaceBitmap(this));
     if (!newFace->Load(&fontData_[0], fontDataSize_, pointSize))
-        return nullptr;
+        newFace = nullptr;
 
     int key = FloatToFixed(pointSize);
     faces_[key] = newFace;

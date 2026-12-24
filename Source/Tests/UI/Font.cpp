@@ -4,7 +4,9 @@
 
 #include "FontUtils.h"
 
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/VectorBuffer.h>
+#include <Urho3D/Resource/Image.h>
 
 namespace
 {
@@ -69,4 +71,25 @@ TEST_CASE("Font save fails if the texture data is not available")
     VectorBuffer dest;
     CHECK_FALSE(font->SaveXML(dest, 20));
     CHECK_FALSE(font->SaveXML(dest, 20, true));
+}
+
+TEST_CASE("Font does not load a broken face again")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedGraphics graphics(context);
+
+    auto fs = context->GetSubsystem<FileSystem>();
+    const TemporaryDir dir(context, fs->GetTemporaryDir() + "rbfx-test-broken-font/");
+    const ea::string xml = "<font><common pages=\"1\"/><pages><page file=\"Page.png\"/></pages></font>";
+    auto font = Tests::LoadFontData(context, dir.GetPath() + "Test.fnt", xml.data(), xml.size());
+    CHECK_FALSE(font->GetFace(20.0f));
+
+    // The page image exists now, but the font remembers the failure
+    auto image = MakeShared<Image>(context);
+    image->SetSize(16, 16, 4);
+    REQUIRE(image->SavePNG(dir.GetPath() + "Page.png"));
+    CHECK_FALSE(font->GetFace(20.0f));
+
+    font->ReleaseFaces();
+    CHECK(font->GetFace(20.0f));
 }
