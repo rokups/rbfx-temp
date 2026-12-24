@@ -47,4 +47,27 @@ TEST_CASE("IKHeadSolver applies a new eye direction")
     CHECK((headBone->GetWorldRotation() * Vector3::RIGHT).Equals(Vector3::FORWARD));
 }
 
+// A rebuild takes the current pose as the original pose. A weight must not cause it.
+TEST_CASE("IKHeadSolver keeps the original pose when a weight attribute changes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* root = scene->CreateChild("Root");
+    auto solver = root->CreateComponent<IKSolver>();
+    auto head = CreateHead(root);
+    head->SetPositionWeight(0.0f);
+    head->SetDirectionWeight(0.0f);
+    head->SetRotationWeight(1.0f);
+    root->GetChild("Target")->SetRotation({90.0f, Vector3::UP});
+    Node* headBone = root->GetChild("Head", true);
+
+    solver->Solve(1.0f / 60.0f);
+    CHECK(headBone->GetWorldDirection().Equals(Vector3::RIGHT));
+
+    head->SetAttribute("Rotation Weight", 1.0f);
+    head->ApplyAttributes();
+    solver->Solve(1.0f / 60.0f);
+    CHECK(headBone->GetWorldDirection().Equals(Vector3::RIGHT));
+}
+
 #endif

@@ -35,13 +35,13 @@ void IKHeadSolver::RegisterObject(Context* context)
     URHO3D_ATTRIBUTE_EX("Target Name", ea::string, targetName_, OnTreeDirty, EMPTY_STRING, AM_DEFAULT);
     URHO3D_ATTRIBUTE_EX("Look At Target Name", ea::string, lookAtTargetName_, OnTreeDirty, EMPTY_STRING, AM_DEFAULT);
 
-    URHO3D_ATTRIBUTE_EX("Position Weight", float, positionWeight_, OnTreeDirty, 1.0f, AM_DEFAULT);
-    URHO3D_ATTRIBUTE_EX("Direction Weight", float, directionWeight_, OnTreeDirty, 1.0f, AM_DEFAULT);
-    URHO3D_ATTRIBUTE_EX("Rotation Weight", float, rotationWeight_, OnTreeDirty, 0.0f, AM_DEFAULT);
-    URHO3D_ATTRIBUTE_EX("Look At Weight", float, lookAtWeight_, OnTreeDirty, 0.0f, AM_DEFAULT);
+    URHO3D_ATTRIBUTE("Position Weight", float, positionWeight_, 1.0f, AM_DEFAULT);
+    URHO3D_ATTRIBUTE("Direction Weight", float, directionWeight_, 1.0f, AM_DEFAULT);
+    URHO3D_ATTRIBUTE("Rotation Weight", float, rotationWeight_, 0.0f, AM_DEFAULT);
+    URHO3D_ATTRIBUTE("Look At Weight", float, lookAtWeight_, 0.0f, AM_DEFAULT);
     URHO3D_ATTRIBUTE_EX("Eye Direction", Vector3, eyeDirection_, OnTreeDirty, Vector3::FORWARD, AM_DEFAULT);
     URHO3D_ATTRIBUTE_EX("Eye Offset", Vector3, eyeOffset_, OnTreeDirty, Vector3::ZERO, AM_DEFAULT);
-    URHO3D_ATTRIBUTE_EX("Neck Weight", float, neckWeight_, OnTreeDirty, 0.5f, AM_DEFAULT);
+    URHO3D_ATTRIBUTE("Neck Weight", float, neckWeight_, 0.5f, AM_DEFAULT);
 }
 
 void IKHeadSolver::DrawDebugGeometry(DebugRenderer* debug, bool depthTest)
