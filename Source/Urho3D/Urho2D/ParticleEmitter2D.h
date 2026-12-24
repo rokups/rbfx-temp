@@ -71,6 +71,8 @@ public:
 
     /// Handle enabled/disabled state change.
     void OnSetEnabled() override;
+    /// Return the default of an attribute that depends on the effect.
+    Variant GetInstanceDefault(const ea::string& name) const override;
 
     /// Called on world origin post-update.
     void PostUpdateWorldOrigin(

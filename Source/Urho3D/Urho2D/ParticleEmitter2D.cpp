@@ -53,6 +53,15 @@ void ParticleEmitter2D::RegisterObject(Context* context)
     URHO3D_ACCESSOR_ATTRIBUTE("Is Emitting", IsEmitting, SetEmitting, bool, true, AM_DEFAULT);
 }
 
+Variant ParticleEmitter2D::GetInstanceDefault(const ea::string& name) const
+{
+    // "Blend Mode" overrides the mode of the effect. Save each value that differs from it.
+    if (name == "Blend Mode")
+        return static_cast<int>(effect_ ? effect_->GetBlendMode() : BLEND_ADDALPHA);
+
+    return Drawable2D::GetInstanceDefault(name);
+}
+
 void ParticleEmitter2D::OnSetEnabled()
 {
     Drawable2D::OnSetEnabled();

@@ -6,6 +6,7 @@
 
 #include <Urho3D/Graphics/Texture2D.h>
 #include <Urho3D/Resource/ResourceCache.h>
+#include <Urho3D/Resource/XMLFile.h>
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Urho2D/ParticleEffect2D.h>
 #include <Urho3D/Urho2D/ParticleEmitter2D.h>
@@ -62,4 +63,25 @@ TEST_CASE("Code-created ParticleEffect2D emits")
     Tests::RunFrame(context, 0.5f);
 
     CHECK_FALSE(emitter->GetSourceBatches()[0].vertices_.empty());
+}
+
+TEST_CASE("Blend mode override of ParticleEmitter2D survives a save")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto effect = context->GetSubsystem<ResourceCache>()->GetResource<ParticleEffect2D>("Urho2D/sun.pex");
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    auto emitter = node->CreateComponent<ParticleEmitter2D>();
+    emitter->SetEffect(effect);
+
+    for (const BlendMode blendMode : {BLEND_ALPHA, BLEND_ADDALPHA})
+    {
+        emitter->SetBlendMode(blendMode);
+        XMLFile file(context);
+        XMLElement root = file.CreateRoot("node");
+        REQUIRE(node->SaveXML(root));
+        auto copy = scene->CreateChild();
+        REQUIRE(copy->LoadXML(root));
+        CHECK(copy->GetComponent<ParticleEmitter2D>()->GetBlendMode() == blendMode);
+    }
 }
