@@ -54,7 +54,7 @@ void SoundInspector_::RenderSound(Sound* sound)
         sound->IsCompressed() ? ", Compressed" : "");
 
     if (sound->IsLooped())
-        info += Format("Loop Start: {}\n", static_cast<unsigned>(sound->GetRepeat() - sound->GetStart()));
+        info += Format("Loop Start: {}\n", static_cast<unsigned>(sound->GetRepeat() - sound->GetStart()) / sound->GetSampleSize());
 
     ui::Text("%s", info.c_str());
 
@@ -72,8 +72,6 @@ void SoundInspector_::RenderSound(Sound* sound)
         float pos = soundSource_->GetTimePosition();
         if (ui::SliderFloat("##time", &pos, 0.0f, sound->GetLength()))
             soundSource_->Seek(Max(Min(pos, sound->GetLength()), 0.0f));
-        if (!soundSource_->IsPlaying())
-            soundSource_->Seek(0);
     }
 }
 
