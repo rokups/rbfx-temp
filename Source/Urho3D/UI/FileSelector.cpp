@@ -181,9 +181,13 @@ void FileSelector::SetPath(const ea::string& path)
     auto* fileSystem = GetSubsystem<FileSystem>();
     if (fileSystem->DirExists(path))
     {
+        const ea::string oldPath = path_;
         path_ = AddTrailingSlash(path);
         SetLineEditText(pathEdit_, path_);
         RefreshFiles();
+        // Clear filename from the previous dir so that there is no confusion
+        if (path_ != oldPath)
+            SetFileName(EMPTY_STRING);
     }
     else
     {
@@ -325,8 +329,6 @@ void FileSelector::RefreshFiles()
 
     ignoreEvents_ = false;
 
-    // Clear filename from the previous dir so that there is no confusion
-    SetFileName(EMPTY_STRING);
     lastUsedFilter_ = GetFilter();
 }
 
