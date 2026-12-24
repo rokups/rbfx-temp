@@ -150,6 +150,7 @@ private:
     unsigned GetRootIndex(const FileSystemEntry& entry) const;
     const ResourceRoot& GetRoot(const FileSystemEntry& entry) const;
     bool IsEntryFromCache(const FileSystemEntry& entry) const;
+    bool IsEntryEditable(const FileSystemEntry& entry) const;
     EntryReference GetReference(const FileSystemEntry& entry) const;
     const FileSystemEntry* GetEntry(const EntryReference& ref) const;
     const FileSystemEntry* GetSelectedEntryForCursor() const;

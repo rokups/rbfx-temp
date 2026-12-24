@@ -457,8 +457,7 @@ void ResourceBrowserTab::RenderEntryContextMenuItems(const FileSystemEntry& entr
 
     ui::Separator();
 
-    const bool isEditable = !entry.resourceName_.empty() && !IsEntryFromCache(entry);
-    ui::BeginDisabled(!isEditable);
+    ui::BeginDisabled(!IsEntryEditable(entry));
     if (ui::MenuItem("Rename", GetHotkeyLabel(Hotkey_Rename).c_str()))
         BeginEntryRename(entry);
 
@@ -1047,6 +1046,11 @@ bool ResourceBrowserTab::IsEntryFromCache(const FileSystemEntry& entry) const
     return entry.directoryIndex_ > 0;
 }
 
+bool ResourceBrowserTab::IsEntryEditable(const FileSystemEntry& entry) const
+{
+    return !entry.resourceName_.empty() && !IsEntryFromCache(entry);
+}
+
 ResourceBrowserTab::EntryReference ResourceBrowserTab::GetReference(const FileSystemEntry& entry) const
 {
     return {GetRootIndex(entry), entry.resourceName_};
@@ -1265,6 +1269,9 @@ ea::pair<bool, const FileSystemEntry*> ResourceBrowserTab::IsCompositeFile(const
 
 void ResourceBrowserTab::BeginEntryDelete(const FileSystemEntry& entry)
 {
+    if (!IsEntryEditable(entry))
+        return;
+
     delete_.entryRefs_ = {GetReference(entry)};
     delete_.popupTitle_ = Format("Delete '{}'?##DeleteDialog", entry.localName_);
     delete_.openPending_ = true;
@@ -1273,16 +1280,24 @@ void ResourceBrowserTab::BeginEntryDelete(const FileSystemEntry& entry)
 void ResourceBrowserTab::BeginRightSelectionDelete()
 {
     delete_.entryRefs_.clear();
-    ea::transform(right_.selectedPaths_.begin(), right_.selectedPaths_.end(), ea::back_inserter(delete_.entryRefs_),
-        [this](const ea::string& resourcePath) { return EntryReference{left_.selectedRoot_, resourcePath}; });
+    for (const ea::string& resourcePath : right_.selectedPaths_)
+    {
+        const EntryReference entryRef{left_.selectedRoot_, resourcePath};
+        const FileSystemEntry* entry = GetEntry(entryRef);
+        if (entry && IsEntryEditable(*entry))
+            delete_.entryRefs_.push_back(entryRef);
+    }
     ea::sort(delete_.entryRefs_.begin(), delete_.entryRefs_.end());
 
-    delete_.popupTitle_ = Format("Delete {} items?##DeleteDialog", right_.selectedPaths_.size());
+    delete_.popupTitle_ = Format("Delete {} items?##DeleteDialog", delete_.entryRefs_.size());
     delete_.openPending_ = true;
 }
 
 void ResourceBrowserTab::BeginEntryRename(const FileSystemEntry& entry)
 {
+    if (!IsEntryEditable(entry))
+        return;
+
     rename_.entryRef_ = GetReference(entry);
     rename_.popupTitle_ = Format("Rename '{}'?##RenameDialog", entry.localName_);
     rename_.inputBuffer_ = entry.localName_;
