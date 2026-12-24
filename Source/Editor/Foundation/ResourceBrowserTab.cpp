@@ -242,7 +242,7 @@ void ResourceBrowserTab::ReadIniSettings(const char* line)
     BaseClassName::ReadIniSettings(line);
 
     if (const auto value = ReadIntFromIni(line, "SelectedRoot"))
-        left_.selectedRoot_ = *value;
+        left_.selectedRoot_ = Clamp(*value, 0, static_cast<int>(roots_.size()) - 1);
 
     if (const auto value = ReadStringFromIni(line, "SelectedLeftPath"))
         SelectLeftPanel(*value);

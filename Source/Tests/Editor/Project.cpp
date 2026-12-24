@@ -444,3 +444,15 @@ TEST_CASE("Resource stays unsaved when its oldest actions leave the undo history
         ;
     CHECK(tab->IsResourceUnsaved("A"));
 }
+
+TEST_CASE("Resource browser accepts an invalid root index")
+{
+    TestProject test;
+    test.Open();
+    const auto tab = MakeShared<ResourceBrowserTab>(test.context_);
+    const unsigned lastRoot = tab->GetSelection().selectedRoot_;
+    tab->ReadIniSettings("SelectedRoot=1000");
+    CHECK(tab->GetSelection().selectedRoot_ == lastRoot);
+    tab->ReadIniSettings("SelectedRoot=-1");
+    CHECK(tab->GetSelection().selectedRoot_ == 0);
+}
