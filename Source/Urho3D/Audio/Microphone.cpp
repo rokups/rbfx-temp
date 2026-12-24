@@ -168,6 +168,7 @@ SharedPtr<BufferedSoundStream> Microphone::GetLinked() const
 
 void Microphone::Link(SharedPtr<BufferedSoundStream> stream)
 {
+    MutexLock lockHandle(lock_);
     linkedStream_ = stream;
     if (linkedStream_)
         linkedStream_->SetFormat(GetFrequency(), true, false);
@@ -175,6 +176,7 @@ void Microphone::Link(SharedPtr<BufferedSoundStream> stream)
 
 void Microphone::Unlink()
 {
+    MutexLock lockHandle(lock_);
     linkedStream_.Reset();
 }
 
