@@ -26,6 +26,9 @@ enum class EmitFrom
 
 const char** GetEmitFromNames();
 
+/// Return a random distance from the center for a uniform density in the shell between 1 - thickness and 1.
+URHO3D_API float RandomShellRadius(float thickness);
+
 } // namespace ParticleGraphNodes
 
 } // namespace Urho3D

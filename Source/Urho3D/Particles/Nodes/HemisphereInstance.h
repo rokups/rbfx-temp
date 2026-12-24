@@ -41,15 +41,7 @@ public:
         direction.Normalize();
         direction.z_ = Abs(direction.z_);
 
-        float r = hemisphere->GetRadius();
-        float radiusThickness_ = hemisphere->GetRadiusThickness();
-        auto emitFrom_ = static_cast<EmitFrom>(hemisphere->GetFrom());
-
-        if (radiusThickness_ > 0.0f && emitFrom_ != EmitFrom::Surface)
-        {
-            r *= 1.0f - Urho3D::Random() * radiusThickness_;
-        }
-        switch (emitFrom_)
+        switch (static_cast<EmitFrom>(hemisphere->GetFrom()))
         {
         case EmitFrom::Base:
             vel = direction;
@@ -61,7 +53,7 @@ public:
             break;
         default:
             vel = direction;
-            pos = direction * hemisphere->GetRadius() * Pow(Urho3D::Random(), 1.0f / 3.0f) * 0.5f;
+            pos = direction * hemisphere->GetRadius() * RandomShellRadius(hemisphere->GetRadiusThickness());
             break;
         }
     }

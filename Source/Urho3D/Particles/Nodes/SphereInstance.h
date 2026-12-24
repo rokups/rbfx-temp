@@ -40,14 +40,7 @@ public:
         Vector3 direction(Urho3D::Random(2.0f) - 1.0f, Urho3D::Random(2.0f) - 1.0f, Urho3D::Random(2.0f) - 1.0f);
         direction.Normalize();
 
-        float r = sphere->GetRadius();
-        float radiusThickness_ = sphere->GetRadiusThickness();
-        auto emitFrom_ = static_cast<EmitFrom>(sphere->GetFrom());
-        if (radiusThickness_ > 0.0f && emitFrom_ != EmitFrom::Surface)
-        {
-            r *= 1.0f - Urho3D::Random() * radiusThickness_;
-        }
-        switch (emitFrom_)
+        switch (static_cast<EmitFrom>(sphere->GetFrom()))
         {
         case EmitFrom::Base:
             vel = direction;
@@ -59,7 +52,7 @@ public:
             break;
         default:
             vel = direction;
-            pos = direction * Pow(Urho3D::Random(), 1.0f / 3.0f) * 0.5f;
+            pos = direction * sphere->GetRadius() * RandomShellRadius(sphere->GetRadiusThickness());
             break;
         }
     }

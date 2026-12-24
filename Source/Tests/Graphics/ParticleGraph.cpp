@@ -59,6 +59,25 @@ ea::string GetAttributeNode(unsigned id, const ea::string& name, const ea::strin
     return Format(R"(<node id="{}" name="GetAttribute"><out><pin name="{}" type="{}" /></out></node>)", id, name, type);
 }
 
+/// Emit particles from a shape node with the properties. Return the positions of the particles.
+ea::vector<Vector3> EmitFromShape(Context* context, const ea::string& shape, const ea::string& properties)
+{
+    const auto effect = LoadEffect(context, "",
+        Format(R"(<node id="1" name="{}"><properties>{}</properties>
+            <out><pin name="position" type="Vector3" /><pin name="velocity" type="Vector3" /></out></node>
+            <node id="2" name="SetAttribute"><in><pin name="" type="Vector3" node="1" pin="position" /></in>
+            <out><pin name="pos" type="Vector3" /></out></node>)", shape, properties), "");
+    const auto scene = MakeShared<Scene>(context);
+    auto layer = CreateEmitter(scene, effect)->GetLayer(0);
+    layer->EmitNewParticles(1000);
+
+    ea::vector<Vector3> result;
+    for (unsigned i = 0; i < layer->GetNumActiveParticles(); ++i)
+        result.push_back(layer->GetAttributeValues<Vector3>(0)[i]);
+    REQUIRE(result.size() == 1000);
+    return result;
+}
+
 } // namespace
 
 TEST_CASE("Test particle graph serialization")
@@ -641,4 +660,28 @@ TEST_CASE("LimitVelocity writes the velocity of each particle")
     const auto result = GetValues<Vector3>(layer, "out");
     CHECK(result[0].Equals({1.0f, 0.0f, 0.0f}));
     CHECK(result[1].Equals({6.0f, 0.0f, 0.0f}));
+}
+
+TEST_CASE("Sphere and Hemisphere volumes use the radius and the thickness")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const ea::string shape = GENERATE("Sphere", "Hemisphere");
+    const float thickness = GENERATE(0.0f, 0.5f, 1.0f);
+    const auto positions = EmitFromShape(context, shape,
+        Format(R"(<property name="Radius" type="Float" value="4" /><property name="Radius Thickness" type="Float" value="{}" />
+            <property name="Scale" type="Vector3" value="1 1 1" /><property name="From" type="Int" value="1" />)", thickness));
+
+    float minDistance = M_INFINITY;
+    float maxDistance = 0.0f;
+    for (const Vector3& position : positions)
+    {
+        minDistance = Min(minDistance, position.Length());
+        maxDistance = Max(maxDistance, position.Length());
+    }
+    const float inner = 4.0f * (1.0f - thickness);
+    CHECK(minDistance > inner - 0.001f);
+    CHECK(minDistance < inner + 1.5f);
+    CHECK(maxDistance > 3.9f);
+    CHECK(maxDistance < 4.001f);
 }

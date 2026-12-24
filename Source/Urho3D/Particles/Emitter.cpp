@@ -28,6 +28,12 @@ const char** GetEmitFromNames()
     return emitFromNames;
 }
 
+float RandomShellRadius(float thickness)
+{
+    const float inner = Urho3D::Clamp(1.0f - thickness, 0.0f, 1.0f);
+    return Pow(Urho3D::Lerp(inner * inner * inner, 1.0f, Urho3D::Random()), 1.0f / 3.0f);
+}
+
 } // namespace ParticleGraphNodes
 
 } // namespace Urho3D
