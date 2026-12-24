@@ -4,6 +4,8 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Resource/JSONArchive.h>
+#include <Urho3D/Resource/JSONFile.h>
 #include <Urho3D/Resource/XMLArchive.h>
 #include <Urho3D/Input/MoveAndOrbitController.h>
 #include <Urho3D/Input/InputMap.h>
@@ -96,6 +98,26 @@ TEST_CASE("ActionMapping serialization")
     {
         CHECK(expectedMapping.keyboardKeys_[i].scancode_ == actualMapping.keyboardKeys_[i].scancode_);
     }
+}
+
+TEST_CASE("ActionMapping loads old scancode names")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto jsonFile = MakeShared<JSONFile>(context);
+    REQUIRE(jsonFile->FromString(R"({"keys": [{"scancode": "AudioNext"}, {"scancode": "AudioPlay"},
+        {"scancode": "AudioMute"}, {"scancode": "WWW"}, {"scancode": "AC Back"}]})"));
+
+    JSONInputArchive archive{context, jsonFile->GetRoot(), jsonFile};
+    Detail::ActionMapping mapping;
+    SerializeValue(archive, "root", mapping);
+
+    REQUIRE(mapping.keyboardKeys_.size() == 5);
+    CHECK(mapping.keyboardKeys_[0].scancode_ == SCANCODE_AUDIONEXT);
+    CHECK(mapping.keyboardKeys_[1].scancode_ == SCANCODE_AUDIOPLAY);
+    CHECK(mapping.keyboardKeys_[2].scancode_ == SCANCODE_AUDIOMUTE);
+    CHECK(mapping.keyboardKeys_[3].scancode_ == SCANCODE_WWW);
+    CHECK(mapping.keyboardKeys_[4].scancode_ == SCANCODE_AC_BACK);
 }
 
 TEST_CASE("ControllerAxisMapping OverlapsWith")

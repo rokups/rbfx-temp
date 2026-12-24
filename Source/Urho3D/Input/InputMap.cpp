@@ -15,7 +15,10 @@ namespace Urho3D
 namespace
 {
 
-static ea::array<ea::string_view, 291> scancodeNames{{
+// Old files use "AudioMute". It is now the same key as "Mute".
+constexpr unsigned audioMuteAliasIndex = 303;
+
+static ea::array<ea::string_view, 304> scancodeNames{{
     "", // 0
     "Ctrl",
     "Shift",
@@ -181,7 +184,7 @@ static ea::array<ea::string_view, 291> scancodeNames{{
     "Clear / Again",
     "CrSel",
     "ExSel", // 164
-    "165",
+    "Front", // 165
     "166",
     "167",
     "168",
@@ -274,44 +277,80 @@ static ea::array<ea::string_view, 291> scancodeNames{{
     "255",
     "256",
     "ModeSwitch", // 257
+    "Sleep",
+    "Wake",
+    "ChannelIncrement", // 260
+    "ChannelDecrement",
+    "MediaPlay",
+    "MediaPause",
+    "MediaRecord",
+    "AudioFastForward",
+    "AudioRewind",
     "AudioNext",
     "AudioPrev",
-    "AudioStop", // 260
+    "AudioStop",
+    "Eject", // 270
     "AudioPlay",
-    "AudioMute",
     "MediaSelect",
-    "WWW",
-    "Mail",
-    "Calculator",
-    "Computer",
-    "AC Search",
+    "AC New",
+    "AC Open",
+    "AC Close",
+    "AC Exit",
+    "AC Save",
+    "AC Print",
+    "AC Properties",
+    "AC Search", // 280
     "AC Home",
-    "AC Back", // 270
+    "AC Back",
     "AC Forward",
     "AC Stop",
     "AC Refresh",
     "AC Bookmarks",
+    "SoftLeft",
+    "SoftRight",
+    "Call",
+    "EndCall", // 290
+    "WWW", // 291, removed from SDL 3
+    "Mail",
+    "Calculator",
+    "Computer",
     "BrightnessDown",
     "BrightnessUp",
     "DisplaySwitch",
     "KBDIllumToggle",
     "KBDIllumDown",
-    "KBDIllumUp", // 280
-    "Eject",
-    "Sleep",
+    "KBDIllumUp",
     "App1",
     "App2",
-    "AudioRewind",
-    "AudioFastForward",
-    "SoftLeft",
-    "SoftRight",
-    "Call",
-    "EndCall" // 290
+    "AudioMute" // 303, old name of "Mute"
 }};
 
 static ea::array<ea::string_view, 21> controllerButtonNames{
     {"A", "B", "X", "Y", "Back", "Guide", "Start", "LeftStick", "RightStick", "LeftShoulder", "RightShoulder", "Up",
         "Down", "Left", "Right", "Misc1", "Paddle1", "Paddle2", "Paddle3", "Paddle4", "Touchpad"}};
+
+// The indexes of controllerButtonNames are the button values.
+static_assert(CONTROLLER_BUTTON_A == 0
+    && CONTROLLER_BUTTON_B == 1
+    && CONTROLLER_BUTTON_X == 2
+    && CONTROLLER_BUTTON_Y == 3
+    && CONTROLLER_BUTTON_BACK == 4
+    && CONTROLLER_BUTTON_GUIDE == 5
+    && CONTROLLER_BUTTON_START == 6
+    && CONTROLLER_BUTTON_LEFTSTICK == 7
+    && CONTROLLER_BUTTON_RIGHTSTICK == 8
+    && CONTROLLER_BUTTON_LEFTSHOULDER == 9
+    && CONTROLLER_BUTTON_RIGHTSHOULDER == 10
+    && CONTROLLER_BUTTON_DPAD_UP == 11
+    && CONTROLLER_BUTTON_DPAD_DOWN == 12
+    && CONTROLLER_BUTTON_DPAD_LEFT == 13
+    && CONTROLLER_BUTTON_DPAD_RIGHT == 14
+    && SDL_GAMEPAD_BUTTON_MISC1 == 15
+    && SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1 == 16
+    && SDL_GAMEPAD_BUTTON_LEFT_PADDLE1 == 17
+    && SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2 == 18
+    && SDL_GAMEPAD_BUTTON_LEFT_PADDLE2 == 19
+    && SDL_GAMEPAD_BUTTON_TOUCHPAD == 20);
 
 static ea::array<ea::string_view, 4> controllerHatNames{{"Up", "Right", "Down", "Left"}};
 
@@ -334,6 +373,9 @@ void KeyboardKeyMapping::SerializeInBlock(Archive& archive)
     SerializeOptionalValue(archive, "scancode", scancode_, SCANCODE_UNKNOWN,
         [&](Archive& archive, const char* name, auto& value)
         { SerializeEnum(archive, name, value, InputMap::GetScanCodeNames()); });
+
+    if (archive.IsInput() && static_cast<unsigned>(scancode_) == audioMuteAliasIndex)
+        scancode_ = SCANCODE_AUDIOMUTE;
 }
 
 ControllerButtonMapping::ControllerButtonMapping()
