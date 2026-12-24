@@ -3,6 +3,8 @@
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
 #include "Urho3D/Core/Context.h"
+#include "Urho3D/Scene/Scene.h"
+#include "Urho3D/Scene/SceneEvents.h"
 #include "Urho3D/Graphics/Animation.h"
 #include "Urho3D/Physics/PhysicsEvents.h"
 #include "Urho3D/Physics/TriggerAnimator.h"
@@ -108,14 +110,37 @@ void TriggerAnimator::RegisterEnter(Node* node)
             OnEnter();
         }
     }
-    activeCollisions_.insert(node);
+    const WeakPtr<Node> weakNode{node};
+    if (!activeCollisions_.contains(weakNode))
+        activeCollisions_.push_back(weakNode);
 }
 
 void TriggerAnimator::RegisterExit(Node* node)
 {
     if (!node)
         return;
-    activeCollisions_.erase(node);
+    activeCollisions_.erase_first(WeakPtr<Node>{node});
+    CheckExit();
+}
+
+void TriggerAnimator::HandleScenePostUpdate()
+{
+    const auto size = activeCollisions_.size();
+    ea::erase_if(activeCollisions_, [](const WeakPtr<Node>& node) { return !node; });
+    if (size != activeCollisions_.size())
+        CheckExit();
+}
+
+void TriggerAnimator::OnSceneSet(Scene* previousScene, Scene* scene)
+{
+    if (scene)
+        SubscribeToEvent(scene, E_SCENEPOSTUPDATE, &TriggerAnimator::HandleScenePostUpdate);
+    else
+        UnsubscribeFromEvent(E_SCENEPOSTUPDATE);
+}
+
+void TriggerAnimator::CheckExit()
+{
     if (activeCollisions_.empty())
     {
         if (isEntered_)

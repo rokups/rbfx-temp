@@ -51,3 +51,18 @@ TEST_CASE("Disabled trigger animator ignores collisions")
     CHECK(trigger->numEntered_ == 1);
     CHECK(trigger->numExited_ == 1);
 }
+
+TEST_CASE("Trigger animator exits when the other node is destroyed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Trigger");
+    Node* other = scene->CreateChild("Other");
+    auto trigger = MakeShared<CountingTrigger>(context);
+    node->AddComponent(trigger, 0);
+
+    SendCollision(node, other, E_NODECOLLISIONSTART);
+    other->Remove();
+    scene->Update(0.1f);
+    CHECK(trigger->numExited_ == 1);
+}

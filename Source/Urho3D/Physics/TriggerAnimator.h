@@ -7,7 +7,7 @@
 #include "Urho3D/Scene/Component.h"
 #include "Urho3D/Graphics/Animation.h"
 
-#include <EASTL/hash_set.h>
+#include <EASTL/vector.h>
 
 namespace Urho3D
 {
@@ -51,9 +51,14 @@ public:
 protected:
     /// Handle scene node being assigned at creation.
     void OnNodeSet(Node* previousNode, Node* currentNode) override;
+    void OnSceneSet(Scene* previousScene, Scene* scene) override;
     void OnSetEnabled() override;
     void RegisterEnter(Node* node);
     void RegisterExit(Node* node);
+    /// Exit when no active collision is left.
+    void CheckExit();
+    /// Drop destroyed nodes. A destroyed body sends no end event.
+    void HandleScenePostUpdate();
     /// Handle trigger been entered.
     void HandleNodeCollisionStart(StringHash eventType, VariantMap& eventData);
     /// Handle trigger been exited.
@@ -71,7 +76,7 @@ private:
     /// Exit animation.
     SharedPtr<Animation> exitAnimation_;
     /// Set of active collisions.
-    ea::hash_set<Node*> activeCollisions_;
+    ea::vector<WeakPtr<Node>> activeCollisions_;
     /// Last known state: true in entered.
     bool isEntered_{};
 };
