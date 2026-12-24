@@ -18,6 +18,11 @@
 #include <Urho3D/Resource/Graph.h>
 #include <Urho3D/Scene/Scene.h>
 #include <EASTL/variant.h>
+#ifdef URHO3D_PHYSICS
+#include <Urho3D/Physics/CollisionShape.h>
+#include <Urho3D/Physics/PhysicsWorld.h>
+#include <Urho3D/Physics/RigidBody.h>
+#endif
 
 using namespace Urho3D;
 using ParticleGraphNodes::EmitFrom;
@@ -81,6 +86,21 @@ ea::vector<Vector3> EmitFromShape(Context* context, const ea::string& shape, con
     REQUIRE(result.size() == 1000);
     return result;
 }
+
+#ifdef URHO3D_PHYSICS
+/// Load an effect that moves its particles with the Bounce node. The attributes are the position and the velocity.
+SharedPtr<ParticleGraphEffect> LoadBounceEffect(Context* context)
+{
+    return LoadEffect(context, "", "", GetAttributeNode(1, "pos", "Vector3") + GetAttributeNode(2, "vel", "Vector3") + R"(
+        <node id="3" name="Bounce"><properties><property name="BounceFactor" type="Float" value="1" /></properties>
+            <in><pin name="position" type="Vector3" node="1" pin="pos" /><pin name="velocity" type="Vector3" node="2" pin="vel" /></in>
+            <out><pin name="newPosition" type="Vector3" /><pin name="newVelocity" type="Vector3" /></out></node>
+        <node id="4" name="SetAttribute"><in><pin name="" type="Vector3" node="3" pin="newPosition" /></in>
+            <out><pin name="pos" type="Vector3" /></out></node>
+        <node id="5" name="SetAttribute"><in><pin name="" type="Vector3" node="3" pin="newVelocity" /></in>
+            <out><pin name="vel" type="Vector3" /></out></node>)");
+}
+#endif
 
 } // namespace
 
@@ -876,3 +896,49 @@ TEST_CASE("BurstTimer starts again after a reset")
         emitter->Reset();
     }
 }
+
+#ifdef URHO3D_PHYSICS
+TEST_CASE("Bounce moves particles in the world space")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadBounceEffect(context);
+    const auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<PhysicsWorld>()->SetGravity({0.0f, -10.0f, 0.0f});
+    auto floorNode = scene->CreateChild();
+    floorNode->SetPosition({0.0f, -0.5f, 0.0f});
+    floorNode->CreateComponent<CollisionShape>()->SetBox({100.0f, 1.0f, 100.0f});
+    floorNode->CreateComponent<RigidBody>();
+
+    auto emitter = CreateEmitter(scene, effect);
+    auto node = emitter->GetNode();
+    node->SetPosition({0.0f, 2.0f, 0.0f});
+    node->SetRotation(Quaternion(90.0f, Vector3::FORWARD));
+    node->SetScale(2.0f);
+    auto layer = emitter->GetLayer(0);
+    layer->EmitNewParticles(1);
+    GetValues<Vector3>(layer, "pos")[0] = Vector3::ZERO;
+    GetValues<Vector3>(layer, "vel")[0] = Vector3::ZERO;
+
+    const auto getPosition = [&] { return node->GetWorldTransform() * GetValues<Vector3>(layer, "pos")[0]; };
+    const auto getVelocity = [&] { return node->GetWorldTransform() * Vector4(GetValues<Vector3>(layer, "vel")[0], 0.0f); };
+
+    emitter->Tick(0.1f);
+    CHECK(getVelocity().Equals({0.0f, -1.0f, 0.0f}, 0.001f));
+    CHECK(getPosition().Equals({0.0f, 1.9f, 0.0f}, 0.001f));
+
+    // The particle falls on the floor and comes back.
+    for (unsigned i = 0; i < 100 && getVelocity().y_ < 0.0f; ++i)
+        emitter->Tick(0.02f);
+    CHECK(getVelocity().y_ > 1.0f);
+    CHECK(Abs(getVelocity().x_) < 0.01f);
+    CHECK(getPosition().y_ > -0.001f);
+    CHECK(getPosition().y_ < 0.5f);
+    CHECK(Abs(getPosition().x_) < 0.01f);
+
+    // An emitter with zero scale does not make the particle invalid.
+    node->SetScale(0.0f);
+    emitter->Tick(0.02f);
+    CHECK_FALSE(GetValues<Vector3>(layer, "pos")[0].IsNaN());
+}
+#endif

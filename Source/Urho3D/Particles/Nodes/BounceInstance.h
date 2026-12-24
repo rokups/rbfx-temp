@@ -45,33 +45,42 @@ inline void BounceInstance::RayCastAndBounce(
     {
         auto bounce = static_cast<Bounce*>(GetGraphNode());
 
+        // The position and the velocity are in the local space of the emitter.
+        const Matrix3x4& localToWorld = node->GetWorldTransform();
+        // An emitter with zero scale has no inverse transform.
+        if (localToWorld.Determinant() == 0.0f)
+            return;
+        const Matrix3x4 worldToLocal = localToWorld.Inverse();
+        Vector3 worldVelocity = localToWorld * Vector4(velocity, 0.0f);
+
         const auto gravity = physics->GetGravity();
-        velocity += gravity * context.timeStep_;
+        worldVelocity += gravity * context.timeStep_;
         PhysicsRaycastResult res;
-        Vector3 offset = velocity * context.timeStep_;
+        Vector3 offset = worldVelocity * context.timeStep_;
 
         auto distance = offset.Length();
         if (distance > 1e-6f)
         {
-            auto wp = node->LocalToWorld(pos);
+            auto wp = localToWorld * pos;
             const float radius = 0.1f;
             physics->SphereCast(res, Ray(wp, offset * (1.0f / distance)), radius, distance);
             if (res.body_)
             {
                 wp = wp.Lerp(res.position_, 0.99f);
-                pos = node->WorldToLocal(wp);
-                const auto bounceScale = (1.0f + bounce->GetBounceFactor()) * velocity.DotProduct(res.normal_);
-                velocity -= res.normal_ * bounceScale;
+                pos = worldToLocal * wp;
+                const auto bounceScale = (1.0f + bounce->GetBounceFactor()) * worldVelocity.DotProduct(res.normal_);
+                worldVelocity -= res.normal_ * bounceScale;
                 if (bounce->GetDampen() > 0.0f)
                 {
-                    velocity *= (1.0f - bounce->GetDampen());
+                    worldVelocity *= (1.0f - bounce->GetDampen());
                 }
             }
             else
             {
-                pos += offset;
+                pos += worldToLocal * Vector4(offset, 0.0f);
             }
         }
+        velocity = worldToLocal * Vector4(worldVelocity, 0.0f);
         return;
     }
     pos += velocity * context.timeStep_;
