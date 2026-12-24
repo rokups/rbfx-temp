@@ -29,7 +29,7 @@ public:
         }
         else
         {
-            const auto t = 1.0f - powf(1.0f - dampen, 20.0f * context.timeStep_);
+            const auto t = 1.0f - powf(1.0f - Min(dampen, 1.0f), 20.0f * context.timeStep_);
             for (unsigned i = 0; i < numParticles; ++i)
             {
                 const float speed = vel[i].Length();

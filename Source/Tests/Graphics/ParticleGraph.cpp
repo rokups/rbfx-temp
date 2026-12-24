@@ -692,12 +692,14 @@ TEST_CASE("LimitVelocity writes the velocity of each particle")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
 
-    const auto effect = LoadEffect(context, "", "", GetAttributeNode(1, "vel", "Vector3") + R"(
-        <node id="2" name="LimitVelocity"><properties><property name="Dampen" type="Float" value="0.5" /></properties>
+    // Dampen above 1 is the same as 1.
+    const auto [dampen, expectedSpeed] = GENERATE(ea::make_pair(0.5f, 6.0f), ea::make_pair(1.5f, 2.0f));
+    const auto effect = LoadEffect(context, "", "", GetAttributeNode(1, "vel", "Vector3") + Format(R"(
+        <node id="2" name="LimitVelocity"><properties><property name="Dampen" type="Float" value="{}" /></properties>
             <in><pin name="velocity" type="Vector3" node="1" pin="vel" /><pin name="limit" type="Float" value="2" /></in>
             <out><pin name="out" type="Vector3" /></out></node>
         <node id="3" name="SetAttribute"><in><pin name="" type="Vector3" node="2" pin="out" /></in>
-            <out><pin name="out" type="Vector3" /></out></node>)");
+            <out><pin name="out" type="Vector3" /></out></node>)", dampen));
     const auto scene = MakeShared<Scene>(context);
     auto emitter = CreateEmitter(scene, effect);
     auto layer = emitter->GetLayer(0);
@@ -708,7 +710,7 @@ TEST_CASE("LimitVelocity writes the velocity of each particle")
     emitter->Tick(0.05f);
     const auto result = GetValues<Vector3>(layer, "out");
     CHECK(result[0].Equals({1.0f, 0.0f, 0.0f}));
-    CHECK(result[1].Equals({6.0f, 0.0f, 0.0f}));
+    CHECK(result[1].Equals({expectedSpeed, 0.0f, 0.0f}));
 }
 
 TEST_CASE("Sphere and Hemisphere volumes use the radius and the thickness")
