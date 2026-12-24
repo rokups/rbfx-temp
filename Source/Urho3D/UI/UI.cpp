@@ -283,9 +283,9 @@ bool UI::SetModalElement(UIElement* modalElement, bool enable)
                 const_cast<StringVariantMap&>(originElement->GetVars()).erase(VAR_PARENT_CHANGED);
                 element->SetParent(static_cast<UIElement*>(element->GetVar(VAR_ORIGINAL_PARENT).GetPtr()),
                     element->GetVar(VAR_ORIGINAL_CHILD_INDEX).GetUInt());
-                vars = const_cast<StringVariantMap&>(element->GetVars());
-                vars.erase(VAR_ORIGINAL_PARENT);
-                vars.erase(VAR_ORIGINAL_CHILD_INDEX);
+                auto& elementVars = const_cast<StringVariantMap&>(element->GetVars());
+                elementVars.erase(VAR_ORIGINAL_PARENT);
+                elementVars.erase(VAR_ORIGINAL_CHILD_INDEX);
             }
         }
 
