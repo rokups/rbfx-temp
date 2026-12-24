@@ -214,7 +214,7 @@ void FileSelector::SetFilters(const ea::vector<ea::string>& filters, unsigned de
         filterText->SetText(filters_[i]);
         filterText->SetStyle("FileSelectorFilterText");
     }
-    if (defaultIndex > filters.size())
+    if (defaultIndex >= filters.size())
         defaultIndex = 0;
     filterList_->SetSelection(defaultIndex);
 
