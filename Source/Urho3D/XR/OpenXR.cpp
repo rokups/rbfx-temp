@@ -862,7 +862,7 @@ ea::pair<SharedPtr<OpenXRBinding>, SharedPtr<OpenXRBinding>> CreateBinding(
 
     // Create action
     XrActionCreateInfo createInfo = {XR_TYPE_ACTION_CREATE_INFO};
-    XrPath customPath;
+    XrPath customPath{};
 
     if (handed)
     {
@@ -874,6 +874,7 @@ ea::pair<SharedPtr<OpenXRBinding>, SharedPtr<OpenXRBinding>> CreateBinding(
         // User specified subaction path (originally for vive trackers), currently preferring fully specified paths in the manifest,
         // but a case where that isn't workable isn't unlikely to pop in the future, so support it ahead of time.
         xrStringToPath(instance, element.GetAttributeCString("subaction"), &customPath);
+        createInfo.countSubactionPaths = 1;
         createInfo.subactionPaths = &customPath;
     }
 
@@ -970,7 +971,10 @@ SharedPtr<OpenXRActionGroup> CreateActionGroup(
     {
         const auto [bindingLeft, bindingRight] = CreateBinding(instance, session, actionSet, child);
         if (!bindingLeft || !bindingRight)
-            return nullptr;
+        {
+            URHO3D_LOGERROR("Skipped XR action '{}' of action set '{}'", child.GetAttribute("name"), name);
+            continue;
+        }
 
         actionGroup->AddBinding(bindingLeft);
         if (bindingLeft != bindingRight)
