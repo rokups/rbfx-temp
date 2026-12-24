@@ -377,9 +377,6 @@ void DirectionalPadAdapter::HandleJoystickHatMove(StringHash eventType, VariantM
         Append(right_, eventId);
     else
         Remove(right_, eventId);
-
-    const float horizontalValue = ((position & HAT_RIGHT) ? 1.0f : 0.0f) + ((position & HAT_LEFT) ? -1.0f : 0.0f);
-    const float verticalValue = ((position & HAT_DOWN) ? 1.0f : 0.0f) + ((position & HAT_UP) ? -1.0f : 0.0f);
 }
 
 void DirectionalPadAdapter::HandleJoystickDisconnected(StringHash eventType, VariantMap& args)
