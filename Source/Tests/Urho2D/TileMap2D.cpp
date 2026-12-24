@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Graphics/DebugRenderer.h>
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/Resource/ResourceEvents.h>
 #include <Urho3D/Scene/Scene.h>
@@ -77,6 +78,19 @@ TEST_CASE("Tiles of a large map stay in their layer")
     Node* tileNode = tileMap->GetLayer(0)->GetTileNode(299, 299);
     REQUIRE(tileNode);
     CHECK(tileNode->GetComponent<StaticSprite2D>()->GetOrderInLayer() == 65535);
+}
+
+TEST_CASE("Debug draw of a polygon without points ends")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto tmxFile = MakeShared<TmxFile2D>(context);
+    REQUIRE(LoadTmx(tmxFile, "<objectgroup name='objects'><object x='0' y='0'><polygon points='0,0'/></object></objectgroup>"));
+
+    auto scene = MakeShared<Scene>(context);
+    auto debug = scene->CreateComponent<DebugRenderer>();
+    auto tileMap = scene->CreateChild()->CreateComponent<TileMap2D>();
+    tileMap->SetTmxFile(tmxFile);
+    tileMap->DrawDebugGeometry(debug, false);
 }
 
 TEST_CASE("Removal of TileMap2D removes the tiles")

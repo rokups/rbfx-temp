@@ -145,6 +145,10 @@ void TileMapLayer2D::DrawDebugGeometry(DebugRenderer* debug, bool depthTest)
             case OT_POLYGON:
             case OT_POLYLINE:
                 {
+                    // A damaged file gives an object without points.
+                    if (object->GetNumPoints() < 2)
+                        break;
+
                     for (unsigned j = 0; j < object->GetNumPoints() - 1; ++j)
                         debug->AddLine(Vector3(TransformNode2D(transform, object->GetPoint(j)).ToVector3()),
                             Vector3(TransformNode2D(transform, object->GetPoint(j + 1)).ToVector3()), color, depthTest);
