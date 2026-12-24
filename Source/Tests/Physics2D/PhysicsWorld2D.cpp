@@ -75,3 +75,16 @@ TEST_CASE("2D queries filter by the category of a fixture")
     world->Raycast(results, Vector2(-2.0f, 0.0f), Vector2(2.0f, 0.0f), 4);
     CHECK(results.size() == 1);
 }
+
+TEST_CASE("2D AABB query returns each body once")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* body = CreateBox(scene, Vector2::ZERO);
+    body->GetNode()->CreateComponent<CollisionBox2D>();
+    auto world = scene->GetComponent<PhysicsWorld2D>();
+
+    ea::vector<RigidBody2D*> results{nullptr};
+    world->GetRigidBodies(results, Rect(-Vector2::ONE, Vector2::ONE));
+    CHECK(results == ea::vector<RigidBody2D*>{body});
+}

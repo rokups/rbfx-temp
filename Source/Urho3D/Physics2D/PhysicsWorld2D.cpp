@@ -650,7 +650,9 @@ public:
         if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
             return true;
 
-        results_.push_back((RigidBody2D*) (fixture->GetBody()->GetUserData()));
+        auto* body = static_cast<RigidBody2D*>(fixture->GetBody()->GetUserData());
+        if (!results_.contains(body))
+            results_.push_back(body);
         return true;
     }
 
@@ -663,6 +665,7 @@ private:
 
 void PhysicsWorld2D::GetRigidBodies(ea::vector<RigidBody2D*>& results, const Rect& aabb, unsigned collisionMask)
 {
+    results.clear();
     AabbQueryCallback callback(results, collisionMask);
 
     b2AABB b2Aabb;
