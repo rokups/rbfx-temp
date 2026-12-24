@@ -97,4 +97,14 @@ TEST_CASE("Async tile build works without a callback")
     context->GetSubsystem<WorkQueue>()->CompleteAll();
 }
 
+TEST_CASE("Navigation mesh allocates with any tile and layer count")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<DynamicNavigationMesh>(scene);
+    mesh->SetMaxTiles(300);
+    mesh->SetMaxLayers(10);
+    CHECK(mesh->Allocate());
+}
+
 #endif

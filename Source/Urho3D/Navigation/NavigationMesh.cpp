@@ -362,7 +362,8 @@ bool NavigationMesh::AllocateMesh(unsigned maxTiles)
         return false;
 
     // Calculate max number of polygons, 22 bits available to identify both tile & polygon within tile
-    const unsigned tileBits = LogBaseTwo(maxTiles);
+    // Detour rounds the tile count up to a power of two
+    const unsigned tileBits = LogBaseTwo(NextPowerOfTwo(maxTiles));
     const unsigned maxPolys = 1u << (22 - tileBits);
     const float tileEdgeLength = tileSize_ * cellSize_;
 
