@@ -759,3 +759,42 @@ TEST_CASE("ScaleBy has its own type")
     CHECK(action->GetTypeName() == "ScaleBy");
     CHECK_FALSE(action->IsInstanceOf<Actions::MoveBy>());
 }
+
+TEST_CASE("All serializable actions can be loaded")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto scaleBy = MakeShared<Actions::ScaleBy>(context);
+    scaleBy->SetAttributeName("Scale");
+    scaleBy->SetScaleDelta({1, 2, 3});
+    CHECK(SaveAndLoadAction(scaleBy.Get())->GetScaleDelta() == Vector3(1, 2, 3));
+
+    const auto delayTime = MakeShared<Actions::DelayTime>(context);
+    delayTime->SetDuration(3.0f);
+    CHECK(SaveAndLoadAction(delayTime.Get())->GetDuration() == 3.0f);
+
+    const auto blink = MakeShared<Actions::Blink>(context);
+    blink->SetNumOfBlinks(4);
+    CHECK(SaveAndLoadAction(blink.Get())->GetNumOfBlinks() == 4);
+
+    const auto sendEvent = MakeShared<Actions::SendEvent>(context);
+    sendEvent->SetEventType("Event");
+    sendEvent->SetEventData({{"A", 5}});
+    const auto loadedSendEvent = SaveAndLoadAction(sendEvent.Get());
+    CHECK(loadedSendEvent->GetEventType() == "Event");
+    CHECK(loadedSendEvent->GetEventData() == sendEvent->GetEventData());
+
+    const auto shaderParameterTo = MakeShared<Actions::ShaderParameterTo>(context);
+    shaderParameterTo->SetName("MatDiffColor");
+    shaderParameterTo->SetTo(Color::RED);
+    const auto loadedShaderParameterTo = SaveAndLoadAction(shaderParameterTo.Get());
+    CHECK(loadedShaderParameterTo->GetName() == "MatDiffColor");
+    CHECK(loadedShaderParameterTo->GetTo() == Color::RED);
+
+    SaveAndLoadAction(MakeShared<Actions::Show>(context).Get());
+    SaveAndLoadAction(MakeShared<Actions::Hide>(context).Get());
+    SaveAndLoadAction(MakeShared<Actions::Enable>(context).Get());
+    SaveAndLoadAction(MakeShared<Actions::Disable>(context).Get());
+    SaveAndLoadAction(MakeShared<Actions::RemoveSelf>(context).Get());
+    SaveAndLoadAction(MakeShared<Actions::ActionInstant>(context).Get());
+}

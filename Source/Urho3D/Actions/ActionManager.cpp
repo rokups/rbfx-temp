@@ -10,8 +10,10 @@
 #include "Urho3D/Actions/ActionSet.h"
 #include "Urho3D/Actions/ActionState.h"
 #include "Urho3D/Actions/Attribute.h"
+#include "Urho3D/Actions/CallFunc.h"
 #include "Urho3D/Actions/Ease.h"
 #include "Urho3D/Actions/FiniteTimeActionState.h"
+#include "Urho3D/Actions/Misc.h"
 #include "Urho3D/Actions/Move.h"
 #include "Urho3D/Actions/Parallel.h"
 #include "Urho3D/Actions/Repeat.h"
@@ -99,11 +101,22 @@ void RegisterActionLibrary(Context* context, ActionManager* manager)
     manager->AddFactoryReflection<MoveBy>();
     manager->AddFactoryReflection<MoveByQuadratic>();
     manager->AddFactoryReflection<JumpBy>();
+    manager->AddFactoryReflection<ScaleBy>();
     manager->AddFactoryReflection<RotateBy>();
     manager->AddFactoryReflection<RotateAround>();
     manager->AddFactoryReflection<AttributeFromTo>();
     manager->AddFactoryReflection<AttributeTo>();
     manager->AddFactoryReflection<AttributeBlink>();
+    manager->AddFactoryReflection<Blink>();
+    manager->AddFactoryReflection<Show>();
+    manager->AddFactoryReflection<Hide>();
+    manager->AddFactoryReflection<Enable>();
+    manager->AddFactoryReflection<Disable>();
+    manager->AddFactoryReflection<RemoveSelf>();
+    manager->AddFactoryReflection<DelayTime>();
+    manager->AddFactoryReflection<ActionInstant>();
+    manager->AddFactoryReflection<Actions::SendEvent>();
+    manager->AddFactoryReflection<ShaderParameterTo>();
     manager->AddFactoryReflection<ShaderParameterFromTo>();
     manager->AddFactoryReflection<EaseBackIn>();
     manager->AddFactoryReflection<EaseBackInOut>();
