@@ -84,6 +84,7 @@ private:
 
     NodeVector changedNodes_;
     ea::vector<PackedNodeData> oldData_;
+    ea::optional<PackedSceneData> oldSceneData_;
 };
 
 }

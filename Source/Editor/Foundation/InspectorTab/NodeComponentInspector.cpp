@@ -243,9 +243,8 @@ void NodeComponentInspector::BeginAction(const WeakSerializableVector& objects)
     changedNodes_ = GetSortedTopmostNodes(objects);
     if (HasScene(changedNodes_))
     {
-        // Disable undo/redo for scene actions for simplicity and performance
-        // TODO: Implement it?
         changedNodes_.clear();
+        oldSceneData_ = PackedSceneData::FromScene(scene_);
         return;
     }
 
@@ -257,6 +256,13 @@ void NodeComponentInspector::BeginAction(const WeakSerializableVector& objects)
 
 void NodeComponentInspector::EndAction(const WeakSerializableVector& objects)
 {
+    if (oldSceneData_)
+    {
+        inspectedTab_->PushAction<ChangeSceneAction>(scene_, *oldSceneData_);
+        oldSceneData_ = ea::nullopt;
+        return;
+    }
+
     for (unsigned i = 0; i < changedNodes_.size(); ++i)
     {
         inspectedTab_->PushAction<ChangeNodeSubtreeAction>(scene_, oldData_[i], changedNodes_[i]);
