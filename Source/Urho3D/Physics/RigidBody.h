@@ -335,6 +335,25 @@ private:
     bool enableMassUpdate_;
     /// Internal flag whether has simulated at least once.
     mutable bool hasSimulated_;
+
+    /// Values of the Bullet body, kept for the time when it does not exist.
+    /// @{
+    float friction_;
+    float rollingFriction_;
+    float restitution_;
+    float contactProcessingThreshold_;
+    float ccdRadius_{};
+    float ccdMotionThreshold_{};
+    float linearDamping_{};
+    float angularDamping_{};
+    float linearRestThreshold_{0.8f};
+    float angularRestThreshold_{1.0f};
+    Vector3 anisotropicFriction_{Vector3::ONE};
+    Vector3 linearFactor_{Vector3::ONE};
+    Vector3 angularFactor_{Vector3::ONE};
+    Vector3 linearVelocity_;
+    Vector3 angularVelocity_;
+    /// @}
 };
 
 }

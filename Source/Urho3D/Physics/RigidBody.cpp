@@ -58,7 +58,11 @@ RigidBody::RigidBody(Context* context) :
     readdBody_(false),
     inWorld_(false),
     enableMassUpdate_(true),
-    hasSimulated_(false)
+    hasSimulated_(false),
+    friction_(DEFAULT_FRICTION),
+    rollingFriction_(DEFAULT_ROLLING_FRICTION),
+    restitution_(DEFAULT_RESTITUTION),
+    contactProcessingThreshold_(BT_LARGE_FLOAT)
 {
     compoundShape_ = ea::make_unique<btCompoundShape>();
     shiftedCompoundShape_ = ea::make_unique<btCompoundShape>();
@@ -270,6 +274,7 @@ void RigidBody::SetTransform(const Vector3& position, const Quaternion& rotation
 
 void RigidBody::SetLinearVelocity(const Vector3& velocity)
 {
+    linearVelocity_ = velocity;
     if (body_)
     {
         body_->setLinearVelocity(ToBtVector3(velocity));
@@ -280,6 +285,7 @@ void RigidBody::SetLinearVelocity(const Vector3& velocity)
 
 void RigidBody::SetLinearFactor(const Vector3& factor)
 {
+    linearFactor_ = factor;
     if (body_)
     {
         body_->setLinearFactor(ToBtVector3(factor));
@@ -288,6 +294,7 @@ void RigidBody::SetLinearFactor(const Vector3& factor)
 
 void RigidBody::SetLinearRestThreshold(float threshold)
 {
+    linearRestThreshold_ = threshold;
     if (body_)
     {
         body_->setSleepingThresholds(threshold, body_->getAngularSleepingThreshold());
@@ -296,6 +303,7 @@ void RigidBody::SetLinearRestThreshold(float threshold)
 
 void RigidBody::SetLinearDamping(float damping)
 {
+    linearDamping_ = damping;
     if (body_)
     {
         body_->setDamping(damping, body_->getAngularDamping());
@@ -304,6 +312,7 @@ void RigidBody::SetLinearDamping(float damping)
 
 void RigidBody::SetAngularVelocity(const Vector3& velocity)
 {
+    angularVelocity_ = velocity;
     if (body_)
     {
         body_->setAngularVelocity(ToBtVector3(velocity));
@@ -314,6 +323,7 @@ void RigidBody::SetAngularVelocity(const Vector3& velocity)
 
 void RigidBody::SetAngularFactor(const Vector3& factor)
 {
+    angularFactor_ = factor;
     if (body_)
     {
         body_->setAngularFactor(ToBtVector3(factor));
@@ -322,6 +332,7 @@ void RigidBody::SetAngularFactor(const Vector3& factor)
 
 void RigidBody::SetAngularRestThreshold(float threshold)
 {
+    angularRestThreshold_ = threshold;
     if (body_)
     {
         body_->setSleepingThresholds(body_->getLinearSleepingThreshold(), threshold);
@@ -330,6 +341,7 @@ void RigidBody::SetAngularRestThreshold(float threshold)
 
 void RigidBody::SetAngularDamping(float damping)
 {
+    angularDamping_ = damping;
     if (body_)
     {
         body_->setDamping(body_->getLinearDamping(), damping);
@@ -338,6 +350,7 @@ void RigidBody::SetAngularDamping(float damping)
 
 void RigidBody::SetFriction(float friction)
 {
+    friction_ = friction;
     if (body_)
     {
         body_->setFriction(friction);
@@ -346,6 +359,7 @@ void RigidBody::SetFriction(float friction)
 
 void RigidBody::SetAnisotropicFriction(const Vector3& friction)
 {
+    anisotropicFriction_ = friction;
     if (body_)
     {
         body_->setAnisotropicFriction(ToBtVector3(friction));
@@ -354,6 +368,7 @@ void RigidBody::SetAnisotropicFriction(const Vector3& friction)
 
 void RigidBody::SetRollingFriction(float friction)
 {
+    rollingFriction_ = friction;
     if (body_)
     {
         body_->setRollingFriction(friction);
@@ -362,6 +377,7 @@ void RigidBody::SetRollingFriction(float friction)
 
 void RigidBody::SetRestitution(float restitution)
 {
+    restitution_ = restitution;
     if (body_)
     {
         body_->setRestitution(restitution);
@@ -370,6 +386,7 @@ void RigidBody::SetRestitution(float restitution)
 
 void RigidBody::SetContactProcessingThreshold(float threshold)
 {
+    contactProcessingThreshold_ = threshold;
     if (body_)
     {
         body_->setContactProcessingThreshold(threshold);
@@ -379,6 +396,7 @@ void RigidBody::SetContactProcessingThreshold(float threshold)
 void RigidBody::SetCcdRadius(float radius)
 {
     radius = Max(radius, 0.0f);
+    ccdRadius_ = radius;
     if (body_)
     {
         body_->setCcdSweptSphereRadius(radius);
@@ -388,6 +406,7 @@ void RigidBody::SetCcdRadius(float radius)
 void RigidBody::SetCcdMotionThreshold(float threshold)
 {
     threshold = Max(threshold, 0.0f);
+    ccdMotionThreshold_ = threshold;
     if (body_)
     {
         body_->setCcdMotionThreshold(threshold);
@@ -567,12 +586,12 @@ Quaternion RigidBody::GetRotation() const
 
 Vector3 RigidBody::GetLinearVelocity() const
 {
-    return body_ ? ToVector3(body_->getLinearVelocity()) : Vector3::ZERO;
+    return body_ ? ToVector3(body_->getLinearVelocity()) : linearVelocity_;
 }
 
 Vector3 RigidBody::GetLinearFactor() const
 {
-    return body_ ? ToVector3(body_->getLinearFactor()) : Vector3::ZERO;
+    return body_ ? ToVector3(body_->getLinearFactor()) : linearFactor_;
 }
 
 Vector3 RigidBody::GetVelocityAtPoint(const Vector3& position) const
@@ -582,67 +601,67 @@ Vector3 RigidBody::GetVelocityAtPoint(const Vector3& position) const
 
 float RigidBody::GetLinearRestThreshold() const
 {
-    return body_ ? body_->getLinearSleepingThreshold() : 0.0f;
+    return body_ ? body_->getLinearSleepingThreshold() : linearRestThreshold_;
 }
 
 float RigidBody::GetLinearDamping() const
 {
-    return body_ ? body_->getLinearDamping() : 0.0f;
+    return body_ ? body_->getLinearDamping() : linearDamping_;
 }
 
 Vector3 RigidBody::GetAngularVelocity() const
 {
-    return body_ ? ToVector3(body_->getAngularVelocity()) : Vector3::ZERO;
+    return body_ ? ToVector3(body_->getAngularVelocity()) : angularVelocity_;
 }
 
 Vector3 RigidBody::GetAngularFactor() const
 {
-    return body_ ? ToVector3(body_->getAngularFactor()) : Vector3::ZERO;
+    return body_ ? ToVector3(body_->getAngularFactor()) : angularFactor_;
 }
 
 float RigidBody::GetAngularRestThreshold() const
 {
-    return body_ ? body_->getAngularSleepingThreshold() : 0.0f;
+    return body_ ? body_->getAngularSleepingThreshold() : angularRestThreshold_;
 }
 
 float RigidBody::GetAngularDamping() const
 {
-    return body_ ? body_->getAngularDamping() : 0.0f;
+    return body_ ? body_->getAngularDamping() : angularDamping_;
 }
 
 float RigidBody::GetFriction() const
 {
-    return body_ ? body_->getFriction() : 0.0f;
+    return body_ ? body_->getFriction() : friction_;
 }
 
 Vector3 RigidBody::GetAnisotropicFriction() const
 {
-    return body_ ? ToVector3(body_->getAnisotropicFriction()) : Vector3::ZERO;
+    return body_ ? ToVector3(body_->getAnisotropicFriction()) : anisotropicFriction_;
 }
 
 float RigidBody::GetRollingFriction() const
 {
-    return body_ ? body_->getRollingFriction() : 0.0f;
+    return body_ ? body_->getRollingFriction() : rollingFriction_;
 }
 
 float RigidBody::GetRestitution() const
 {
-    return body_ ? body_->getRestitution() : 0.0f;
+    return body_ ? body_->getRestitution() : restitution_;
 }
 
 float RigidBody::GetContactProcessingThreshold() const
 {
-    return body_ ? body_->getContactProcessingThreshold() : 0.0f;
+    return body_ ? body_->getContactProcessingThreshold() : contactProcessingThreshold_;
 }
 
 float RigidBody::GetCcdRadius() const
 {
-    return body_ ? body_->getCcdSweptSphereRadius() : 0.0f;
+    return body_ ? body_->getCcdSweptSphereRadius() : ccdRadius_;
 }
 
 float RigidBody::GetCcdMotionThreshold() const
 {
-    return body_ ? body_->getCcdMotionThreshold() : 0.0f;
+    return body_ ? body_->getCcdMotionThreshold() : ccdMotionThreshold_;
 }
 
 bool RigidBody::IsActive() const
@@ -811,6 +830,10 @@ void RigidBody::ReleaseBody()
 
         RemoveBodyFromWorld();
 
+        // The simulation changes the velocities, the other values change only through the setters
+        linearVelocity_ = GetLinearVelocity();
+        angularVelocity_ = GetAngularVelocity();
+
         body_.reset();
     }
 }
@@ -892,6 +915,21 @@ void RigidBody::AddBodyToWorld()
         btVector3 localInertia(0.0f, 0.0f, 0.0f);
         body_ = ea::make_unique<btRigidBody>(mass_, this, shiftedCompoundShape_.get(), localInertia);
         body_->setUserPointer(this);
+
+        // Apply the values that were set before the body exists
+        body_->setFriction(friction_);
+        body_->setAnisotropicFriction(ToBtVector3(anisotropicFriction_));
+        body_->setRollingFriction(rollingFriction_);
+        body_->setRestitution(restitution_);
+        body_->setContactProcessingThreshold(contactProcessingThreshold_);
+        body_->setCcdSweptSphereRadius(ccdRadius_);
+        body_->setCcdMotionThreshold(ccdMotionThreshold_);
+        body_->setDamping(linearDamping_, angularDamping_);
+        body_->setSleepingThresholds(linearRestThreshold_, angularRestThreshold_);
+        body_->setLinearFactor(ToBtVector3(linearFactor_));
+        body_->setAngularFactor(ToBtVector3(angularFactor_));
+        body_->setLinearVelocity(ToBtVector3(linearVelocity_));
+        body_->setAngularVelocity(ToBtVector3(angularVelocity_));
 
         // Check if CollisionShapes already exist in the node and add them to the compound shape.
         // Do not update mass yet, but do it once all shapes have been added
