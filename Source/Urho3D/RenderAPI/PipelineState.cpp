@@ -202,7 +202,7 @@ void InitializeLayoutElements(ea::vector<Diligent::LayoutElement>& result,
             return; \
         }
 
-ea::pair<VertexShaderAttributeVector, StringVector> GetGLVertexAttributes(GLuint programObject)
+VertexShaderAttributeVector GetGLVertexAttributes(GLuint programObject)
 {
     GLint numActiveAttribs = 0;
     GLint maxNameLength = 0;
@@ -213,7 +213,6 @@ ea::pair<VertexShaderAttributeVector, StringVector> GetGLVertexAttributes(GLuint
     attributeName.resize(maxNameLength, '\0');
 
     VertexShaderAttributeVector result;
-    StringVector resultNames;
     for (int attribIndex = 0; attribIndex < numActiveAttribs; ++attribIndex)
     {
         GLint attributeSize = 0;
@@ -228,7 +227,6 @@ ea::pair<VertexShaderAttributeVector, StringVector> GetGLVertexAttributes(GLuint
                 continue;
 
             result.push_back({element->semantic_, element->semanticIndex_, static_cast<unsigned>(location)});
-            resultNames.push_back(attributeName);
         }
         else
         {
@@ -236,7 +234,7 @@ ea::pair<VertexShaderAttributeVector, StringVector> GetGLVertexAttributes(GLuint
         }
     }
 
-    return {result, resultNames};
+    return result;
 }
 
 class TemporaryGLProgram
@@ -283,9 +281,7 @@ public:
             return;
         }
 
-        const auto [attributes, names] = GetGLVertexAttributes(programObject_);
-        vertexAttributes_ = attributes;
-        vertexAttributeNames_ = names;
+        vertexAttributes_ = GetGLVertexAttributes(programObject_);
     }
 
     ~TemporaryGLProgram()
@@ -300,12 +296,10 @@ public:
 
     GLuint GetHandle() const { return programObject_; }
     const VertexShaderAttributeVector& GetVertexAttributes() const { return vertexAttributes_; }
-    const StringVector& GetVertexAttributeNames() const { return vertexAttributeNames_; }
 
 private:
     GLuint programObject_{};
     VertexShaderAttributeVector vertexAttributes_;
-    StringVector vertexAttributeNames_;
 };
 
     #undef CHECK_ERROR_AND_RETURN
@@ -562,7 +556,6 @@ void PipelineState::CreateGPU(const GraphicsPipelineStateDesc& desc)
     Diligent::IShader* const shaderHandles[] = {vertexShader, pixelShader, domainShader, hullShader, geometryShader};
 
     VertexShaderAttributeVector vertexAttributes;
-    StringVector vertexAttributeNames;
     if (!isOpenGL)
     {
         // On all backends except OpenGL vertex input is precompiled.
@@ -578,7 +571,6 @@ void PipelineState::CreateGPU(const GraphicsPipelineStateDesc& desc)
         TemporaryGLProgram glProgram{shaderHandles, hasSeparableShaderPrograms};
 
         vertexAttributes = glProgram.GetVertexAttributes();
-        vertexAttributeNames = glProgram.GetVertexAttributeNames();
 
         if (hasSeparableShaderPrograms)
             reflection_ = MakeShared<ShaderProgramReflection>(shaderHandles);
@@ -690,9 +682,6 @@ void PipelineState::CreateGPU(const GraphicsPipelineStateDesc& desc)
             URHO3D_LOGERROR("Failed to create PipelineState '{}' due to OpenGL program linking error", GetDebugName());
             return;
         }
-
-        for (unsigned i = 0; i < vertexAttributes.size(); ++i)
-            glBindAttribLocation(programObject, vertexAttributes[i].inputIndex_, vertexAttributeNames[i].c_str());
     }
 #endif
 
