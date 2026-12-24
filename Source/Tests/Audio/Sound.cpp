@@ -81,3 +81,14 @@ TEST_CASE("Sound rejects a loop without length")
     sound->SetLoop(8, 16);
     CHECK(sound->IsLooped());
 }
+
+TEST_CASE("Sound loads only supported WAV formats")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto sound = MakeShared<Sound>(context);
+    CHECK(LoadWav(sound, 2, 8, 8, true));
+    CHECK_FALSE(LoadWav(sound, 1, 24, 8));
+    CHECK_FALSE(LoadWav(sound, 1, 32, 8));
+    CHECK_FALSE(LoadWav(sound, 6, 16, 8));
+    CHECK_FALSE(LoadWav(sound, 0, 16, 8));
+}
