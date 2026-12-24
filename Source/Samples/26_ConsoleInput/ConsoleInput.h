@@ -22,6 +22,8 @@ public:
 
     /// Setup after engine initialization and before running the main loop.
     void Start() override;
+    /// Restore the console state.
+    void Stop() override;
 
 protected:
     /// Return XML patch instructions for screen joystick layout for a specific sample app, if any.
@@ -66,4 +68,10 @@ private:
     int hunger_{};
     /// Threat of Urho level.
     int urhoThreat_{};
+    /// State of the console before the start of the sample.
+    /// @{
+    bool oldExecuteConsoleCommands_{};
+    ea::string oldCommandInterpreter_;
+    bool oldConsoleVisible_{};
+    /// @}
 };

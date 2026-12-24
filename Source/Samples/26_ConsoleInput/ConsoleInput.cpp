@@ -55,11 +55,15 @@ void ConsoleInput::Start()
     UnsubscribeFromEvent(input, E_KEYUP);
 
     // Enable filesystem interaction in console.
-    context_->GetSubsystem<FileSystem>()->SetExecuteConsoleCommands(true);
+    auto* fileSystem = GetSubsystem<FileSystem>();
+    oldExecuteConsoleCommands_ = fileSystem->GetExecuteConsoleCommands();
+    fileSystem->SetExecuteConsoleCommands(true);
 
     // Show the console by default, make it large. Console will show the text edit field when there is at least one
     // subscriber for the console command event
     auto* console = GetSubsystem<Console>();
+    oldCommandInterpreter_ = console->GetCommandInterpreter();
+    oldConsoleVisible_ = console->IsVisible();
     console->SetCommandInterpreter(GetTypeName());
     console->SetVisible(true);
 
@@ -78,6 +82,18 @@ void ConsoleInput::Start()
 
     // Randomize from system clock
     SetRandomSeed(Time::GetSystemTime());
+}
+
+void ConsoleInput::Stop()
+{
+    // Restore the console, because other samples also use it
+    UnsubscribeFromEvent(E_CONSOLECOMMAND);
+    GetSubsystem<FileSystem>()->SetExecuteConsoleCommands(oldExecuteConsoleCommands_);
+    auto* console = GetSubsystem<Console>();
+    console->SetCommandInterpreter(oldCommandInterpreter_);
+    console->SetVisible(oldConsoleVisible_);
+
+    Sample::Stop();
 }
 
 void ConsoleInput::HandleConsoleCommand(StringHash eventType, VariantMap& eventData)
