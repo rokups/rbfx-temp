@@ -111,6 +111,14 @@ bool ProgressBar::FilterImplicitAttributes(XMLElement &dest) const
         return false;
     if (!RemoveChildXML(childElem, "Name", "S_Knob"))
         return false;
+    if (!RemoveChildXML(childElem, "Position"))
+        return false;
+    if (!RemoveChildXML(childElem, "Size"))
+        return false;
+
+    childElem = childElem.GetNext("element");
+    if (!childElem)
+        return false;
     if (!RemoveChildXML(childElem, "Name", "S_Text"))
         return false;
     if (!RemoveChildXML(childElem, "Position"))

@@ -72,3 +72,23 @@ TEST_CASE("ProgressBar saves the enabled state")
 
     CHECK(loaded->IsEnabled());
 }
+
+TEST_CASE("ProgressBar does not save the implicit attributes of the text")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto bar = MakeShared<ProgressBar>(context);
+    bar->SetSize(100, 20);
+    bar->SetValue(0.5f);
+    auto file = MakeShared<XMLFile>(context);
+    XMLElement root = file->CreateRoot("element");
+    REQUIRE(bar->SaveXML(root));
+
+    const XMLElement text = root.GetChild("element").GetNext("element");
+    REQUIRE(text);
+    for (XMLElement attr = text.GetChild("attribute"); attr; attr = attr.GetNext("attribute"))
+    {
+        CHECK(attr.GetAttribute("name") != "Name");
+        CHECK(attr.GetAttribute("name") != "Position");
+        CHECK(attr.GetAttribute("name") != "Size");
+    }
+}
