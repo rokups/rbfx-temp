@@ -84,8 +84,10 @@ void MoveAndOrbitController::OnNodeSet(Node* previousNode, Node* currentNode)
 {
     BaseClassName::OnNodeSet(previousNode, currentNode);
 
-    connectToComponentCalled_ = false;
+    // Update first: a removal stops the component.
     UpdateEventSubscription();
+    component_ = nullptr;
+    connectToComponentCalled_ = false;
 }
 
 void MoveAndOrbitController::OnSceneSet(Scene* previousScene, Scene* scene)
@@ -95,7 +97,12 @@ void MoveAndOrbitController::OnSceneSet(Scene* previousScene, Scene* scene)
 
 void MoveAndOrbitController::HandleInputEnd(StringHash eventName, VariantMap& eventData)
 {
-    if (!connectToComponentCalled_)
+    // Tested here: a scene gives no notification when its update starts again.
+    const Scene* scene = GetScene();
+    if (!scene || !scene->IsUpdateEnabled())
+        return;
+
+    if (!component_)
     {
         ConnectToComponent();
     }
@@ -178,7 +185,7 @@ void MoveAndOrbitController::HandleInputEnd(StringHash eventName, VariantMap& ev
 
 void MoveAndOrbitController::UpdateEventSubscription()
 {
-    auto subscribe = IsEnabledEffective() && (GetScene() && GetScene()->IsUpdateEnabled());
+    auto subscribe = IsEnabledEffective() && GetScene();
     if (subscribed_ != subscribe)
     {
         subscribed_ = subscribe;
@@ -201,7 +208,8 @@ void MoveAndOrbitController::ConnectToComponent()
     if (node_)
     {
         component_ = node_->GetDerivedComponent<MoveAndOrbitComponent>();
-        if (!component_)
+        // The search runs each frame until it succeeds. Log one time only.
+        if (!component_ && !connectToComponentCalled_)
         {
             URHO3D_LOGERROR("MoveAndOrbitComponent not found on the same node as MoveAndOrbitController");
         }

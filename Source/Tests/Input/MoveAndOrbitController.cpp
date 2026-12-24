@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Input/Input.h>
 #include <Urho3D/Input/InputEvents.h>
 #include <Urho3D/Input/MoveAndOrbitComponent.h>
 #include <Urho3D/Input/MoveAndOrbitController.h>
@@ -44,6 +45,22 @@ TEST_CASE("MoveAndOrbitController stops the movement when disabled or removed")
     component->SetVelocity(Vector3::FORWARD);
     node->RemoveComponent(controller);
     CHECK(component->GetVelocity() == Vector3::ZERO);
+}
+
+TEST_CASE("MoveAndOrbitController can be enabled while the scene is paused")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* controller = scene->CreateChild()->CreateComponent<MoveAndOrbitController>();
+
+    scene->SetUpdateEnabled(false);
+    controller->SetEnabled(false);
+    controller->SetEnabled(true);
+    CHECK(controller->HasSubscribedToEvent(E_INPUTEND));
+
+    // A paused scene ignores the input. The handler returns before it needs Graphics.
+    VariantMap args;
+    context->GetSubsystem<Input>()->SendEvent(E_INPUTEND, args);
 }
 
 TEST_CASE("MoveAndOrbitController follows the enabled state")
