@@ -19,8 +19,6 @@ class RepeatState : public FiniteTimeActionState
     SharedPtr<FiniteTimeActionState> innerState_;
     unsigned times_;
     unsigned total_;
-    float nextDt_;
-    float slice_;
 
 public:
     RepeatState(Repeat* action, Object* target)
@@ -29,41 +27,27 @@ public:
         innerAction_ = action->GetInnerAction();
         times_ = action->GetTimes();
 
-        slice_ = nextDt_ = innerAction_->GetDuration() / action->GetDuration();
-
         innerState_ = StartAction(innerAction_, target);
         total_ = 0;
     }
 
-    bool IsDone() const override { return total_ >= times_; }
-
     void Update(float time) override
     {
-        if (time >= nextDt_)
-        {
-            while (time > nextDt_ && total_ < times_)
-            {
-                innerState_->Update(1.0f);
-                innerState_->Stop();
-                total_++;
+        if (times_ == 0)
+            return;
 
-                innerState_ = StartAction(innerAction_, GetOriginalTarget());
-                nextDt_ = (total_ + 1.0f) * slice_;
-            }
-            if (total_ == times_)
-            {
-                innerState_->Update(1.0f);
-                innerState_->Stop();
-            }
-            else
-            {
-                innerState_->Update((time - (nextDt_ - slice_)) / slice_);
-            }
-        }
-        else
+        const float cycle = time * times_;
+        while (total_ + 1 < times_ && cycle >= total_ + 1)
         {
-            innerState_->Update(Mod(time * times_, 1.0f));
+            innerState_->Update(1.0f);
+            innerState_->Stop();
+            total_++;
+
+            innerState_ = StartAction(innerAction_, GetOriginalTarget());
         }
+
+        // An ease can move the time back, but a finished cycle does not run again.
+        innerState_->Update(total_ > 0 ? Max(cycle - total_, 0.0f) : cycle);
     }
 
     void Step(float dt) override

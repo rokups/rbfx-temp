@@ -598,3 +598,28 @@ TEST_CASE("RepeatForever runs inside other actions")
     CHECK(run(ActionBuilder(context).MoveBy(1.0f, y).Then(moveForever(x)).Build()).Equals(Vector3(6, 4, 0)));
     CHECK(run(ActionBuilder(context).DelayTime(1.0f).Then(parallel).Build()).Equals(Vector3(6, 6, 0)));
 }
+
+TEST_CASE("Repeat finishes after the given number of cycles")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto action = ActionBuilder(context).MoveBy(1.0f, Vector3(10, 0, 0)).Repeat(3).Build();
+
+    for (const float timeStep : {0.25f, 0.3f, 1.0f, 1.7f, 10.0f})
+    {
+        const auto node = MakeShared<Node>(context);
+        actionManager->AddAction(action, node);
+        actionManager->Update(0.0f);
+        for (float time = 0.0f; time < 3.1f; time += timeStep)
+            actionManager->Update(timeStep);
+        CHECK(node->GetPosition().Equals(Vector3(30, 0, 0), 0.0001f));
+        CHECK(actionManager->GetNumActions(node) == 0);
+    }
+
+    // The action after Repeat starts on time.
+    const auto node = MakeShared<Node>(context);
+    ActionBuilder(context).Then(action).MoveBy(1.0f, Vector3(0, 10, 0)).Run(actionManager, node);
+    actionManager->Update(0.0f);
+    actionManager->Update(3.5f);
+    CHECK(node->GetPosition().Equals(Vector3(30, 5, 0), 0.0001f));
+}
