@@ -142,6 +142,7 @@
 #include "121_CameraOperator/CameraOperator.h"
 #include "122_TextureFormats/TextureFormats.h"
 #include "124_GodRays/GodRays.h"
+#include "125_VolumetricFog/VolumetricFog.h"
 
 #include "Rotator.h"
 
@@ -406,6 +407,7 @@ void SamplesManager::Start()
     RegisterSample<CameraOperatorSample>();
     RegisterSample<TextureFormatsSample>();
     RegisterSample<GodRays>();
+    RegisterSample<VolumetricFog>();
 
 #if URHO3D_OCULUS_QUEST
     StartSample(HelloVR::GetTypeStatic());

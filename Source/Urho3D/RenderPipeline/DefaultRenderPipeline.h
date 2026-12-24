@@ -34,6 +34,8 @@ public:
     void SetSettings(const RenderPipelineSettings& settings);
     void SetRenderPath(RenderPath* renderPath);
     void MarkParametersDirty() { parametersDirty_ = true; }
+    /// Return scene processor. May be null until the view is defined for the first time.
+    SceneProcessor* GetSceneProcessor() const { return sceneProcessor_; }
 
     /// Implement RenderPipelineInterface
     /// @{
