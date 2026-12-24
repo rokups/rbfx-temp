@@ -367,3 +367,20 @@ TEST_CASE("Undo does not merge edits of different components and nodes")
     CHECK(scene->GetNode(nodeIds[0]));
     CHECK(scene->GetNode(nodeIds[1]));
 }
+
+TEST_CASE("Undo of a component change restores a default value")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto light = scene->CreateChild("Node")->CreateComponent<Light>();
+
+    const PackedComponentData oldData{light};
+    const float defaultRange = light->GetRange();
+    light->SetRange(20.0f);
+    const ChangeComponentAction action(scene, oldData, light);
+
+    action.Undo();
+    CHECK(light->GetRange() == defaultRange);
+    action.Redo();
+    CHECK(light->GetRange() == 20.0f);
+}

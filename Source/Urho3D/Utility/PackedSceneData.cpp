@@ -137,6 +137,9 @@ Component* PackedComponentData::SpawnCopy(Node* node) const
 
 void PackedComponentData::Update(Component* component) const
 {
+    // The data does not have the attributes with default values
+    component->ResetToDefault();
+
     ConsumeArchiveException([&]
     {
         MemoryBuffer view{data_.GetBuffer()};
