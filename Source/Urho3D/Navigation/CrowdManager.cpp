@@ -292,11 +292,21 @@ void CrowdManager::SetNavigationMesh(NavigationMesh* navMesh)
 void CrowdManager::SetQueryFilterTypesAttr(const VariantVector& value)
 {
     if (!crowd_)
+    {
+        pendingQueryFilterTypes_ = value;
         return;
+    }
 
     unsigned index = 0;
     unsigned queryFilterType = 0;
     numQueryFilterTypes_ = index < value.size() ? Min(value[index++].GetUInt(), (unsigned)DT_CROWD_MAX_QUERY_FILTER_TYPE) : 0;
+
+    // The inspector changes a count element and does not add or remove the cost elements.
+    // Trust the new counts only if the length of the value matches them.
+    unsigned expectedSize = index;
+    for (unsigned i = 0; i < numQueryFilterTypes_ && expectedSize + 3 <= value.size(); ++i)
+        expectedSize += 3 + Min(value[expectedSize + 2].GetUInt(), (unsigned)DT_MAX_AREAS);
+    const bool isConsistent = expectedSize == value.size();
 
     while (queryFilterType < numQueryFilterTypes_)
     {
@@ -306,13 +316,13 @@ void CrowdManager::SetQueryFilterTypesAttr(const VariantVector& value)
             assert(filter);
             filter->setIncludeFlags((unsigned short)value[index++].GetUInt());
             filter->setExcludeFlags((unsigned short)value[index++].GetUInt());
-            unsigned prevNumAreas = numAreas_[queryFilterType];
-            numAreas_[queryFilterType] = Min(value[index++].GetUInt(), (unsigned)DT_MAX_AREAS);
+            const unsigned numAreas = Min(value[index++].GetUInt(), (unsigned)DT_MAX_AREAS);
+            const unsigned numCosts = isConsistent ? numAreas : numAreas_[queryFilterType];
+            numAreas_[queryFilterType] = numAreas;
 
-            // Must loop through based on previous number of areas, the new area cost (if any) can only be set in the next attribute get/set iteration
-            if (index + prevNumAreas <= value.size())
+            if (index + numCosts <= value.size())
             {
-                for (unsigned i = 0; i < prevNumAreas; ++i)
+                for (unsigned i = 0; i < numCosts; ++i)
                     filter->setAreaCost(i, value[index++].GetFloat());
             }
         }
@@ -358,7 +368,10 @@ void CrowdManager::SetAreaCost(unsigned queryFilterType, unsigned areaID, float 
 void CrowdManager::SetObstacleAvoidanceTypesAttr(const VariantVector& value)
 {
     if (!crowd_)
+    {
+        pendingObstacleAvoidanceTypes_ = value;
         return;
+    }
 
     unsigned index = 0;
     unsigned obstacleAvoidanceType = 0;
@@ -482,6 +495,8 @@ VariantVector CrowdManager::GetQueryFilterTypesAttr() const
                 ret.push_back(filter->getAreaCost(j));
         }
     }
+    else if (!pendingQueryFilterTypes_.empty())
+        ret = pendingQueryFilterTypes_;
     else
         ret.push_back(0);
 
@@ -540,6 +555,8 @@ VariantVector CrowdManager::GetObstacleAvoidanceTypesAttr() const
             ret.push_back(params->adaptiveDepth);
         }
     }
+    else if (!pendingObstacleAvoidanceTypes_.empty())
+        ret = pendingObstacleAvoidanceTypes_;
     else
         ret.push_back(0);
 
@@ -578,15 +595,7 @@ bool CrowdManager::CreateCrowd()
     if (!navigationMesh_ || !navigationMesh_->InitializeQuery())
         return false;
 
-    // Preserve the existing crowd configuration before recreating it
-    VariantVector queryFilterTypeConfiguration, obstacleAvoidanceTypeConfiguration;
-    bool recreate = crowd_ != nullptr;
-    if (recreate)
-    {
-        queryFilterTypeConfiguration = GetQueryFilterTypesAttr();
-        obstacleAvoidanceTypeConfiguration = GetObstacleAvoidanceTypesAttr();
-        dtFreeCrowd(crowd_);
-    }
+    FreeCrowd();
     crowd_ = dtAllocCrowd();
 
     // Initialize the crowd
@@ -595,12 +604,16 @@ bool CrowdManager::CreateCrowd()
     if (!crowd_->init(maxAgents_, maxAgentRadius_ / GetMeshTransform().Scale().x_, navigationMesh_->navMesh_, CrowdAgentUpdateCallback))
     {
         URHO3D_LOGERROR("Could not initialize DetourCrowd");
+        dtFreeCrowd(crowd_);
+        crowd_ = nullptr;
         return false;
     }
 
-    // Reconfigure the newly initialized crowd
-    SetQueryFilterTypesAttr(queryFilterTypeConfiguration);
-    SetObstacleAvoidanceTypesAttr(obstacleAvoidanceTypeConfiguration);
+    // Configure the newly initialized crowd
+    if (!pendingQueryFilterTypes_.empty())
+        SetQueryFilterTypesAttr(pendingQueryFilterTypes_);
+    if (!pendingObstacleAvoidanceTypes_.empty())
+        SetObstacleAvoidanceTypesAttr(pendingObstacleAvoidanceTypes_);
 
     // Re-add the existing crowd agents
     const ea::vector<CrowdAgent*> found = GetAgents(nullptr, false);
@@ -621,6 +634,18 @@ bool CrowdManager::CreateCrowd()
     }
 
     return true;
+}
+
+void CrowdManager::FreeCrowd()
+{
+    if (!crowd_)
+        return;
+
+    // Keep the configuration for the next crowd
+    pendingQueryFilterTypes_ = GetQueryFilterTypesAttr();
+    pendingObstacleAvoidanceTypes_ = GetObstacleAvoidanceTypesAttr();
+    dtFreeCrowd(crowd_);
+    crowd_ = nullptr;
 }
 
 int CrowdManager::AddAgent(CrowdAgent* agent, const Vector3& pos)

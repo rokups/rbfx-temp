@@ -1,0 +1,52 @@
+// Copyright (c) 2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#if URHO3D_NAVIGATION && URHO3D_PHYSICS
+
+#include "NavigationTestUtils.h"
+
+#include <Urho3D/Navigation/CrowdAgent.h>
+#include <Urho3D/Navigation/CrowdManager.h>
+#include <Urho3D/Navigation/NavigationEvents.h>
+
+TEST_CASE("A changed area count does not shift the next crowd filter")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    REQUIRE(Tests::CreateNavMesh<NavigationMesh>(scene)->Rebuild());
+    auto* manager = scene->CreateComponent<CrowdManager>();
+
+    const bool increase = GENERATE(true, false);
+    const VariantVector before = increase
+        ? VariantVector{2u, 1u, 2u, 0u, 3u, 4u, 0u}
+        : VariantVector{2u, 1u, 2u, 1u, 5.0f, 3u, 4u, 0u};
+    manager->SetAttribute("Filter Types", before);
+
+    // Change only the area count of the first filter, as the inspector does
+    VariantVector after = before;
+    after[3] = increase ? 1u : 0u;
+    manager->SetAttribute("Filter Types", after);
+
+    CHECK(manager->GetNumAreas(0) == after[3].GetUInt());
+    CHECK(manager->GetIncludeFlags(1) == 3);
+    CHECK(manager->GetExcludeFlags(1) == 4);
+}
+
+TEST_CASE("Crowd filter types set before the crowd exists are applied")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* manager = scene->CreateComponent<CrowdManager>();
+
+    // One filter with two area costs
+    const VariantVector filters{1u, 0xffffu, 0u, 2u, 1.0f, 5.0f};
+    manager->SetAttribute("Filter Types", filters);
+    CHECK(manager->GetAttribute("Filter Types").GetVariantVector().size() == filters.size());
+
+    REQUIRE(Tests::CreateNavMesh<NavigationMesh>(scene)->Rebuild());
+    CHECK(manager->GetNumAreas(0) == 2);
+    CHECK(manager->GetAreaCost(0, 1) == 5.0f);
+}
+
+#endif

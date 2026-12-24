@@ -183,6 +183,8 @@ protected:
     dtCrowd* GetCrowd() const { return crowd_; }
 
 private:
+    /// Free the Detour crowd, if any.
+    void FreeCrowd();
     /// Return transform from the space of the navigation mesh, which dtCrowd uses, to world space.
     Matrix3x4 GetMeshTransform() const;
     /// Handle the scene subsystem update event.
@@ -200,6 +202,9 @@ private:
     CrowdAgentVelocityCallback velocityCallback_;
     /// Position callback.
     CrowdAgentPositionCallback positionCallback_;
+    /// Filter types and obstacle avoidance types to apply when the crowd is created. Unused while the crowd exists.
+    VariantVector pendingQueryFilterTypes_;
+    VariantVector pendingObstacleAvoidanceTypes_;
     /// NavigationMesh for which the crowd was created.
     WeakPtr<NavigationMesh> navigationMesh_;
     /// The NavigationMesh component Id for pending crowd creation.
