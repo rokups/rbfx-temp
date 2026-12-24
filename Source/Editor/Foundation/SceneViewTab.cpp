@@ -1077,7 +1077,11 @@ void SceneViewTab::OnResourceSaved(const ea::string& resourceName)
         return;
 
     SavePageConfig(*page);
-    SavePageScene(*page);
+    if (!SavePageScene(*page))
+    {
+        URHO3D_LOGERROR("Cannot save scene '{}'", resourceName);
+        MarkResourceUnsaved(resourceName);
+    }
 }
 
 void SceneViewTab::OnResourceShallowSaved(const ea::string& resourceName)
@@ -1092,7 +1096,7 @@ void SceneViewTab::OnResourceShallowSaved(const ea::string& resourceName)
         SavePagePreview(*page);
 }
 
-void SceneViewTab::SavePageScene(SceneViewPage& page) const
+bool SceneViewTab::SavePageScene(SceneViewPage& page) const
 {
     const bool isLegacyScene = page.resource_->GetName().ends_with(".xml");
 
@@ -1107,13 +1111,11 @@ void SceneViewTab::SavePageScene(SceneViewPage& page) const
     {
         XMLFile xmlFile(context_);
         XMLElement rootElement = xmlFile.GetOrCreateRoot("scene");
-        page.scene_->SaveXML(rootElement);
-        xmlFile.Save(buffer);
+        if (!page.scene_->SaveXML(rootElement) || !xmlFile.Save(buffer))
+            return false;
     }
-    else
-    {
-        page.resource_->Save(buffer);
-    }
+    else if (!page.resource_->Save(buffer))
+        return false;
 
     auto sharedBuffer = ea::make_shared<ByteVector>(ea::move(buffer.GetBuffer()));
 
@@ -1130,6 +1132,7 @@ void SceneViewTab::SavePageScene(SceneViewPage& page) const
             needReload = true;
         }
     });
+    return true;
 }
 
 void SceneViewTab::SavePagePreview(SceneViewPage& page) const

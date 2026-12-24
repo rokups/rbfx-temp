@@ -229,6 +229,11 @@ void ResourceEditorTab::CloseResourceGracefully(const ea::string& resourceName, 
         if (weakSelf)
         {
             weakSelf->SaveResource(resourceName);
+
+            // Keep the resource open if it cannot be saved
+            if (weakSelf->IsResourceUnsaved(resourceName))
+                return;
+
             weakSelf->CloseResource(resourceName);
             onClosed();
         }
@@ -306,8 +311,16 @@ void ResourceEditorTab::SaveShallow()
 
 void ResourceEditorTab::DoSaveResource(const ea::string& resourceName, ResourceData& data)
 {
-    OnResourceSaved(resourceName);
     data.savedActionFrame_ = data.currentActionFrame_;
+    OnResourceSaved(resourceName);
+}
+
+void ResourceEditorTab::MarkResourceUnsaved(const ea::string& resourceName)
+{
+    // No action has this frame
+    const auto iter = resources_.find(resourceName);
+    if (iter != resources_.end())
+        iter->second.savedActionFrame_ = ea::numeric_limits<EditorActionFrame>::max();
 }
 
 ea::optional<EditorActionFrame> ResourceEditorTab::PushAction(SharedPtr<EditorAction> action)

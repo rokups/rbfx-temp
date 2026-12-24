@@ -266,7 +266,7 @@ private:
     /// Manage pages
     /// @{
     SharedPtr<SceneViewPage> CreatePage(SceneResource* sceneResource, bool isActive);
-    void SavePageScene(SceneViewPage& page) const;
+    bool SavePageScene(SceneViewPage& page) const;
 
     void SavePageConfig(const SceneViewPage& page) const;
     void LoadPageConfig(SceneViewPage& page) const;
