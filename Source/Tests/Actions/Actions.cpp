@@ -951,3 +951,32 @@ TEST_CASE("CallFunc and SendEvent run one time in each cycle")
         }
     }
 }
+
+TEST_CASE("RepeatForever keeps the time between cycles")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto callback = MakeShared<ActionCallback>(context);
+
+    for (const float timeStep : {0.3f, 0.7f, 1.0f, 5.25f})
+    {
+        const auto node = MakeShared<Node>(context);
+        callback->calls_ = 0;
+        const auto move = ActionBuilder(context).MoveBy(1.0f, Vector3(1, 0, 0)).Build();
+        ActionBuilder(context).Then(callback->MakeAction()).Then(move).RepeatForever().Run(actionManager, node);
+        actionManager->Update(timeStep);
+        for (int i = 0; i < 10; ++i)
+            actionManager->Update(timeStep);
+        CHECK(node->GetPosition().Equals(Vector3(timeStep * 10, 0, 0), 0.001f));
+        CHECK(Abs(static_cast<int>(callback->calls_) - (FloorToInt(timeStep * 10) + 1)) <= 1);
+        actionManager->CancelAllActions();
+    }
+
+    // An instant action does not repeat in the same frame.
+    const auto node = MakeShared<Node>(context);
+    callback->calls_ = 0;
+    ActionBuilder(context).Then(callback->MakeAction()).RepeatForever().Run(actionManager, node);
+    for (int i = 0; i < 10; ++i)
+        actionManager->Update(1.0f);
+    CHECK(callback->calls_ == 10);
+}

@@ -133,12 +133,15 @@ public:
     void Step(float dt) override
     {
         innerState_->Step(dt);
-        if (innerState_->IsDone())
+        while (innerState_->IsDone())
         {
-            float dt = innerState_->GetDuration() - innerState_->GetElapsed();
+            const float overshoot = innerState_->GetElapsed() - innerState_->GetDuration();
             innerState_ = StartAction(innerAction_, GetOriginalTarget());
             innerState_->Step(0);
-            innerState_->Step(dt);
+            // An instant action runs one time in each frame.
+            if (innerState_->GetDuration() < M_LARGE_EPSILON)
+                break;
+            innerState_->Step(overshoot);
         }
     }
 
