@@ -473,7 +473,7 @@ void AnimatedSprite2D::UpdateSourceBatchesSpriter()
         Matrix3x4 worldTransform = nodeWorldTransform * localTransform;
         Sprite2D* sprite = animationSet_->GetSpriterFileSprite(timelineKey->folderId_, timelineKey->fileId_);
         if (!sprite)
-            return;
+            continue;
 
         if (timelineKey->useDefaultPivot_)
             sprite->GetDrawRectangle(drawRect, flipX_, flipY_);
@@ -481,7 +481,7 @@ void AnimatedSprite2D::UpdateSourceBatchesSpriter()
             sprite->GetDrawRectangle(drawRect, Vector2(timelineKey->pivotX_, timelineKey->pivotY_), flipX_, flipY_);
 
         if (!sprite->GetTextureRectangle(textureRect, flipX_, flipY_))
-            return;
+            continue;
 
         vertex0.position_ = worldTransform * Vector3(drawRect.min_.x_, drawRect.min_.y_, 0.0f);
         vertex1.position_ = worldTransform * Vector3(drawRect.min_.x_, drawRect.max_.y_, 0.0f);

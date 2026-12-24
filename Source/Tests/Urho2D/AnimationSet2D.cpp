@@ -88,3 +88,22 @@ TEST_CASE("Change of the animation set drops the old entity and vertices")
     sprite->SetAnimationSet(nullptr);
     CHECK(sprite->GetSourceBatches()[0].vertices_.empty());
 }
+
+TEST_CASE("Missing Spriter sprite does not hide the other parts")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animationSet = MakeShared<AnimationSet2D>(context);
+    REQUIRE(LoadScml(animationSet, "<entity id='0' name='a'><animation id='0' name='idle' length='1000'>"
+        "<mainline><key id='0'><object_ref id='0' timeline='0' key='0'/><object_ref id='1' timeline='1' key='0'/>"
+        "</key></mainline>"
+        "<timeline id='0'><key id='0'><object folder='0' file='7'/></key></timeline>"
+        "<timeline id='1'><key id='0'><object folder='0' file='0'/></key></timeline>"
+        "</animation></entity>"));
+
+    auto scene = MakeShared<Scene>(context);
+    auto sprite = scene->CreateChild()->CreateComponent<AnimatedSprite2D>();
+    sprite->SetAnimationSet(animationSet);
+    sprite->SetAnimation("idle");
+
+    CHECK(sprite->GetSourceBatches()[0].vertices_.size() == 4);
+}
