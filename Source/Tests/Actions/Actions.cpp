@@ -569,3 +569,32 @@ TEST_CASE("Complete infinite Action")
 
     CHECK(0 == actionManager->GetNumActions(target));
 }
+
+TEST_CASE("RepeatForever runs inside other actions")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+
+    const auto moveForever = [&](const Vector3& delta)
+    { return ActionBuilder(context).MoveBy(1.0f, delta).RepeatForever().Build(); };
+    const auto run = [&](const SharedPtr<Actions::FiniteTimeAction>& action)
+    {
+        const auto node = MakeShared<Node>(context);
+        actionManager->AddAction(action, node);
+        actionManager->Update(0.0f);
+        for (int i = 0; i < 10; ++i)
+            actionManager->Update(0.25f);
+        CHECK(actionManager->GetNumActions(node) == 1);
+        return node->GetPosition();
+    };
+
+    const Vector3 x{4, 0, 0};
+    const Vector3 y{0, 4, 0};
+    const auto parallel = ActionBuilder(context).Then(moveForever(x)).Also(moveForever(y)).Build();
+    CHECK(run(parallel).Equals(Vector3(10, 10, 0)));
+    CHECK(run(ActionBuilder(context).MoveBy(1.0f, y).Also(moveForever(x)).Build()).Equals(Vector3(10, 4, 0)));
+    CHECK(run(ActionBuilder(context).Then(moveForever(x)).Repeat(2).Build()).Equals(Vector3(10, 0, 0)));
+    CHECK(run(ActionBuilder(context).Then(moveForever(x)).SineIn().Build()).Equals(Vector3(10, 0, 0)));
+    CHECK(run(ActionBuilder(context).MoveBy(1.0f, y).Then(moveForever(x)).Build()).Equals(Vector3(6, 4, 0)));
+    CHECK(run(ActionBuilder(context).DelayTime(1.0f).Then(parallel).Build()).Equals(Vector3(6, 6, 0)));
+}

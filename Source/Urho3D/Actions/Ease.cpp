@@ -38,6 +38,14 @@ public:
         }
     }
 
+    void Step(float dt) override
+    {
+        if (IsInfinite())
+            innerAction_->Step(dt);
+        else
+            FiniteTimeActionState::Step(dt);
+    }
+
 private:
     SharedPtr<ActionEase> action_;
     SharedPtr<FiniteTimeActionState> innerAction_;

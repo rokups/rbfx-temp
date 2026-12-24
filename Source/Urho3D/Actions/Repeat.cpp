@@ -66,6 +66,14 @@ public:
         }
     }
 
+    void Step(float dt) override
+    {
+        if (IsInfinite())
+            innerState_->Step(dt);
+        else
+            FiniteTimeActionState::Step(dt);
+    }
+
     void Stop() override
     {
         innerState_->Stop();

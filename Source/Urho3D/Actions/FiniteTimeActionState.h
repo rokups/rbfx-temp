@@ -32,6 +32,9 @@ public:
 
     /// Get action duration.
     float GetDuration() const { return duration_; }
+    /// Return whether the action never ends. Drive such an action with Step(), because normalized time has no meaning.
+    bool IsInfinite() const { return duration_ >= ea::numeric_limits<float>::max(); }
+
     /// Get action elapsed time.
     float GetElapsed() const { return elapsed_; }
 

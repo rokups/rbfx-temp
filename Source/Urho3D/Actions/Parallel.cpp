@@ -53,6 +53,17 @@ struct ParallelState : public FiniteTimeActionState
         }
     }
 
+    void Step(float dt) override
+    {
+        if (!IsInfinite())
+        {
+            FiniteTimeActionState::Step(dt);
+            return;
+        }
+        for (auto& state : innerActionStates_)
+            state.state_->Step(dt);
+    }
+
     void Stop() override
     {
         for (auto& state : innerActionStates_)

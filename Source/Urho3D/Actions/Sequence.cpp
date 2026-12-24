@@ -6,7 +6,6 @@
 #include "Urho3D/Actions/Sequence.h"
 
 #include "Urho3D/Actions/ActionBuilder.h"
-#include "Urho3D/Actions/Repeat.h"
 #include "Urho3D/Actions/FiniteTimeActionState.h"
 
 namespace Urho3D
@@ -23,17 +22,7 @@ struct SequenceState : public FiniteTimeActionState
     {
         innerActions_[0] = action->GetFirstAction();
         innerActions_[1] = action->GetSecondAction();
-        hasInfiniteAction_ = innerActions_[0]->IsInstanceOf(RepeatForever::GetTypeStatic())
-            || innerActions_[1]->IsInstanceOf(RepeatForever::GetTypeStatic());
         split_ = innerActions_[0]->GetDuration() / GetDuration();
-    }
-
-    /// Gets a value indicating whether this instance is done.
-    bool IsDone() const override
-    {
-        if (hasInfiniteAction_ && innerActions_[last]->IsInstanceOf(RepeatForever::GetTypeStatic()))
-            return false;
-        return FiniteTimeActionState::IsDone();
     }
 
     void Update(float time) override
@@ -106,16 +95,32 @@ struct SequenceState : public FiniteTimeActionState
 
     void Step(float dt) override
     {
-        if (last > -1 && innerActions_[last]->IsInstanceOf(RepeatForever::GetTypeStatic()))
-            innerActionStates_[last]->Step(dt);
-        else
+        if (!IsInfinite())
+        {
             FiniteTimeActionState::Step(dt);
+            return;
+        }
+
+        if (last == -1)
+        {
+            innerActionStates_[0] = StartAction(innerActions_[0], GetTarget());
+            last = 0;
+        }
+        innerActionStates_[last]->Step(dt);
+        if (last == 0 && innerActionStates_[0]->IsDone())
+        {
+            const float overshoot = innerActionStates_[0]->GetElapsed() - innerActionStates_[0]->GetDuration();
+            innerActionStates_[0]->Stop();
+            innerActionStates_[1] = StartAction(innerActions_[1], GetTarget());
+            last = 1;
+            innerActionStates_[1]->Step(0.0f);
+            innerActionStates_[1]->Step(Max(overshoot, 0.0f));
+        }
     }
 
     ea::array<SharedPtr<FiniteTimeActionState>, 2> innerActionStates_;
     ea::array<SharedPtr<FiniteTimeAction>, 2> innerActions_;
 
-    bool hasInfiniteAction_{false};
     float split_{};
     int last{-1};
 };
