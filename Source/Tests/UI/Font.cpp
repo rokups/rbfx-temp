@@ -58,3 +58,15 @@ TEST_CASE("Bitmap font keeps fractional metrics and the screen width of glyphs")
     CHECK(glyph->offsetX_ == -0.25f);
     CHECK(glyph->advanceX_ == 6.5f);
 }
+
+TEST_CASE("Font save fails if the texture data is not available")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedGraphics graphics(context);
+
+    // A headless texture has no data
+    auto font = Tests::LoadFont(context, fontName);
+    VectorBuffer dest;
+    CHECK_FALSE(font->SaveXML(dest, 20));
+    CHECK_FALSE(font->SaveXML(dest, 20, true));
+}

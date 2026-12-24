@@ -205,7 +205,11 @@ bool FontFaceBitmap::Load(FontFace* fontFace, bool usedGlyphs)
     // Save the existing textures as image resources
     ea::vector<SharedPtr<Image> > oldImages;
     for (unsigned i = 0; i < fontFace->textures_.size(); ++i)
+    {
         oldImages.push_back(SaveFaceTexture(fontFace->textures_[i].Get()));
+        if (!oldImages.back())
+            return false;
+    }
 
     ea::vector<SharedPtr<Image> > newImages(numPages);
     for (unsigned i = 0; i < numPages; ++i)
@@ -290,7 +294,8 @@ bool FontFaceBitmap::Save(Serializer& dest, int pointSize, const ea::string& ind
         pageElem.SetAttribute("file", texFileName);
 
         // Save the font face texture to image file
-        SaveFaceTexture(textures_[i], pathName + texFileName);
+        if (!SaveFaceTexture(textures_[i], pathName + texFileName))
+            return false;
     }
 
     // Chars and kernings
