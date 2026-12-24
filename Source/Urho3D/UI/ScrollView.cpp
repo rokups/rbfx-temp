@@ -593,9 +593,9 @@ void ScrollView::HandleTouchMove(StringHash eventType, VariantMap& eventData)
 
         // 'Flick' action
         // Release any auto disabled children
+        touchDistanceSum_ = 0.0f;
         if (scrollChildrenDisable_)
         {
-            touchDistanceSum_ = 0.0f;
             scrollChildrenDisable_ = false;
             scrollPanel_->ResetDeepEnabled();
         }

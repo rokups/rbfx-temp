@@ -57,3 +57,19 @@ TEST_CASE("ScrollView ignores a touch that begins outside")
     CHECK(test.view_->GetViewPosition().y_ == 20);
     test.Touch(E_TOUCHEND, {50, 30});
 }
+
+TEST_CASE("ScrollView does not add up small taps")
+{
+    TestView test;
+    test.view_->SetAutoDisableChildren(true);
+    test.view_->SetAutoDisableThreshold(25.0f);
+    auto panel = test.view_->GetScrollPanel();
+
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        test.Touch(E_TOUCHBEGIN, {50, 50});
+        test.Touch(E_TOUCHMOVE, {50, 47}, -3);
+        CHECK(panel->IsEnabled());
+        test.Touch(E_TOUCHEND, {50, 47});
+    }
+}
