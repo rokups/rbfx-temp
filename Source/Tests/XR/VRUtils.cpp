@@ -145,4 +145,13 @@ TEST_CASE("SmoothLocomotionAim follows the rotation of the rig and of the hand")
     CHECK(rig.Aim({0.0f, 1.0f}).Equals(Vector3::FORWARD));
 }
 
+TEST_CASE("SmoothLocomotionAim starts at zero speed at the dead zone")
+{
+    TestRig rig;
+    CHECK(rig.Aim({0.1f, -0.1f}).Equals(Vector3::ZERO));
+    CHECK(rig.Aim({0.0f, 0.2001f}).Length() < 0.001f);
+    CHECK(rig.Aim({0.0f, 0.6f}).Equals({0.0f, 0.0f, 0.5f}));
+    CHECK(rig.Aim({-0.6f, 0.0f}).Equals({-0.5f, 0.0f, 0.0f}));
+}
+
 #endif
