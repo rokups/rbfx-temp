@@ -40,6 +40,9 @@ bool CompareAttributeValues(const Variant& lhs, const Variant& rhs)
 
 bool CompareSerializables(const Serializable& lhs, const Serializable& rhs)
 {
+    if (lhs.GetType() != rhs.GetType())
+        return false;
+
     const auto lhsAttributes = lhs.GetAttributes();
     const auto rhsAttributes = rhs.GetAttributes();
 
@@ -51,7 +54,7 @@ bool CompareSerializables(const Serializable& lhs, const Serializable& rhs)
 
     for (unsigned i = 0; i < lhsAttributes->size(); ++i)
     {
-        if (!CompareAttributeValues(lhs.GetAttribute(i), lhs.GetAttribute(i)))
+        if (!CompareAttributeValues(lhs.GetAttribute(i), rhs.GetAttribute(i)))
             return false;
     }
 
