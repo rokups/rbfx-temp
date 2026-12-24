@@ -174,6 +174,8 @@ protected:
     Vector2 touchScrollSpeed_;
     /// Max touch scroll speed.
     Vector2 touchScrollSpeedMax_;
+    /// Part of the touch scroll that is less than one pixel.
+    Vector2 touchScrollRemainder_;
     /// Arrow key page step.
     float pageStep_;
     /// Automatically show/hide scrollbars flag.

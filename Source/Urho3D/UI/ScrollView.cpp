@@ -140,10 +140,11 @@ void ScrollView::Update(float timeStep)
     }
 
     // Update view position
-    IntVector2 newPosition = viewPosition_;
-    newPosition.x_ += (int)touchScrollSpeed_.x_;
-    newPosition.y_ += (int)touchScrollSpeed_.y_;
-    SetViewPosition(newPosition);
+    // The speed is in pixels per 1/60 s. While the finger is down, it is the finger movement and does not depend on time.
+    const Vector2 move = touchScrollSpeed_ * (scrollTouchDown_ ? 1.0f : timeStep * 60.0f) + touchScrollRemainder_;
+    const IntVector2 pixels(static_cast<int>(move.x_), static_cast<int>(move.y_));
+    touchScrollRemainder_ = move - Vector2(static_cast<float>(pixels.x_), static_cast<float>(pixels.y_));
+    SetViewPosition(viewPosition_ + pixels);
 
     // Smooth deceleration
     ScrollSmooth(timeStep);
@@ -584,6 +585,7 @@ void ScrollView::HandleTouchMove(StringHash eventType, VariantMap& eventData)
             barScrolling_ = true;
 
         // Stop the smooth scrolling
+        touchScrollRemainder_ = Vector2::ZERO;
         touchScrollSpeed_ = Vector2::ZERO;
         touchScrollSpeedMax_ = Vector2::ZERO;
     }

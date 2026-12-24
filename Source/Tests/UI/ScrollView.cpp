@@ -73,3 +73,22 @@ TEST_CASE("ScrollView does not add up small taps")
         test.Touch(E_TOUCHEND, {50, 47});
     }
 }
+
+TEST_CASE("ScrollView fling distance does not depend on the frame rate")
+{
+    const auto fling = [](float fps)
+    {
+        TestView test;
+        test.Touch(E_TOUCHBEGIN, {50, 90});
+        test.Touch(E_TOUCHMOVE, {50, 70}, -20);
+        test.Touch(E_TOUCHEND, {50, 70});
+        for (unsigned i = 0; i < static_cast<unsigned>(fps); ++i)
+            test.view_->Update(1.0f / fps);
+        return test.view_->GetViewPosition().y_;
+    };
+
+    const int reference = fling(60.0f);
+    CHECK(reference > 300);
+    CHECK(Abs(fling(30.0f) - reference) < reference / 20);
+    CHECK(Abs(fling(144.0f) - reference) < reference / 20);
+}
