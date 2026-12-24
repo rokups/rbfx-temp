@@ -124,6 +124,7 @@ bool ParticleGraphLayerInstance::EmitNewParticles(float numParticles)
 
     auto autoContext = MakeUpdateContext(0.0f);
     autoContext.indices_ = autoContext.indices_.subspan(startIndex, particlesToEmit);
+    autoContext.firstParticle_ = startIndex;
     RunGraph(initNodeInstances_, autoContext);
 
     return true;

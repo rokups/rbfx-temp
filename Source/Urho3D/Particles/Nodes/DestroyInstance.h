@@ -23,7 +23,7 @@ public:
         {
             if (pin0[i])
             {
-                context.layer_->MarkForDeletion(i);
+                context.layer_->MarkForDeletion(context.firstParticle_ + i);
             }
         }
     }

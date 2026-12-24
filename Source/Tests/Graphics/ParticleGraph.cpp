@@ -685,3 +685,35 @@ TEST_CASE("Sphere and Hemisphere volumes use the radius and the thickness")
     CHECK(maxDistance > 3.9f);
     CHECK(maxDistance < 4.001f);
 }
+
+TEST_CASE("Expire and Destroy in the init graph remove the new particle")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const ea::string node = GENERATE(
+        R"(<node id="3" name="Expire"><in><pin name="time" type="Float" value="1" />
+            <pin name="lifetime" type="Float" node="1" pin="life" /></in></node>)",
+        R"(<node id="3" name="Destroy"><in><pin name="condition" type="Bool" node="2" pin="kill" /></in></node>)");
+    const auto effect = LoadEffect(context, "",
+        GetAttributeNode(1, "life", "Float") + GetAttributeNode(2, "kill", "Bool") + GetAttributeNode(4, "id", "Int") + node, "");
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    auto layer = emitter->GetLayer(0);
+
+    // The attribute memory keeps its values after the removal of the particles.
+    layer->EmitNewParticles(3);
+    for (int i = 0; i < 3; ++i)
+    {
+        GetValues<float>(layer, "life")[i] = i == 2 ? 0.5f : 5.0f;
+        GetValues<bool>(layer, "kill")[i] = i == 2;
+        GetValues<int>(layer, "id")[i] = i;
+    }
+    emitter->RemoveAllParticles();
+
+    layer->EmitNewParticles(2);
+    layer->EmitNewParticles(1);
+    emitter->Tick(0.1f);
+    REQUIRE(layer->GetNumActiveParticles() == 2);
+    CHECK(GetValues<int>(layer, "id")[0] == 0);
+    CHECK(GetValues<int>(layer, "id")[1] == 1);
+}

@@ -24,7 +24,7 @@ public:
         {
             if (time[i] >= lifetime[i])
             {
-                context.layer_->MarkForDeletion(i);
+                context.layer_->MarkForDeletion(context.firstParticle_ + i);
             }
         }
     }

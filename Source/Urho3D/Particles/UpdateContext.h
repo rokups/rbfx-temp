@@ -22,6 +22,8 @@ struct UpdateContext
     ea::span<uint8_t> attributes_;
     ea::span<uint8_t> tempBuffer_;
     ParticleGraphLayerInstance* layer_;
+    /// Index of the first element of indices_ in all active particles.
+    unsigned firstParticle_{};
 
     template <typename ValueType> SparseSpan<ValueType> GetSpan(const ParticleGraphPinRef& pin) const;
 };
