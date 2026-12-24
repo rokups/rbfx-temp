@@ -230,7 +230,8 @@ bool ChangeNodeAttributesAction::MergeWith(const EditorAction& other)
     if (!otherAction)
         return false;
 
-    if (scene_ != otherAction->scene_ || nodeIds_ != otherAction->nodeIds_)
+    if (scene_ != otherAction->scene_ || nodeIds_ != otherAction->nodeIds_
+        || attributeName_ != otherAction->attributeName_)
         return false;
 
     newValues_ = otherAction->newValues_;
@@ -278,7 +279,8 @@ bool ChangeComponentAttributesAction::MergeWith(const EditorAction& other)
     if (!otherAction)
         return false;
 
-    if (scene_ != otherAction->scene_ || componentIds_ != otherAction->componentIds_)
+    if (scene_ != otherAction->scene_ || componentIds_ != otherAction->componentIds_
+        || attributeName_ != otherAction->attributeName_)
         return false;
 
     newValues_ = otherAction->newValues_;
