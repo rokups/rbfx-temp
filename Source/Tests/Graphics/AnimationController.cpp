@@ -23,6 +23,7 @@ TEST_CASE("AnimationController should remove animation on completion")
         context->GetSubsystem<ResourceCache>()->GetResource<Animation>("Animations/SlidingDoor/Open.xml"));
     params.removeOnCompletion_ = true;
     controller->PlayNewExclusive(params, 0.0f);
+    REQUIRE(1 == controller->GetNumAnimations());
     const auto length = params.GetAnimation()->GetLength();
     Tests::RunFrame(context, length + 1.0f);
 
