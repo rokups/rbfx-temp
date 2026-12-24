@@ -1074,3 +1074,20 @@ TEST_CASE("Reversed AttributeBlink blinks")
     CHECK(blink->GetFrom() == Variant("B"));
     CHECK(blink->GetTo() == Variant("A"));
 }
+
+TEST_CASE("AttributeBlink count is serialized")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto action = MakeShared<Actions::AttributeBlink>(context);
+    action->SetNumOfBlinks(5);
+    CHECK(SaveAndLoadAction(action.Get())->GetNumOfBlinks() == 5);
+
+    // Old files do not have the count.
+    const ea::string oldFile = R"(<actions><default type="AttributeBlink"><args attribute="Name"/></default></actions>)";
+    MemoryBuffer buffer(oldFile);
+    const auto actionSet = MakeShared<ActionSet>(context);
+    REQUIRE(actionSet->Load(buffer));
+    const auto oldAction = dynamic_cast<Actions::AttributeBlink*>(actionSet->GetDefaultAction());
+    REQUIRE(oldAction);
+    CHECK(oldAction->GetNumOfBlinks() == 1);
+}

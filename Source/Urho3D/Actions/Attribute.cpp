@@ -143,6 +143,7 @@ void AttributeBlink::SerializeInBlock(Archive& archive)
     BaseClassName::SerializeInBlock(archive);
     SerializeOptionalValue(archive, "from", from_, Variant::EMPTY);
     SerializeOptionalValue(archive, "to", to_, Variant::EMPTY);
+    SerializeOptionalValue(archive, "times", times_, 1u);
 }
 
 /// Create new action state from the action.
