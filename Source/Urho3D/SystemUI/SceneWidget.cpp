@@ -65,7 +65,7 @@ void SceneWidget::RenderContent()
         Node* cameraNode = camera->GetNode();
         auto* moveAndOrbit = cameraNode->GetOrCreateComponent<MoveAndOrbitComponent>();
 
-        float distance = cameraNode->GetPosition().Length();
+        float distance = (cameraNode->GetPosition() - orbitCenter_).Length();
         // Interact only when the image is hovered
         if (ui::IsItemHovered())
         {
@@ -87,7 +87,7 @@ void SceneWidget::RenderContent()
         distance = Clamp(distance, moveAndOrbit->GetMinDistance(), moveAndOrbit->GetMaxDistance());
 
         cameraNode->SetRotation(moveAndOrbit->GetYawPitchRotation());
-        cameraNode->SetPosition(distance * (cameraNode->GetRotation() * Vector3::BACK));
+        cameraNode->SetPosition(orbitCenter_ + distance * (cameraNode->GetRotation() * Vector3::BACK));
     }
 }
 
@@ -95,6 +95,7 @@ Scene* SceneWidget::CreateDefaultScene()
 {
     ResourceCache* cache = context_->GetSubsystem<ResourceCache>();
     renderer_ = nullptr;
+    orbitCenter_ = Vector3::ZERO;
     scene_ = MakeShared<Scene>(context_);
     scene_->CreateComponent<Octree>();
     auto* zone = scene_->CreateComponent<Zone>();
@@ -132,8 +133,15 @@ void SceneWidget::LookAt(const BoundingBox& box)
         return;
 
     auto node = camera->GetNode();
-    node->SetPosition(box.Center() + box.Size().Length() * Vector3(1, 1, 1));
-    node->LookAt(box.Center());
+    orbitCenter_ = box.Center();
+    node->SetPosition(orbitCenter_ + box.Size().Length() * Vector3(1, 1, 1));
+    node->LookAt(orbitCenter_);
+
+    // RenderContent takes the rotation from this component
+    auto* moveAndOrbit = node->GetOrCreateComponent<MoveAndOrbitComponent>();
+    const Vector3 angles = node->GetRotation().EulerAngles();
+    moveAndOrbit->SetPitch(angles.x_);
+    moveAndOrbit->SetYaw(angles.y_);
 }
 
 

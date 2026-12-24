@@ -36,6 +36,7 @@ private:
     SharedPtr<SceneRendererToTexture> renderer_;
     Node* lightPivotNode_;
     Node* lightNode_;
+    Vector3 orbitCenter_;
 };
 
 } // namespace Urho3D
