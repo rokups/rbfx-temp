@@ -298,7 +298,8 @@ void HelloVR::Update()
     if (XRBinding* leftStick = virtualReality->GetInputBinding("stick", VRHand::Left))
     {
         const Vector3 delta = SmoothLocomotionHead(rigNode, leftStick, 0.3f);
-        rigNode->Translate(delta * 0.025f, TS_WORLD);
+        const float MOVE_SPEED = 2.0f; // Meters per second
+        rigNode->Translate(delta * MOVE_SPEED * GetSubsystem<Time>()->GetTimeStep(), TS_WORLD);
     }
 
     // Use right stick for left/right snap turning
