@@ -78,6 +78,7 @@ private:
     IKSolverSettings settings_;
 
     bool solversDirty_{};
+    size_t treeHashOnRebuild_{};
 
     ea::vector<WeakPtr<IKSolverComponent>> solvers_;
 

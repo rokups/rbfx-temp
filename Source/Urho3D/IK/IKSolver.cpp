@@ -133,9 +133,23 @@ void IKSolver::SendIKEvent(bool preSolve)
         ea::forward_as_tuple(P_IKSOLVER, this));
 }
 
+/// Hash of the nodes, the names and the hierarchy below the node.
+static size_t GetTreeHash(const Node* node)
+{
+    size_t hash = 0;
+    for (const Node* child : node->GetChildren())
+    {
+        CombineHash(hash, reinterpret_cast<size_t>(child));
+        CombineHash(hash, child->GetNameHash().Value());
+        CombineHash(hash, GetTreeHash(child));
+    }
+    return hash;
+}
+
 bool IKSolver::IsChainTreeExpired() const
 {
-    if (!solvers_.empty() && solverNodes_->empty())
+    // Do not rebuild and log each frame after a failure. Try again when the node tree changes.
+    if (!solvers_.empty() && solverNodes_->empty() && GetTreeHash(node_) != treeHashOnRebuild_)
         return true;
 
     // A component can be destroyed, or it can leave the subtree together with its node.
@@ -168,6 +182,7 @@ void IKSolver::RebuildSolvers()
 {
     // Components that fail to initialize still point into the old cache. Do not clear it.
     solverNodes_ = ea::make_shared<IKNodeCache>();
+    treeHashOnRebuild_ = GetTreeHash(node_);
     if (solvers_.empty())
         return;
 

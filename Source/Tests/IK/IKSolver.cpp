@@ -9,6 +9,8 @@
 #include <Urho3D/Graphics/DebugRenderer.h>
 #include <Urho3D/IK/IKIdentitySolver.h>
 #include <Urho3D/IK/IKSolver.h>
+#include <Urho3D/IO/IOEvents.h>
+#include <Urho3D/IO/Log.h>
 #include <Urho3D/Scene/Scene.h>
 
 namespace
@@ -92,6 +94,40 @@ TEST_CASE("IKSolver keeps the chains valid after a failed rebuild")
     solver->Remove();
     first->DrawDebugGeometry(debug, false);
     second->DrawDebugGeometry(debug, false);
+}
+
+TEST_CASE("IKSolver does not rebuild a failed setup each frame")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* root = scene->CreateChild("Root");
+    auto solver = root->CreateComponent<IKSolver>();
+    auto component = AddIdentitySolver(root, "Bone");
+    Node* holder = component->GetNode();
+    component->SetBoneName("Late");
+
+    Node* other = holder->CreateChild("Other");
+    solver->Solve(1.0f / 60.0f);
+
+    // Each failed rebuild logs an error.
+    unsigned numErrors = 0;
+    const auto listener = MakeShared<Node>(context);
+    listener->SubscribeToEvent(E_LOGMESSAGE,
+        [&](VariantMap& eventData) { numErrors += eventData[LogMessage::P_LEVEL].GetInt() == LOG_ERROR; });
+    solver->Solve(1.0f / 60.0f);
+    CHECK(numErrors == 0);
+
+    // A rename starts a rebuild.
+    other->SetName("Late");
+    CHECK(SolveBone(solver, other).Equals({0.0f, 1.0f, 0.0f}));
+
+    // A replaced node starts a rebuild. The number of nodes stays the same.
+    component->SetBoneName("Later");
+    solver->Solve(1.0f / 60.0f);
+    CHECK(numErrors == 1);
+    other->Remove();
+    other = holder->CreateChild("Later");
+    CHECK(SolveBone(solver, other).Equals({0.0f, 1.0f, 0.0f}));
 }
 
 #endif
