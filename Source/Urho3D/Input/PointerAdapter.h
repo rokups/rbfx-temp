@@ -50,7 +50,7 @@ public:
     UIElement* GetUIElement() const { return directionAdapter_->GetUIElement(); }
     /// Is button down (left mouse button, touch or gamepad A button).
     bool IsButtonDown() const { return pointerPressed_; }
-    /// Set maximum cursor velocity.
+    /// Get maximum cursor velocity.
     float GetCursorVelocity() const { return maxCursorSpeed_; }
     /// Set cursor acceleration factor.
     float GetCursorAcceleration() const { return cursorAcceleration_; }

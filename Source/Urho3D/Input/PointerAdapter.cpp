@@ -127,18 +127,15 @@ void PointerAdapter::UpdateSubscriptions(PointerAdapterFlags flags)
 
 void PointerAdapter::HandleUpdate(StringHash eventType, VariantMap& args)
 {
-    auto aggregatedDirection = directionAdapter_->GetDirection();
+    auto direction = directionAdapter_->GetDirection();
+    if (direction.LengthSquared() > 1.0f)
+        direction.Normalize();
 
     using namespace Update;
     auto timestep = args[P_TIMESTEP].GetFloat();
 
-    auto velocity = aggregatedDirection * maxCursorSpeed_;
-    auto targetSpeed = velocity.Length();
-    if (targetSpeed > maxCursorSpeed_)
-    {
-        auto limitedSpeed = Lerp(cursorSpeed_, targetSpeed, cursorAcceleration_);
-        velocity = velocity * (limitedSpeed / targetSpeed);
-    }
+    cursorSpeed_ = Lerp(cursorSpeed_, direction.Length() * maxCursorSpeed_, cursorAcceleration_);
+    const Vector2 velocity = direction.Normalized() * cursorSpeed_;
 
     Vector2 position = pointerPosition_ + velocity * timestep;
     const auto* graphics = GetSubsystem<Graphics>();
@@ -309,7 +306,7 @@ void PointerAdapter::SetUIElement(UIElement* element)
 
 void PointerAdapter::SetCursorSpeed(float cursorSpeed)
 {
-    cursorSpeed_ = cursorSpeed;
+    maxCursorSpeed_ = cursorSpeed;
 }
 
 void PointerAdapter::SetCursorAcceleration(float cursorAcceleration)

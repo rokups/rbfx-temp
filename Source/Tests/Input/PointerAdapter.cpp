@@ -67,3 +67,49 @@ TEST_CASE("PointerAdapter ignores mouse buttons without the Mouse mask")
     input->SendEvent(E_MOUSEBUTTONDOWN, args);
     CHECK_FALSE(adapter.IsButtonDown());
 }
+
+TEST_CASE("PointerAdapter limits the movement to the cursor speed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto* input = context->GetSubsystem<Input>();
+    PointerAdapter adapter(context);
+    adapter.SetEnabled(true);
+    adapter.SetCursorSpeed(10.0f);
+    CHECK(adapter.GetCursorVelocity() == 10.0f);
+    const IntVector2 start = adapter.GetPointerPosition();
+
+    VariantMap args;
+    args[KeyDown::P_SCANCODE] = SCANCODE_RIGHT;
+    input->SendEvent(E_KEYDOWN, args);
+
+    VariantMap update;
+    update[Update::P_TIMESTEP] = 1.0f;
+    input->SendEvent(E_UPDATE, update);
+
+    const IntVector2 delta = adapter.GetPointerPosition() - start;
+    CHECK(delta.x_ > 0);
+    CHECK(delta.x_ <= 10);
+}
+
+TEST_CASE("PointerAdapter limits the speed of a diagonal movement")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto* input = context->GetSubsystem<Input>();
+    PointerAdapter adapter(context);
+    adapter.SetEnabled(true);
+    const IntVector2 start = adapter.GetPointerPosition();
+
+    VariantMap args;
+    args[KeyDown::P_SCANCODE] = SCANCODE_RIGHT;
+    input->SendEvent(E_KEYDOWN, args);
+    args[KeyDown::P_SCANCODE] = SCANCODE_DOWN;
+    input->SendEvent(E_KEYDOWN, args);
+
+    VariantMap update;
+    update[Update::P_TIMESTEP] = 1.0f;
+    input->SendEvent(E_UPDATE, update);
+
+    const Vector2 delta = (adapter.GetPointerPosition() - start).ToVector2();
+    CHECK(delta.x_ > 0.0f);
+    CHECK(delta.Length() <= adapter.GetCursorVelocity());
+}
