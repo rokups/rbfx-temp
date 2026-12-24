@@ -751,3 +751,11 @@ TEST_CASE("Reversed actions keep the attribute name")
     runReversed(ActionBuilder(context).RotateBy(1.0f, Quaternion(90, Vector3::UP), "Rotate"));
     CHECK(object->rotate_.Equals(Quaternion(-90, Vector3::UP)));
 }
+
+TEST_CASE("ScaleBy has its own type")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto action = ActionBuilder(context).ScaleBy(1.0f, Vector3(2, 2, 2)).Build();
+    CHECK(action->GetTypeName() == "ScaleBy");
+    CHECK_FALSE(action->IsInstanceOf<Actions::MoveBy>());
+}

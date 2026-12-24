@@ -100,7 +100,7 @@ private:
 /// Scale by 3D offset action. Target should have attribute "Scale" of type Vector3.
 class URHO3D_API ScaleBy : public AttributeAction
 {
-    URHO3D_OBJECT(MoveBy, AttributeAction)
+    URHO3D_OBJECT(ScaleBy, AttributeAction)
 public:
     /// Construct.
     explicit ScaleBy(Context* context);
