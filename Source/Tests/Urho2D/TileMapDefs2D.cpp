@@ -42,4 +42,6 @@ TEST_CASE("Tile index round trip")
 {
     CheckTileIndexRoundTrip(O_ORTHOGONAL, {0.5f, 0.5f});
     CheckTileIndexRoundTrip(O_ISOMETRIC, {0.5f, 0.5f});
+    CheckTileIndexRoundTrip(O_STAGGERED, {0.7f, 0.25f});
+    CheckTileIndexRoundTrip(O_HEXAGONAL, {0.6f, 0.4f});
 }
