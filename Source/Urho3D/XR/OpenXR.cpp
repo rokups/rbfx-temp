@@ -178,7 +178,7 @@ XrBool32 XRAPI_PTR DebugMessageLoggerXR(XrDebugUtilsMessageSeverityFlagsEXT seve
         URHO3D_LOGWARNING("XR Warning: {}, {}", msg->functionName, msg->message);
     else if (severity & XR_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT)
         URHO3D_LOGINFO("XR Info: {}, {}", msg->functionName, msg->message);
-    else if (severity & XR_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT)
+    else if (severity & XR_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT)
         URHO3D_LOGDEBUG("XR Debug: {}, {}", msg->functionName, msg->message);
 
     return false;
