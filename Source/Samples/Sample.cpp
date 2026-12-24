@@ -101,7 +101,8 @@ void Sample::InitTouchInput()
 
     ResourceCache* cache = GetSubsystem<ResourceCache>();
     Input* input = GetSubsystem<Input>();
-    XMLFile* layout = cache->GetResource<XMLFile>("UI/ScreenJoystick_Samples.xml");
+    // Load a separate copy, because the patch must not change the cached layout
+    const auto layout = cache->GetTempResource<XMLFile>("UI/ScreenJoystick_Samples.xml");
     const ea::string& patchString = GetScreenJoystickPatchString();
     if (!patchString.empty())
     {
