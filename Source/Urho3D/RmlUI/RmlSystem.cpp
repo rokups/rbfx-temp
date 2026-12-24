@@ -13,6 +13,7 @@
 #include "Urho3D/Resource/Localization.h"
 
 #include <SDL_clipboard.h>
+#include <SDL_stdinc.h>
 
 #include "Urho3D/DebugNew.h"
 
@@ -78,7 +79,9 @@ void RmlSystem::SetClipboardText(const Rml::String& text)
 
 void RmlSystem::GetClipboardText(Rml::String& text)
 {
-    text = SDL_GetClipboardText();
+    char* clipboardText = SDL_GetClipboardText();
+    text = clipboardText;
+    SDL_free(clipboardText);
 }
 
 void RmlSystem::ActivateKeyboard(Rml::Vector2f caret_position, float line_height)
