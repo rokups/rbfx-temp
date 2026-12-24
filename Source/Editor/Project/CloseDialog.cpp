@@ -94,29 +94,35 @@ void CloseDialog::Render()
 
 void CloseDialog::CloseDialogSave()
 {
-    for (const CloseResourceRequest& request : requests_)
-        request.onSave_();
-    requests_.clear();
-
     isOpen_ = false;
+
+    // The callbacks can add new requests
+    const auto requests = ea::move(requests_);
+    requests_.clear();
+    for (const CloseResourceRequest& request : requests)
+        request.onSave_();
 }
 
 void CloseDialog::CloseDialogDiscard()
 {
-    for (const CloseResourceRequest& request : requests_)
-        request.onDiscard_();
-    requests_.clear();
-
     isOpen_ = false;
+
+    // The callbacks can add new requests
+    const auto requests = ea::move(requests_);
+    requests_.clear();
+    for (const CloseResourceRequest& request : requests)
+        request.onDiscard_();
 }
 
 void CloseDialog::CloseDialogCancel()
 {
-    for (const CloseResourceRequest& request : requests_)
-        request.onCancel_();
-    requests_.clear();
-
     isOpen_ = false;
+
+    // The callbacks can add new requests
+    const auto requests = ea::move(requests_);
+    requests_.clear();
+    for (const CloseResourceRequest& request : requests)
+        request.onCancel_();
 }
 
 }

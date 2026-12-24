@@ -7,8 +7,6 @@
 
 #include <IconFontCppHeaders/IconsFontAwesome6.h>
 
-#include <EASTL/finally.h>
-
 namespace Urho3D
 {
 
@@ -259,15 +257,14 @@ bool ResourceEditorTab::CloseAllResourcesGracefully(ea::function<void()> onAllCl
         return false;
     }
 
-    auto delayedCallback = ea::make_finally([onAllClosed]() { onAllClosed(); });
-    auto releaseWhenClosed = ea::make_shared<decltype(delayedCallback)>(ea::move(delayedCallback));
-
     const StringVector resourceNames = GetResourceNames();
+    const auto numOpen = ea::make_shared<unsigned>(resourceNames.size());
     for (const ea::string& resourceName : resourceNames)
     {
-        CloseResourceGracefully(resourceName, [releaseWhenClosed]() mutable
+        CloseResourceGracefully(resourceName, [=]()
         {
-            releaseWhenClosed.reset();
+            if (--*numOpen == 0)
+                onAllClosed();
         });
     }
     return true;
