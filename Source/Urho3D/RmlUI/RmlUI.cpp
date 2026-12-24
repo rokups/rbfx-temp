@@ -57,11 +57,6 @@ void InsertVariablePlaceholders(ea::string& content, void* dataModelId)
 
 } // namespace Detail
 
-static MouseButton MakeTouchIDMask(int id)
-{
-    return static_cast<MouseButton>(1u << static_cast<MouseButtonFlags::Integer>(id)); // NOLINT(misc-misplaced-widening-cast)
-}
-
 static int MouseButtonUrho3DToRml(MouseButton button);
 static int ModifiersUrho3DToRml(QualifierFlags modifier);
 
@@ -587,42 +582,46 @@ void RmlUI::HandleMouseWheel(StringHash, VariantMap& eventData)
 void RmlUI::HandleTouchBegin(StringHash, VariantMap& eventData)
 {
     using namespace TouchBegin;
+    // The first finger is the left mouse button. Other fingers must not act as other buttons.
+    if (eventData[P_TOUCHID].GetInt() != 0)
+        return;
     auto* input = GetSubsystem<Input>();
     if (input->IsMouseGrabbed())
         return;
-    const MouseButton touchId = MakeTouchIDMask(eventData[P_TOUCHID].GetInt());
     int modifiers = ModifiersUrho3DToRml(input->GetQualifiers());
-    int button = MouseButtonUrho3DToRml(touchId);
     IntVector2 pos(eventData[P_X].GetInt(), eventData[P_Y].GetInt());
     OnMouseMoveEvent(this, pos);
     if (pos.x_ >= 0 && pos.y_ >= 0)
         rmlContext_->ProcessMouseMove(pos.x_, pos.y_, modifiers);
     else
         rmlContext_->ProcessMouseLeave();
-    rmlContext_->ProcessMouseButtonDown(button, modifiers);
+    rmlContext_->ProcessMouseButtonDown(0, modifiers);
 }
 
 void RmlUI::HandleTouchEnd(StringHash, VariantMap& eventData)
 {
     using namespace TouchEnd;
+    // The first finger is the left mouse button. Other fingers must not act as other buttons.
+    if (eventData[P_TOUCHID].GetInt() != 0)
+        return;
     auto* input = GetSubsystem<Input>();
-    const MouseButton touchId = MakeTouchIDMask(eventData[P_TOUCHID].GetInt());
     int modifiers = ModifiersUrho3DToRml(input->GetQualifiers());
-    int button = MouseButtonUrho3DToRml(touchId);
     IntVector2 pos(eventData[P_X].GetInt(), eventData[P_Y].GetInt());
     OnMouseMoveEvent(this, pos);
     if (pos.x_ >= 0 && pos.y_ >= 0)
         rmlContext_->ProcessMouseMove(pos.x_, pos.y_, modifiers);
     else
         rmlContext_->ProcessMouseLeave();
-    rmlContext_->ProcessMouseButtonUp(button, modifiers);
+    rmlContext_->ProcessMouseButtonUp(0, modifiers);
 }
 
 void RmlUI::HandleTouchMove(StringHash, VariantMap& eventData)
 {
     using namespace TouchMove;
+    // The first finger is the left mouse button. Other fingers must not act as other buttons.
+    if (eventData[P_TOUCHID].GetInt() != 0)
+        return;
     auto* input = GetSubsystem<Input>();
-    // const MouseButton touchId = MakeTouchIDMask(eventData[P_TOUCHID].GetInt());
     int modifiers = ModifiersUrho3DToRml(input->GetQualifiers());
     IntVector2 pos(eventData[P_X].GetInt(), eventData[P_Y].GetInt());
     OnMouseMoveEvent(this, pos);

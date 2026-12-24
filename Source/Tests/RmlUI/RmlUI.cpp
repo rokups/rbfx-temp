@@ -81,3 +81,22 @@ TEST_CASE("RmlUI hot reload updates the documents of all contexts")
 
     CHECK(numReloaded == 2);
 }
+
+TEST_CASE("RmlUI ignores touches after the first")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto ui = MakeShared<RmlUI>(context, "SecondTouchTest");
+    int numEvents = 0;
+    ui->OnMouseMoveEvent.Subscribe(ui.Get(), [&](IntVector2&) { ++numEvents; });
+
+    using namespace TouchBegin;
+    auto input = context->GetSubsystem<Input>();
+    VariantMap& eventData = input->GetEventDataMap();
+    eventData[P_TOUCHID] = 1;
+    eventData[P_X] = 10;
+    eventData[P_Y] = 20;
+    input->SendEvent(E_TOUCHBEGIN, eventData);
+
+    CHECK(numEvents == 0);
+}
