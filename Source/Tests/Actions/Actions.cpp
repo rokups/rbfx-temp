@@ -1316,3 +1316,43 @@ TEST_CASE("Empty action ends and does not leak")
     actionManager = nullptr;
     CHECK(emptyAction.Expired());
 }
+
+TEST_CASE("ScaleBy accepts a zero scale")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    if (!context->IsReflected<CustomAttributeTestObject>())
+        CustomAttributeTestObject::RegisterObject(context);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+
+    const auto object = MakeShared<CustomAttributeTestObject>(context);
+    object->scaleVec3_ = {0, 2, 3};
+    object->scaleVec2_ = {0, 2};
+    ActionBuilder(context).ScaleBy(1.0f, Vector3(4, 0, 2), "ScaleVec3").Run(actionManager, object);
+    ActionBuilder(context).ScaleBy(1.0f, Vector2(4, 0), "ScaleVec2").Run(actionManager, object);
+    actionManager->Update(0.0f);
+    actionManager->Update(0.5f);
+    CHECK(object->scaleVec3_.Equals(Vector3(0, 1, 4.5f)));
+    CHECK(object->scaleVec2_.Equals(Vector2(0, 1)));
+    // An external change still has an effect.
+    object->scaleVec3_ *= 2.0f;
+    actionManager->Update(1.0f);
+    CHECK(object->scaleVec3_.Equals(Vector3(0, 0, 12)));
+    CHECK(object->scaleVec2_.Equals(Vector2(0, 0)));
+
+    // BounceOut reaches the zero scale and leaves it again.
+    const auto node = MakeShared<Node>(context);
+    ActionBuilder(context).ScaleBy(1.0f, Vector3::ZERO).BounceOut().Run(actionManager, node);
+    actionManager->Update(0.0f);
+    actionManager->Update(1.0f / 2.75f);
+    CHECK(node->GetScale().Equals(Vector3::ZERO));
+    actionManager->Update(0.5f / 2.75f);
+    CHECK(node->GetScale().Equals(Vector3::ONE * 0.25f, 0.0001f));
+
+    // The reverse of a zero scale changes nothing.
+    const auto other = MakeShared<Node>(context);
+    actionManager->AddAction(ActionBuilder(context).ScaleBy(1.0f, Vector3(0, 2, 1)).Build()->Reverse(), other);
+    actionManager->Update(0.0f);
+    CHECK(other->GetScale().Equals(Vector3::ONE));
+    actionManager->Update(1.0f);
+    CHECK(other->GetScale().Equals(Vector3(1.0f, 0.5f, 1.0f)));
+}

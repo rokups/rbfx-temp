@@ -323,6 +323,18 @@ public:
     }
 };
 
+/// Return the external change of the scale. It is unknown where the previous scale is zero.
+Vector3 GetScaleRatio(const Vector3& current, const Vector3& previous)
+{
+    return {previous.x_ != 0.0f ? current.x_ / previous.x_ : 1.0f, previous.y_ != 0.0f ? current.y_ / previous.y_ : 1.0f,
+        previous.z_ != 0.0f ? current.z_ / previous.z_ : 1.0f};
+}
+
+Vector2 GetScaleRatio(const Vector2& current, const Vector2& previous)
+{
+    return {previous.x_ != 0.0f ? current.x_ / previous.x_ : 1.0f, previous.y_ != 0.0f ? current.y_ / previous.y_ : 1.0f};
+}
+
 class ScaleByState : public AttributeActionState
 {
     Vector3 scaleDelta_;
@@ -340,7 +352,7 @@ public:
     void Update(float time, Variant& value) override
     {
         const auto currentScale = value.GetVector3();
-        const auto diff = currentScale/previousScale_;
+        const auto diff = GetScaleRatio(currentScale, previousScale_);
         startScale_ = startScale_ * diff;
         const auto newScale = startScale_ * Vector3::ONE.Lerp(scaleDelta_, time);
         value = newScale;
@@ -366,7 +378,7 @@ public:
     void Update(float time, Variant& value) override
     {
         const auto currentScale = value.GetVector2();
-        const auto diff = currentScale / previousScale_;
+        const auto diff = GetScaleRatio(currentScale, previousScale_);
         startScale_ = startScale_ * diff;
         const auto newScale = startScale_ * Vector2::ONE.Lerp(scaleDelta_, time);
         value = newScale;
@@ -523,7 +535,9 @@ SharedPtr<FiniteTimeAction> ScaleBy::Reverse() const
     auto result = MakeShared<ScaleBy>(context_);
     result->SetDuration(GetDuration());
     result->SetAttributeName(GetAttributeName());
-    result->SetScaleDelta(Vector3(1.0f / delta_.x_, 1.0f / delta_.y_, 1.0f / delta_.z_));
+    // No factor can restore a zero scale, so keep that component unchanged
+    const auto invert = [](float value) { return value != 0.0f ? 1.0f / value : 1.0f; };
+    result->SetScaleDelta(Vector3(invert(delta_.x_), invert(delta_.y_), invert(delta_.z_)));
     return result;
 }
 
