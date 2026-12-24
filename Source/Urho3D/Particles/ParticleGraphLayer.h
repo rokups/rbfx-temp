@@ -43,7 +43,7 @@ public:
         ParticleGraphSpan scalarIndices_;
         /// Indices.
         ParticleGraphSpan naturalIndices_;
-        /// Indices to destroy.
+        /// Deletion marks of particles.
         ParticleGraphSpan destructionQueue_;
         /// Particle attribute values.
         ParticleGraphSpan values_;

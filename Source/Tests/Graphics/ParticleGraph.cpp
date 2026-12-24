@@ -42,6 +42,17 @@ ParticleGraphEmitter* CreateEmitter(Scene* scene, ParticleGraphEffect* effect)
     return emitter;
 }
 
+/// Return the values of an attribute by name. The order of the attributes depends on the order of the loaded nodes.
+template <class T> SparseSpan<T> GetValues(ParticleGraphLayerInstance* layer, const ea::string& name)
+{
+    const auto& layout = layer->GetLayer()->GetAttributeLayout();
+    unsigned index = 0;
+    while (index < layout.GetNumAttributes() && layout.GetName(index) != name)
+        ++index;
+    REQUIRE(index < layout.GetNumAttributes());
+    return layer->GetAttributeValues<T>(index);
+}
+
 /// XML of a node that declares a particle attribute.
 ea::string GetAttributeNode(unsigned id, const ea::string& name, const ea::string& type)
 {
@@ -558,4 +569,53 @@ TEST_CASE("Particle layer changes while the emitter runs")
     emitter->Tick(0.1f);
     CHECK(instance->GetNumActiveParticles() == 0);
     CHECK(instance->GetNumAttributes() == 0);
+}
+
+TEST_CASE("Expire and Destroy remove one particle one time")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", "",
+        GetAttributeNode(1, "time", "Float") + GetAttributeNode(2, "kill", "Bool") + GetAttributeNode(3, "id", "Int")
+            + R"(<node id="4" name="Expire"><in><pin name="time" type="Float" node="1" pin="time" />
+                <pin name="lifetime" type="Float" value="1" /></in></node>
+                <node id="5" name="Destroy"><in><pin name="condition" type="Bool" node="2" pin="kill" /></in></node>)");
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    auto layer = emitter->GetLayer(0);
+
+    const auto setParticle = [&](unsigned index, float time, bool kill, int id)
+    {
+        GetValues<float>(layer, "time")[index] = time;
+        GetValues<bool>(layer, "kill")[index] = kill;
+        GetValues<int>(layer, "id")[index] = id;
+    };
+
+    // Expire and Destroy select particle 1. Only Expire selects particle 3.
+    layer->EmitNewParticles(5);
+    for (int i = 0; i < 5; ++i)
+        setParticle(i, i == 1 || i == 3 ? 2.0f : 0.0f, i == 1, i);
+    emitter->Tick(0.1f);
+    REQUIRE(layer->GetNumActiveParticles() == 3);
+    ea::vector<int> ids;
+    for (unsigned i = 0; i < 3; ++i)
+        ids.push_back(GetValues<int>(layer, "id")[i]);
+    ea::sort(ids.begin(), ids.end());
+    CHECK(ids == ea::vector<int>{0, 2, 4});
+
+    emitter->RemoveAllParticles();
+    layer->EmitNewParticles(1);
+    setParticle(0, 2.0f, true, 0);
+    emitter->Tick(0.1f);
+    CHECK(layer->GetNumActiveParticles() == 0);
+
+    // A mark does not stay after the removal of its particle.
+    layer->EmitNewParticles(1);
+    layer->MarkForDeletion(0);
+    emitter->RemoveAllParticles();
+    layer->EmitNewParticles(2);
+    setParticle(0, 0.0f, false, 0);
+    setParticle(1, 0.0f, false, 1);
+    emitter->Tick(0.1f);
+    CHECK(layer->GetNumActiveParticles() == 2);
 }

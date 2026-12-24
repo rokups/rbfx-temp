@@ -16,7 +16,7 @@ namespace Urho3D
 
 ParticleGraphLayerInstance::ParticleGraphLayerInstance()
     : activeParticles_(0)
-    , destructionQueueSize_(0)
+    , numDeletionMarks_(0)
 {
 }
 
@@ -43,8 +43,9 @@ void ParticleGraphLayerInstance::ReleaseLayer()
     initNodeInstances_ = {};
     updateNodeInstances_ = {};
     indices_ = {};
+    deletionMarks_ = {};
     activeParticles_ = 0;
-    destructionQueueSize_ = 0;
+    numDeletionMarks_ = 0;
     layer_ = nullptr;
 }
 
@@ -91,12 +92,17 @@ void ParticleGraphLayerInstance::Apply(const SharedPtr<ParticleGraphLayer>& laye
         scalarIndices_[i] = 0;
         naturalIndices_[i] = i;
     }
-    destructionQueue_ = layout.destructionQueue_.MakeSpan<unsigned>(attributes_);
+    deletionMarks_ = layout.destructionQueue_.MakeSpan<unsigned>(attributes_);
     Reset();
 }
 
 /// Remove all current particles.
-void ParticleGraphLayerInstance::RemoveAllParticles() { activeParticles_ = 0; }
+void ParticleGraphLayerInstance::RemoveAllParticles()
+{
+    activeParticles_ = 0;
+    ea::fill(deletionMarks_.begin(), deletionMarks_.end(), 0u);
+    numDeletionMarks_ = 0;
+}
 
 bool ParticleGraphLayerInstance::EmitNewParticles(float numParticles)
 {
@@ -152,15 +158,11 @@ unsigned ParticleGraphLayerInstance::GetNumAttributes() const
 
 void ParticleGraphLayerInstance::MarkForDeletion(unsigned particleIndex)
 {
-    if (particleIndex >= activeParticles_)
+    if (particleIndex >= activeParticles_ || deletionMarks_[particleIndex])
         return;
 
-    //TODO: if buffer is full sort and eliminate duplicates.
-    if (destructionQueueSize_ < destructionQueue_.size())
-    {
-        destructionQueue_[destructionQueueSize_] = particleIndex;
-        ++destructionQueueSize_;
-    }
+    deletionMarks_[particleIndex] = 1;
+    ++numDeletionMarks_;
 }
 
 /// Get uniform index. Creates new uniform slot on demand.
@@ -186,7 +188,7 @@ void ParticleGraphLayerInstance::Reset()
         node->Reset();
     for (ParticleGraphNodeInstance* node : updateNodeInstances_)
         node->Reset();
-    activeParticles_ = 0;
+    RemoveAllParticles();
     time_ = 0.0f;
 }
 

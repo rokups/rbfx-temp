@@ -115,10 +115,10 @@ private:
     ea::span<unsigned> scalarIndices_;
     /// All indices going in natural order (0, 1, ...).
     ea::span<unsigned> naturalIndices_;
-    /// Particle indices to be removed.
-    ea::span<unsigned> destructionQueue_;
+    /// Not zero for each particle to be removed.
+    ea::span<unsigned> deletionMarks_;
     /// Number of particles to destroy at end of the frame.
-    unsigned destructionQueueSize_;
+    unsigned numDeletionMarks_;
     /// Number of active particles.
     unsigned activeParticles_;
     /// Reference to layer.
@@ -135,17 +135,18 @@ private:
 
 inline void ParticleGraphLayerInstance::DestroyParticles()
 {
-    if (!destructionQueueSize_)
+    if (!numDeletionMarks_)
         return;
-    auto queue = destructionQueue_.subspan(0, destructionQueueSize_);
-    ea::sort(queue.begin(), queue.end(), ea::greater<unsigned>());
-    //TODO: Eliminate duplicates.
-    for (unsigned index: queue)
+    // Go backwards, so the last active particle never has a mark that waits.
+    for (unsigned index = activeParticles_; index-- > 0;)
     {
+        if (!deletionMarks_[index])
+            continue;
+        deletionMarks_[index] = 0;
         ea::swap(indices_[index], indices_[activeParticles_ - 1]);
         --activeParticles_;
     }
-    destructionQueueSize_ = 0;
+    numDeletionMarks_ = 0;
 }
 
 /// Get attribute values.
