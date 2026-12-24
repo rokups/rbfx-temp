@@ -45,6 +45,8 @@ private:
     void CreateScene();
     /// Create window with settings.
     void InitSettings();
+    /// Fill the list of resolutions for the monitor.
+    void FillResolutions(int monitor);
     /// Synchronize settings with current state of the engine.
     void SynchronizeSettings();
 

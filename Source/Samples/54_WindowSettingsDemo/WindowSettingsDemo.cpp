@@ -129,6 +129,9 @@ void WindowSettingsDemo::InitSettings()
         text->SetStyleAuto();
     }
 
+    // Each monitor has its own list of resolutions
+    SubscribeToEvent(monitorControl_, E_ITEMSELECTED, [this] { FillResolutions(monitorControl_->GetSelection()); });
+
     // Create resolution selector
     resolutionLabel_ = window_->CreateChild<Text>("Resolution Label");
     resolutionLabel_->SetText("???");
@@ -239,6 +242,7 @@ void WindowSettingsDemo::InitSettings()
 
         WindowSettings windowSettings;
 
+        windowSettings.monitor_ = monitor;
         if (fullscreenControl_->IsChecked())
             windowSettings.mode_ = WindowMode::Fullscreen;
         else if (borderlessControl_->IsChecked())
@@ -261,17 +265,12 @@ void WindowSettingsDemo::InitSettings()
     });
 }
 
-void WindowSettingsDemo::SynchronizeSettings()
+void WindowSettingsDemo::FillResolutions(int monitor)
 {
     auto* renderDevice = GetSubsystem<RenderDevice>();
-    const WindowSettings& windowSettings = renderDevice->GetWindowSettings();
 
-    // Synchronize monitor
-    monitorControl_->SetSelection(windowSettings.monitor_);
-
-    // Synchronize resolution list
     resolutionControl_->RemoveAllItems();
-    const auto& fullscreenModes = RenderDevice::GetFullscreenModes(windowSettings.monitor_);
+    const auto& fullscreenModes = RenderDevice::GetFullscreenModes(monitor);
     for (const FullscreenMode& mode : fullscreenModes)
     {
         auto resolutionEntry = MakeShared<Text>(context_);
@@ -281,13 +280,22 @@ void WindowSettingsDemo::SynchronizeSettings()
         resolutionEntry->SetStyle("FileSelectorListText");
     }
 
-    // Synchronize selected resolution
-    const IntVector2 currentSwapChainSize = renderDevice->GetSwapChainSize();
-    const FullscreenMode currentMode{currentSwapChainSize, windowSettings.refreshRate_};
+    // Select the resolution that is closest to the current one
+    const FullscreenMode currentMode{renderDevice->GetSwapChainSize(), renderDevice->GetWindowSettings().refreshRate_};
     const unsigned currentModeIndex = RenderDevice::GetClosestFullscreenModeIndex(fullscreenModes, currentMode);
     resolutionControl_->SetSelection(currentModeIndex);
     resolutionLabel_->SetText(
         Format("Current: {}x{}, {} Hz", currentMode.size_.x_, currentMode.size_.y_, currentMode.refreshRate_));
+}
+
+void WindowSettingsDemo::SynchronizeSettings()
+{
+    auto* renderDevice = GetSubsystem<RenderDevice>();
+    const WindowSettings& windowSettings = renderDevice->GetWindowSettings();
+
+    // Synchronize monitor and resolution list
+    monitorControl_->SetSelection(windowSettings.monitor_);
+    FillResolutions(windowSettings.monitor_);
 
     // Synchronize fullscreen and borderless flags
     fullscreenControl_->SetChecked(windowSettings.mode_ == WindowMode::Fullscreen);
