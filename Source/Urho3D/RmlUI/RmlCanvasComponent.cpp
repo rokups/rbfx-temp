@@ -132,7 +132,7 @@ void RmlCanvasComponent::SetTextureRef(const ResourceRef& texture)
             URHO3D_LOGERROR("Resource with name {} exists, but is not a Texture2D.", texture.name_);
     }
     else
-        URHO3D_LOGERROR("Resource with name {} is already registered.", texture.name_);
+        URHO3D_LOGERROR("Texture {} is not found.", texture.name_);
 }
 
 ResourceRef RmlCanvasComponent::GetTextureRef() const
