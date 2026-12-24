@@ -8,6 +8,7 @@
 #include <Urho3D/Graphics/Camera.h>
 #include <Urho3D/Graphics/DebugRenderer.h>
 #include <Urho3D/Graphics/Graphics.h>
+#include <Urho3D/Graphics/GraphicsEvents.h>
 #include <Urho3D/Graphics/Light.h>
 #include <Urho3D/Graphics/Material.h>
 #include <Urho3D/Graphics/Model.h>
@@ -54,6 +55,12 @@ void MultipleViewports::Start()
     // Set the mouse mode to use in the sample
     SetMouseMode(MM_RELATIVE);
     SetMouseVisible(false);
+}
+
+void MultipleViewports::Stop()
+{
+    UnsubscribeFromEvent(E_SCREENMODE);
+    Sample::Stop();
 }
 
 void MultipleViewports::CreateScene()
@@ -167,7 +174,6 @@ void MultipleViewports::CreateInstructions()
 
 void MultipleViewports::SetupViewports()
 {
-    auto* graphics = GetSubsystem<Graphics>();
     auto* renderer = GetSubsystem<Renderer>();
 
     SetNumViewports(2);
@@ -178,13 +184,21 @@ void MultipleViewports::SetupViewports()
 
     // Set up the rear camera viewport on top of the front view ("rear view mirror")
     // The viewport index must be greater in that case, otherwise the view would be left behind
-    SharedPtr<Viewport> rearViewport(new Viewport(context_, scene_, rearCameraNode_->GetComponent<Camera>(),
-        IntRect(graphics->GetWidth() * 2 / 3, 32, graphics->GetWidth() - 32, graphics->GetHeight() / 3)));
+    SharedPtr<Viewport> rearViewport(
+        new Viewport(context_, scene_, rearCameraNode_->GetComponent<Camera>(), GetRearViewportRect()));
     SetViewport(1, rearViewport);
+}
+
+IntRect MultipleViewports::GetRearViewportRect() const
+{
+    auto* graphics = GetSubsystem<Graphics>();
+    return IntRect(graphics->GetWidth() * 2 / 3, 32, graphics->GetWidth() - 32, graphics->GetHeight() / 3);
 }
 
 void MultipleViewports::SubscribeToEvents()
 {
+    SubscribeToEvent(E_SCREENMODE, [this] { GetViewport(1)->SetRect(GetRearViewportRect()); });
+
     // Subscribe HandlePostRenderUpdate() method for processing the post-render update event, during which we request
     // debug geometry
     SubscribeToEvent(E_POSTRENDERUPDATE, URHO3D_HANDLER(MultipleViewports, HandlePostRenderUpdate));

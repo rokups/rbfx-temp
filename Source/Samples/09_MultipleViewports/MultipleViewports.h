@@ -28,6 +28,8 @@ public:
 
     /// Setup after engine initialization and before running the main loop.
     void Start() override;
+    /// Cleanup before the sample is closed.
+    void Stop() override;
 
 protected:
     /// Return XML patch instructions for screen joystick layout for a specific sample app, if any.
@@ -51,6 +53,8 @@ private:
     void CreateInstructions();
     /// Set up viewports.
     void SetupViewports();
+    /// Return the rear view rectangle for the current window size.
+    IntRect GetRearViewportRect() const;
     /// Subscribe to application-wide logic update and post-render update events.
     void SubscribeToEvents();
     /// Read input and moves the camera.
