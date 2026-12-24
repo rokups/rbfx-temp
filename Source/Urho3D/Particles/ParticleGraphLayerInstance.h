@@ -57,7 +57,7 @@ public:
     /// Get uniform index. Creates new uniform slot on demand.
     unsigned GetUniformIndex(const StringHash& string_hash, VariantType variant);
 
-    /// Get uniform variant by index.
+    /// Get uniform variant by index. The reference is valid until the next new uniform.
     Variant& GetUniform(unsigned index);
 
     /// Reset the particle emitter layer completely. Removes current particles, sets emitting state on, and resets the
@@ -125,6 +125,15 @@ private:
     SharedPtr<ParticleGraphLayer> layer_;
     /// Revision of the layer that this instance uses.
     unsigned layerRevision_{};
+    /// Uniform of the layer instance.
+    struct Uniform
+    {
+        StringHash nameHash_;
+        VariantType type_;
+        Variant value_;
+    };
+    /// All uniforms. The index of a uniform never changes.
+    ea::vector<Uniform> uniforms_;
     /// Emitter that owns the layer instance.
     ParticleGraphEmitter* emitter_{};
     /// Time since emitter start.

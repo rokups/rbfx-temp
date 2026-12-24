@@ -1061,3 +1061,31 @@ TEST_CASE("Particle attribute copies all components of IntVector3")
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
     CHECK(CopyConstantToAttribute<IntVector3>(context, "IntVector3", "1 2 3") == IntVector3(1, 2, 3));
 }
+
+TEST_CASE("Particle uniforms are separate for each name and each emitter")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", R"(
+        <node id="1" name="GetUniform"><out><pin name="a" type="Float" /></out></node>
+        <node id="2" name="GetUniform"><out><pin name="b" type="Float" /></out></node>
+        <node id="3" name="SetAttribute"><in><pin name="" type="Float" node="1" pin="a" /></in>
+            <out><pin name="a" type="Float" /></out></node>
+        <node id="4" name="SetAttribute"><in><pin name="" type="Float" node="2" pin="b" /></in>
+            <out><pin name="b" type="Float" /></out></node>)", R"(
+        <node id="1" name="SetUniform"><in><pin name="" type="Float" value="7" /></in>
+            <out><pin name="b" type="Float" /></out></node>)");
+    const auto scene = MakeShared<Scene>(context);
+    auto layer1 = CreateEmitter(scene, effect)->GetLayer(0);
+    auto layer2 = CreateEmitter(scene, effect)->GetLayer(0);
+    layer1->GetUniform(layer1->GetUniformIndex("a", VAR_FLOAT)) = 1.0f;
+    layer2->GetUniform(layer2->GetUniformIndex("a", VAR_FLOAT)) = 2.0f;
+
+    layer1->Update(0.1f, true);
+    layer1->EmitNewParticles(1);
+    layer2->EmitNewParticles(1);
+    CHECK(GetValues<float>(layer1, "a")[0] == 1.0f);
+    CHECK(GetValues<float>(layer1, "b")[0] == 7.0f);
+    CHECK(GetValues<float>(layer2, "a")[0] == 2.0f);
+    CHECK(GetValues<float>(layer2, "b")[0] == 0.0f);
+}

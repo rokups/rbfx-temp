@@ -173,16 +173,19 @@ void ParticleGraphLayerInstance::MarkForDeletion(unsigned particleIndex)
 /// Get uniform index. Creates new uniform slot on demand.
 unsigned ParticleGraphLayerInstance::GetUniformIndex(const StringHash& string_hash, VariantType variant)
 {
-    // TODO: Make a collection of uniforms.
-    return 0;
+    for (unsigned i = 0; i < uniforms_.size(); ++i)
+    {
+        if (uniforms_[i].nameHash_ == string_hash && uniforms_[i].type_ == variant)
+            return i;
+    }
+    uniforms_.push_back(Uniform{string_hash, variant, Variant(variant)});
+    return uniforms_.size() - 1;
 }
 
 /// Get uniform variant by index.
 Variant& ParticleGraphLayerInstance::GetUniform(unsigned index)
 {
-    //TODO: Make a collection of uniforms.
-    thread_local Variant v;
-    return v;
+    return uniforms_[index].value_;
 }
 
 void ParticleGraphLayerInstance::Reset()
