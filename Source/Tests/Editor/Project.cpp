@@ -242,3 +242,19 @@ TEST_CASE("Project keeps the settings of pages that are not registered")
     CHECK(settings.Get("Plugin.Page").Get("Value").GetInt() == 7);
     CHECK(settings.Get("Editor.ExternalTools").Get("BlenderPath").GetString() == "old");
 }
+
+TEST_CASE("Project keeps the transformers of a plugin that is not loaded")
+{
+    TestProject test;
+    test.Write("Project.json", "{}");
+    test.Write("Data/Default.assetpipeline",
+        R"({"Transformers": [{"_Class": "PluginTransformer", "Value": 7}, {"_Class": "ModelImporter"}]})");
+
+    test.Open();
+    test.Close();
+
+    const ea::string text = test.Read("Data/Default.assetpipeline");
+    CHECK(text.contains("RetargetAnimationsTransformer")); // The update is done
+    CHECK(text.contains("PluginTransformer"));
+    CHECK(text.contains("\"Value\": 7"));
+}

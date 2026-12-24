@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "Urho3D/Resource/JSONValue.h"
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Utility/AssetTransformer.h"
 
@@ -36,6 +37,8 @@ public:
 private:
     ea::vector<SharedPtr<AssetTransformer>> transformers_;
     ea::vector<AssetTransformerDependency> dependencies_;
+    /// Loaded transformers of unknown types. They stay in the file on save.
+    ea::vector<JSONValue> unknownTransformers_;
 };
 
 }

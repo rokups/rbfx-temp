@@ -75,18 +75,30 @@ void AssetPipeline::SerializeInBlock(Archive& archive)
 
 bool AssetPipeline::BeginLoad(Deserializer& source)
 {
+    unknownTransformers_.clear();
+
     JSONFile jsonFile(context_);
-    if (jsonFile.Load(source))
-        return jsonFile.LoadObject(*this);
-    return false;
+    if (!jsonFile.Load(source) || !jsonFile.LoadObject(*this))
+        return false;
+
+    for (const JSONValue& value : jsonFile.GetRoot().Get("Transformers").GetArray())
+    {
+        const ea::string& className = value.Get("_Class").GetString();
+        if (!className.empty() && !context_->GetReflection(className))
+            unknownTransformers_.push_back(value);
+    }
+    return true;
 }
 
 bool AssetPipeline::Save(Serializer& dest) const
 {
     JSONFile jsonFile(context_);
-    if (jsonFile.SaveObject(*this))
-        return jsonFile.Save(dest);
-    return false;
+    if (!jsonFile.SaveObject(*this))
+        return false;
+
+    for (const JSONValue& value : unknownTransformers_)
+        jsonFile.GetRoot()["Transformers"].Push(value);
+    return jsonFile.Save(dest);
 }
 
 }
