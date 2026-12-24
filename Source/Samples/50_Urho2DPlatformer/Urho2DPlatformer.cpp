@@ -382,7 +382,7 @@ void Urho2DPlatformer::HandlePlayButton(StringHash eventType, VariantMap& eventD
 {
     // Remove fullscreen UI and unfreeze the scene
     auto* ui = GetSubsystem<UI>();
-    if (static_cast<Text*>(GetUIRoot()->GetChild("FullUI", true)))
+    if (GetUIRoot()->GetChild("FullUI", true))
     {
         GetUIRoot()->GetChild("FullUI", true)->Remove();
         scene_->SetUpdateEnabled(true);

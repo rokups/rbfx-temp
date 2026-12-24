@@ -165,8 +165,8 @@ void CharacterIsometric::HandleDeath()
     auto* ui = GetSubsystem<UI>();
     Text* instructions = static_cast<Text*>(ui->GetRoot()->GetChild("Instructions", true));
     instructions->SetText("!!! GAME OVER !!!");
-    static_cast<Text*>(ui->GetRoot()->GetChild("ExitButton", true))->SetVisible(true);
-    static_cast<Text*>(ui->GetRoot()->GetChild("PlayButton", true))->SetVisible(true);
+    ui->GetRoot()->GetChild("ExitButton", true)->SetVisible(true);
+    ui->GetRoot()->GetChild("PlayButton", true)->SetVisible(true);
 
     // Show mouse cursor so that we can click
     auto* input = GetSubsystem<Input>();
