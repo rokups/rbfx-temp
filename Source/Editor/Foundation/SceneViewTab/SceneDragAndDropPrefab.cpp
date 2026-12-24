@@ -175,24 +175,4 @@ SceneDragAndDropPrefab::HitResult SceneDragAndDropPrefab::QueryHoveredGeometry(S
     return hit;
 }
 
-#if 0
-void SceneDragAndDropPrefab::AssignMaterialToDrawable(
-    SceneViewPage& scenePage, const ResourceFileDescriptor& desc, const RayQueryResult& result) const
-{
-    ResourceCache* cache = owner_->GetContext()->GetSubsystem<ResourceCache>();
-    if (Material* material = cache->GetResource<Material>(desc.resourceName_))
-    {
-        if (StaticModel* model = result.drawable_->Cast<StaticModel>())
-        {
-            StringVector sv;
-            for (int i = 0; i < model->GetNumGeometries(); i++)
-                sv.push_back(desc.resourceName_);
-
-            const ResourceRefList materialsAttr(Material::GetTypeStatic(), sv);
-            model->SetMaterialsAttr(materialsAttr);
-        }
-    }
-}
-#endif
-
 } // namespace Urho3D

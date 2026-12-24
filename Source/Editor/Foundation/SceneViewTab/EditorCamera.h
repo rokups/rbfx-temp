@@ -37,7 +37,6 @@ private:
 
     const WeakPtr<CameraController::SettingsPage> settings_;
     SharedPtr<CameraController> cameraController_;
-    bool isActive_{};
 };
 
 }
