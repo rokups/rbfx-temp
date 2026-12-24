@@ -26,6 +26,9 @@
 namespace
 {
 static constexpr float SERVER_CAMERA_OFFSET = 2.0f;
+/// Limits for the raycasts that wait for the input time of the client.
+static constexpr float MAX_RAYCAST_DELAY_SEC = 2.0f;
+static constexpr unsigned MAX_PENDING_RAYCASTS = 64;
 }
 
 AdvancedNetworkingServer::AdvancedNetworkingServer(Scene* scene)
@@ -214,6 +217,8 @@ void AdvancedNetworkingServer::HandleServerDisconnected(NetworkConnection* conne
         object->Remove();
 
     serverObjects_.erase(connection);
+    ea::erase_if(serverRaycasts_,
+        [&](const ServerRaycastInfo& raycastInfo) { return raycastInfo.clientConnection_ == connection; });
 }
 
 void AdvancedNetworkingServer::HandleNetworkMessage(Urho3D::NetworkConnection* connection,
@@ -223,11 +228,22 @@ void AdvancedNetworkingServer::HandleNetworkMessage(Urho3D::NetworkConnection* c
         return;
 
     auto* advancedConnection = dynamic_cast<AdvancedNetworkingConnection*>(connection);
-    if (!advancedConnection)
+    auto* replicationManager = scene_ ? scene_->GetComponent<ReplicationManager>() : nullptr;
+    ServerReplicator* serverReplicator = replicationManager ? replicationManager->GetServerReplicator() : nullptr;
+    if (!advancedConnection || !serverReplicator)
         return;
+
+    handled = true;
 
     MemoryBuffer buffer{message};
     const ServerRaycastInfo raycastInfo = ReadRaycastRequest(connection, advancedConnection->GetReplicatedPeer(), buffer);
+
+    // Do not trust the client: ignore a request that is too far in the future, and limit the queue of each client
+    const double delayInFrames = raycastInfo.inputTime_ - serverReplicator->GetServerTime();
+    const auto numPending = ea::count_if(serverRaycasts_.begin(), serverRaycasts_.end(),
+        [&](const ServerRaycastInfo& pending) { return pending.clientConnection_ == connection; });
+    if (delayInFrames > MAX_RAYCAST_DELAY_SEC * serverReplicator->GetUpdateFrequency() || numPending >= MAX_PENDING_RAYCASTS)
+        return;
+
     serverRaycasts_.push_back(raycastInfo);
-    handled = true;
 }
