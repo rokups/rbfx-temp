@@ -84,7 +84,8 @@ void MaterialAnimation::CreateScene()
     // see the model get simpler as it moves further away). Finally, rendering a large number of the same object with the
     // same material allows instancing to be used, if the GPU supports it. This reduces the amount of CPU work in rendering the
     // scene.
-    auto* mushroomMat = cache->GetResource<Material>("Materials/Mushroom.xml");
+    // Clone the material, because the animation must not change the shared one
+    SharedPtr<Material> mushroomMat = cache->GetResource<Material>("Materials/Mushroom.xml")->Clone();
     // Apply shader parameter animation to material
     SharedPtr<ValueAnimation> specColorAnimation(new ValueAnimation(context_));
     specColorAnimation->SetKeyFrame(0.0f, Color(0.1f, 0.1f, 0.1f, 16.0f));
