@@ -251,9 +251,9 @@ void Run(ea::vector<ea::string>& arguments)
     {
         // fill up an list of tries in increasing size and take the first win
         ea::vector<IntVector2> tries;
-        for(unsigned x=2; x<11; ++x)
+        for(unsigned x=2; x<=11; ++x)
         {
-            for(unsigned y=2; y<11; ++y)
+            for(unsigned y=2; y<=11; ++y)
                 tries.push_back(IntVector2((1u << x), (1u << y)));
         }
 
