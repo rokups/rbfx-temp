@@ -62,7 +62,7 @@ void Constraint2D::OnSetEnabled()
 
 void Constraint2D::CreateJoint()
 {
-    if (joint_)
+    if (joint_ || !IsEnabledEffective())
         return;
 
     b2JointDef* jointDef = GetJointDef();

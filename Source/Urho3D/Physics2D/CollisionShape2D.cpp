@@ -172,7 +172,8 @@ void CollisionShape2D::SetRestitution(float restitution)
 
 void CollisionShape2D::CreateFixture()
 {
-    if (fixture_)
+    // A shape without a node is never enabled
+    if (fixture_ || !IsEnabledEffective())
         return;
 
     if (!fixtureDef_.shape)
