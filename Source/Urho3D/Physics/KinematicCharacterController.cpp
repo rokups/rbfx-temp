@@ -327,6 +327,10 @@ void KinematicCharacterController::AddKinematicToWorld()
 
 void KinematicCharacterController::ApplySettings(bool readdToWorld)
 {
+    // The controller does not exist before the component is enabled in a scene. It takes the members then.
+    if (!kinematicController_)
+        return;
+
     kinematicController_->setGravity(ToBtVector3(gravity_));
     kinematicController_->setLinearDamping(linearDamping_);
     kinematicController_->setAngularDamping(angularDamping_);
@@ -453,7 +457,8 @@ void KinematicCharacterController::SetLinearDamping(float linearDamping)
     if (linearDamping != linearDamping_)
     {
         linearDamping_ = linearDamping;
-        kinematicController_->setLinearDamping(linearDamping_);
+        if (kinematicController_)
+            kinematicController_->setLinearDamping(linearDamping_);
     }
 }
 
@@ -462,7 +467,8 @@ void KinematicCharacterController::SetAngularDamping(float angularDamping)
     if (angularDamping != angularDamping_)
     {
         angularDamping_ = angularDamping;
-        kinematicController_->setAngularDamping(angularDamping_);
+        if (kinematicController_)
+            kinematicController_->setAngularDamping(angularDamping_);
     }
 }
 
@@ -471,7 +477,8 @@ void KinematicCharacterController::SetGravity(const Vector3 &gravity)
     if (gravity != gravity_)
     {
         gravity_ = gravity;
-        kinematicController_->setGravity(ToBtVector3(gravity_));
+        if (kinematicController_)
+            kinematicController_->setGravity(ToBtVector3(gravity_));
     }
 }
 
@@ -518,7 +525,8 @@ void KinematicCharacterController::SetStepHeight(float stepHeight)
     if (stepHeight != stepHeight_)
     {
         stepHeight_ = stepHeight;
-        kinematicController_->setStepHeight(stepHeight_);
+        if (kinematicController_)
+            kinematicController_->setStepHeight(stepHeight_);
     }
 }
 
@@ -527,7 +535,8 @@ void KinematicCharacterController::SetMaxJumpHeight(float maxJumpHeight)
     if (maxJumpHeight != maxJumpHeight_)
     {
         maxJumpHeight_ =  maxJumpHeight;
-        kinematicController_->setMaxJumpHeight(maxJumpHeight_);
+        if (kinematicController_)
+            kinematicController_->setMaxJumpHeight(maxJumpHeight_);
     }
 }
 
@@ -536,7 +545,8 @@ void KinematicCharacterController::SetFallSpeed(float fallSpeed)
     if (fallSpeed != fallSpeed_)
     {
         fallSpeed_ = fallSpeed;
-        kinematicController_->setFallSpeed(fallSpeed_);
+        if (kinematicController_)
+            kinematicController_->setFallSpeed(fallSpeed_);
     }
 }
 
@@ -545,7 +555,8 @@ void KinematicCharacterController::SetJumpSpeed(float jumpSpeed)
     if (jumpSpeed != jumpSpeed_)
     {
         jumpSpeed_ = jumpSpeed;
-        kinematicController_->setJumpSpeed(jumpSpeed_);
+        if (kinematicController_)
+            kinematicController_->setJumpSpeed(jumpSpeed_);
     }
 }
 
@@ -554,58 +565,65 @@ void KinematicCharacterController::SetMaxSlope(float maxSlope)
     if (maxSlope != maxSlope_)
     {
         maxSlope_ = maxSlope;
-        kinematicController_->setMaxSlope(M_DEGTORAD * maxSlope_);
+        if (kinematicController_)
+            kinematicController_->setMaxSlope(M_DEGTORAD * maxSlope_);
     }
 }
 
 void KinematicCharacterController::SetWalkIncrement(const Vector3& walkDir)
 {
-    kinematicController_->setWalkDirection(ToBtVector3(walkDir));
+    if (kinematicController_)
+        kinematicController_->setWalkDirection(ToBtVector3(walkDir));
 }
 
 bool KinematicCharacterController::OnGround() const
 {
-    return kinematicController_->onGround();
+    return kinematicController_ && kinematicController_->onGround();
 }
 
 void KinematicCharacterController::Jump(const Vector3 &jump)
 {
-    kinematicController_->jump(ToBtVector3(jump));
+    if (kinematicController_)
+        kinematicController_->jump(ToBtVector3(jump));
 }
 
 bool KinematicCharacterController::CanJump() const
 {
-    return kinematicController_->canJump();
+    return kinematicController_ && kinematicController_->canJump();
 }
 
 void KinematicCharacterController::ApplyImpulse(const Vector3 &impulse)
 {
-	kinematicController_->applyImpulse(ToBtVector3(impulse));
+    if (kinematicController_)
+        kinematicController_->applyImpulse(ToBtVector3(impulse));
 }
 
 void KinematicCharacterController::SetAngularVelocity(const Vector3 &velocity)
 {
-	kinematicController_->setAngularVelocity(ToBtVector3(velocity));
+    if (kinematicController_)
+        kinematicController_->setAngularVelocity(ToBtVector3(velocity));
 }
 
 const Vector3 KinematicCharacterController::GetAngularVelocity() const
 {
-    return ToVector3(kinematicController_->getAngularVelocity());
+    return kinematicController_ ? ToVector3(kinematicController_->getAngularVelocity()) : Vector3::ZERO;
 }
 
 void KinematicCharacterController::SetLinearVelocity(const Vector3 &velocity)
 {
-	kinematicController_->setLinearVelocity(ToBtVector3(velocity));
+    if (kinematicController_)
+        kinematicController_->setLinearVelocity(ToBtVector3(velocity));
 }
 
 const Vector3 KinematicCharacterController::GetLinearVelocity() const
 {
-    return ToVector3(kinematicController_->getLinearVelocity());
+    return kinematicController_ ? ToVector3(kinematicController_->getLinearVelocity()) : Vector3::ZERO;
 }
 
 void KinematicCharacterController::DrawDebugGeometry()
 {
-    kinematicController_->debugDraw(physicsWorld_);
+    if (kinematicController_ && physicsWorld_)
+        kinematicController_->debugDraw(physicsWorld_);
 }
 
 }
