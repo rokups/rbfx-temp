@@ -47,7 +47,8 @@ void RenderMeshDrawable::UpdateBatches(const FrameInfo& frame)
         batches_[0].numWorldTransforms_ = transforms_.size();
     }
 
-    float scale = worldBoundingBox.Size().DotProduct(DOT_SCALE);
+    // The LOD level depends on the size of one mesh, not on the size of the whole cloud.
+    float scale = boundingBox_.Transformed(worldTransform).Size().DotProduct(DOT_SCALE);
     float newLodDistance = frame.camera_->GetLodDistance(distance_, scale, lodBias_);
 
     if (newLodDistance != lodDistance_)
@@ -57,6 +58,15 @@ void RenderMeshDrawable::UpdateBatches(const FrameInfo& frame)
     }
 }
 
+void RenderMeshDrawable::OnWorldBoundingBoxUpdate()
+{
+    worldBoundingBox_.Clear();
+    for (const Matrix3x4& transform : transforms_)
+        worldBoundingBox_.Merge(boundingBox_.Transformed(transform));
+
+    if (!worldBoundingBox_.Defined())
+        StaticModel::OnWorldBoundingBoxUpdate();
+}
 
 void RenderMeshInstance::Init(ParticleGraphNode* node, ParticleGraphLayerInstance* layer)
 {
@@ -99,6 +109,8 @@ RenderMeshInstance::~RenderMeshInstance()
 ea::vector<Matrix3x4>& RenderMeshInstance::Prepare(unsigned numParticles)
 {
     drawable_->transforms_.resize(numParticles);
+    // The bounding box is calculated later, when the transforms have their new values.
+    drawable_->MarkTransformsDirty();
     sceneNode_->SetWorldTransform(GetNode()->GetWorldTransform());
     // if (node_->material_ != drawable_->GetMaterial(0))
     //    drawable_->SetMaterial(node_->material_);

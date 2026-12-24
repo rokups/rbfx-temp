@@ -10,6 +10,7 @@
 #include <Urho3D/Particles/ParticleGraphLayer.h>
 #include <Urho3D/Particles/ParticleGraphLayerInstance.h>
 #include <Urho3D/Graphics/Material.h>
+#include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/Octree.h>
 #include <Urho3D/Graphics/OctreeQuery.h>
 #include <Urho3D/Resource/ResourceCache.h>
@@ -985,4 +986,41 @@ TEST_CASE("Disabled particle emitter has no drawables in the scene")
     disabledEmitter->SetEnabled(false);
     disabledEmitter->SetEffect(effect);
     CHECK(GetDrawables(scene).size() == 1);
+}
+
+TEST_CASE("Bounding box of mesh particles contains all particles")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto model = Tests::CreateSkinnedQuad_Model(context)->ExportModel(ModelViewExportFlag::None, "ParticleGraph/Quad.mdl");
+    context->GetSubsystem<ResourceCache>()->AddManualResource(model);
+    const BoundingBox modelBox = model->GetBoundingBox();
+
+    const auto effect = LoadEffect(context, "", "", GetAttributeNode(1, "pos", "Vector3") + R"(
+        <node id="2" name="Make"><in><pin name="translation" type="Vector3" node="1" pin="pos" />
+            <pin name="rotation" type="Quaternion" value="1 0 0 0" /><pin name="scale" type="Vector3" value="1 1 1" /></in>
+            <out><pin name="out" type="Matrix3x4" /></out></node>
+        <node id="3" name="RenderMesh"><properties><property name="Is Worldspace" type="Bool" value="true" />
+            <property name="Model" type="ResourceRef" value="Model;ParticleGraph/Quad.mdl" /></properties>
+            <in><pin name="transform" type="Matrix3x4" node="2" pin="out" /></in></node>)");
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    auto layer = emitter->GetLayer(0);
+    REQUIRE(GetDrawables(scene).size() == 1);
+    auto drawable = GetDrawables(scene)[0];
+
+    layer->EmitNewParticles(2);
+    for (const float distance : {100.0f, 200.0f})
+    {
+        layer->GetAttributeValues<Vector3>(0)[0] = {distance, 0.0f, 0.0f};
+        layer->GetAttributeValues<Vector3>(0)[1] = {0.0f, 0.0f, -distance};
+        emitter->Tick(0.1f);
+        const BoundingBox box = drawable->GetWorldBoundingBox();
+        CHECK(box.min_.Equals({modelBox.min_.x_, modelBox.min_.y_, modelBox.min_.z_ - distance}, 0.001f));
+        CHECK(box.max_.Equals({modelBox.max_.x_ + distance, modelBox.max_.y_, modelBox.max_.z_}, 0.001f));
+    }
+
+    emitter->RemoveAllParticles();
+    emitter->Tick(0.1f);
+    CHECK(drawable->GetWorldBoundingBox().Defined());
 }

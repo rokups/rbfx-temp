@@ -27,7 +27,14 @@ public:
     /// re-entrantly.
     void UpdateBatches(const FrameInfo& frame) override;
 
+    /// Mark the bounding box dirty after a change of the transforms.
+    void MarkTransformsDirty() { OnMarkedDirty(node_); }
+
     ea::vector<Matrix3x4> transforms_;
+
+protected:
+    /// Recalculate the world-space bounding box from all transforms.
+    void OnWorldBoundingBoxUpdate() override;
 };
 
 
