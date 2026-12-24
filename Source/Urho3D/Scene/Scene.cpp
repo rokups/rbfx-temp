@@ -225,6 +225,22 @@ bool IsNewJsonFormat(const JSONValue& root)
     return root.Contains("_id") || root.Contains("nodes");
 }
 
+/// Return whether the XML element can contain a scene.
+bool IsSceneXml(const XMLElement& root)
+{
+    const ea::string name = root.GetName();
+    if (name == SceneResource::GetXmlRootName())
+    {
+        // Other resources use the same root name. The root of an empty prefab has no content.
+        return root.HasAttribute("_id") || root.HasChild("attributes") || root.HasChild("components")
+            || root.HasChild("nodes") || root.HasChild("auxiliary") || root.GetChild().IsNull();
+    }
+
+    // Node::SaveXML can write into an element with any name, but it always writes the ID.
+    return name == "scene" || name == "node" || root.HasAttribute("id") || root.HasChild("component")
+        || root.HasChild("node");
+}
+
 }
 
 bool Scene::Load(Deserializer& source)
@@ -289,6 +305,12 @@ bool Scene::LoadXML(const XMLElement& source)
     URHO3D_PROFILE("LoadSceneXML");
 
     StopAsyncLoading();
+
+    if (!IsSceneXml(source))
+    {
+        URHO3D_LOGERROR("XML element '{}' is not a scene", source.GetName());
+        return false;
+    }
 
     if (source.GetName() == SceneResource::GetXmlRootName())
     {
@@ -455,6 +477,12 @@ bool Scene::LoadXML(Deserializer& source)
     if (!xml->Load(source))
         return false;
 
+    if (!IsSceneXml(xml->GetRoot()))
+    {
+        URHO3D_LOGERROR(source.GetName() + " is not a valid scene file");
+        return false;
+    }
+
     URHO3D_LOGINFO("Loading scene from " + source.GetName());
 
     Clear();
@@ -620,6 +648,12 @@ bool Scene::LoadAsyncXML(AbstractFilePtr file, LoadMode mode)
     SharedPtr<XMLFile> xml(MakeShared<XMLFile>(context_));
     if (!xml->Load(*file))
         return false;
+
+    if (mode > LOAD_RESOURCES_ONLY && !IsSceneXml(xml->GetRoot()))
+    {
+        URHO3D_LOGERROR(file->GetName() + " is not a valid scene file");
+        return false;
+    }
 
     if (xml->GetRoot().GetName() == SceneResource::GetXmlRootName())
     {

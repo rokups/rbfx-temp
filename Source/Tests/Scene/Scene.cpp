@@ -9,6 +9,7 @@
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/IO/MountedExternalMemory.h>
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/JSONFile.h>
 #include <Urho3D/Physics/PhysicsEvents.h>
@@ -83,24 +84,49 @@ TEST_CASE("Scene LoadXML from old XML")
     REQUIRE(1 == scene->GetNumChildren());
 }
 
-//TODO: Figure out how to make this test succeed
-//TEST_CASE("Scene LoadXML from incorrect XML returns false")
-//{
-//    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
-//    MemoryBuffer xml{R"(<unknown/>)"};
-//
-//    auto scene = MakeShared<Scene>(context);
-//    REQUIRE(!scene->LoadXML(xml));
-//}
-//
-//TEST_CASE("Scene LoadXML from incorrect resource returns false")
-//{
-//    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
-//    MemoryBuffer xml{R"(<resource><resource></resource></resource>)"};
-//
-//    auto scene = MakeShared<Scene>(context);
-//    REQUIRE(!scene->LoadXML(xml));
-//}
+TEST_CASE("Scene LoadXML from incorrect XML returns false")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const ea::string data = GENERATE("<unknown/>", "<material><technique name=\"a\"/></material>",
+        "<element><attribute name=\"Name\" value=\"a\"/></element>", "<resource><resource></resource></resource>");
+
+    // A wrong file does not remove the content of the scene
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateChild("Child");
+
+    MemoryBuffer xml{data};
+    CHECK_FALSE(scene->LoadXML(xml));
+    CHECK(scene->GetChild("Child"));
+
+    auto mountPoint = MakeShared<MountedExternalMemory>(context, "memory");
+    mountPoint->LinkMemory("wrong.xml", data);
+    CHECK_FALSE(scene->LoadAsyncXML(mountPoint->OpenFile(FileIdentifier{"memory", "wrong.xml"}, FILE_READ)));
+    CHECK(scene->GetChild("Child"));
+
+    XMLFile xmlFile(context);
+    REQUIRE(xmlFile.FromString(data));
+    CHECK_FALSE(scene->LoadXML(xmlFile.GetRoot()));
+    CHECK(scene->GetChild("Child"));
+}
+
+TEST_CASE("Scene LoadXML accepts each root that can contain a scene")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+
+    for (const char* data : {"<scene/>", "<node/>", "<level><node/></level>", "<resource/>",
+             "<resource><components/></resource>", "<resource><attributes/></resource>"})
+    {
+        MemoryBuffer xml{ea::string_view{data}};
+        CHECK(scene->LoadXML(xml));
+    }
+
+    // Node::SaveXML does not use the name of the element
+    XMLFile file(context);
+    XMLElement root = file.CreateRoot("level");
+    REQUIRE(scene->SaveXML(root));
+    CHECK(scene->LoadXML(root));
+}
 
 TEST_CASE("Attribute animation wrap mode is loaded from XML")
 {
