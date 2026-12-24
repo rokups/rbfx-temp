@@ -61,7 +61,6 @@ private:
     void HandleKeyUp(StringHash eventType, VariantMap& args);
 
     void UpdateLayout(float ratio);
-    void UpdateState(float timeStep, unsigned resourceCounter);
 
     // Is splash screen skippable.
     bool skippable_{true};
