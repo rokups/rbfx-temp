@@ -103,8 +103,6 @@ TEST_CASE("ResourceCache finishes ready resources behind unfinished ones")
 TEST_CASE("ResourceCache loads resources from memory")
 {
     const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
-    const auto vfs = context->GetSubsystem<VirtualFileSystem>();
-    vfs->SetWatching(true);
     const auto resourceCache = context->GetSubsystem<ResourceCache>();
     auto mountPoint = MakeShared<MountedExternalMemory>(context, "memory");
     const MountPointGuard mountPointGuard(mountPoint);
@@ -192,7 +190,6 @@ TEST_CASE("XML files with cyclic inheritance fail to load")
 TEST_CASE("Cube from one image reloads when the image changes")
 {
     const auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
-    context->GetSubsystem<VirtualFileSystem>()->SetWatching(true);
     const auto resourceCache = context->GetSubsystem<ResourceCache>();
     auto mountPoint = MakeShared<MountedExternalMemory>(context, "memory");
     const MountPointGuard mountPointGuard(mountPoint);
