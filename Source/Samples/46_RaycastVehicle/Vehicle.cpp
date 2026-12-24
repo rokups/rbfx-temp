@@ -236,8 +236,6 @@ void Vehicle2::PostUpdate(float timeStep)
             {
                 particleEmitter->SetEmitting(true);
             }
-            URHO3D_LOGDEBUG("GetWheelSkidInfoCumulative() = " + ea::to_string(wheel->GetSkidInfoCumulative()) + " "
-                + ea::to_string(vehicle->GetMaxSideSlipSpeed()));
             /* TODO: Add skid marks here */
         }
         else if (particleEmitter->IsEmitting())
