@@ -4,6 +4,9 @@
 
 #include "../Assets/DilateTextureTransformer.h"
 
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/TemporaryFile.h>
+#include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/Image.h>
 
 namespace Urho3D
@@ -14,8 +17,20 @@ namespace
 
 const StringVector defaultPatterns{R"(.+\.png)"};
 
-void DilateImage(Image* image, float alphaThreshold)
+/// Return bits per channel of a PNG file.
+unsigned GetBitDepth(Context* context, const ea::string& fileName)
 {
+    // IHDR is always the first chunk
+    File file(context, fileName);
+    file.Seek(24);
+    return file.ReadUByte();
+}
+
+/// Return whether the image is changed.
+bool DilateImage(Image* image, float alphaThreshold)
+{
+    const ByteVector oldData{image->GetData(), image->GetData() + image->GetWidth() * image->GetHeight() * image->GetComponents()};
+
     const int width = image->GetWidth();
     const int height = image->GetHeight();
     const int numPixels = width * height;
@@ -67,6 +82,8 @@ void DilateImage(Image* image, float alphaThreshold)
             }
         }
     }
+
+    return memcmp(oldData.data(), image->GetData(), oldData.size()) != 0;
 }
 
 } // namespace
@@ -120,9 +137,18 @@ bool DilateTextureTransformer::Execute(
         return false;
     }
 
-    DilateImage(image, alphaThreshold_);
+    // Image has 8 bits per channel, so the save would lose data of the source file
+    if (GetBitDepth(context_, input.inputFileName_) > 8)
+    {
+        URHO3D_LOGWARNING("Dilation is skipped for 16-bit image '{}'", input.resourceName_);
+        return true;
+    }
 
-    if (!image->SavePNG(input.inputFileName_))
+    if (!DilateImage(image, alphaThreshold_))
+        return true;
+
+    VectorBuffer buffer;
+    if (!image->Save(buffer) || !WriteFileThroughTemporary(context_, input.inputFileName_, buffer.GetBuffer()))
         return false;
 
     output.sourceModified_ = true;
