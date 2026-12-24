@@ -88,3 +88,104 @@ TEST_CASE("2D AABB query returns each body once")
     world->GetRigidBodies(results, Rect(-Vector2::ONE, Vector2::ONE));
     CHECK(results == ea::vector<RigidBody2D*>{body});
 }
+
+namespace
+{
+
+/// Record the contact events of a node.
+struct ContactLog
+{
+    ContactLog(Scene* scene, Node* node)
+    {
+        scene->SubscribeToEvent(node, E_NODEBEGINCONTACT2D, [this](VariantMap&) { events_ += "B"; });
+        scene->SubscribeToEvent(node, E_NODEENDCONTACT2D, [this](VariantMap&) { events_ += "E"; });
+    }
+
+    ea::string events_;
+};
+
+}
+
+TEST_CASE("2D contacts send begin and end events")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    CreateBox(scene, Vector2::ZERO, BT_STATIC);
+    RigidBody2D* body = CreateBox(scene, Vector2(0.0f, 0.9f));
+    ContactLog log(scene, body->GetNode());
+
+    scene->Update(1.0f / 60.0f);
+    CHECK(log.events_ == "B");
+
+    body->GetNode()->SetPosition2D(Vector2(0.0f, 5.0f));
+    scene->Update(1.0f / 60.0f);
+    CHECK(log.events_ == "BE");
+}
+
+TEST_CASE("Removed or disabled 2D bodies and shapes send end events")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* ground = CreateBox(scene, Vector2::ZERO, BT_STATIC);
+    RigidBody2D* body = CreateBox(scene, Vector2(0.0f, 0.9f));
+    ContactLog log(scene, body->GetNode());
+    scene->Update(1.0f / 60.0f);
+    REQUIRE(log.events_ == "B");
+
+    SECTION("disabled body")
+    {
+        ground->SetEnabled(false);
+        scene->Update(1.0f / 60.0f);
+        CHECK(log.events_ == "BE");
+        ground->SetEnabled(true);
+        // Box2D finds the contact of an activated body at the end of a step
+        scene->Update(1.0f / 60.0f);
+        scene->Update(1.0f / 60.0f);
+        CHECK(log.events_ == "BEB");
+    }
+    SECTION("removed node")
+    {
+        ground->GetNode()->Remove();
+        scene->Update(1.0f / 60.0f);
+        CHECK(log.events_ == "BE");
+    }
+    SECTION("removed shape")
+    {
+        ground->GetNode()->GetComponent<CollisionBox2D>()->Remove();
+        scene->Update(1.0f / 60.0f);
+        CHECK(log.events_ == "BE");
+    }
+}
+
+TEST_CASE("2D contact handler can remove and disable during the step")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* ground = CreateBox(scene, Vector2::ZERO, BT_STATIC);
+    RigidBody2D* body = CreateBox(scene, Vector2(0.0f, 0.9f));
+    WeakPtr<Node> groundNode(ground->GetNode());
+    ContactLog log(scene, body->GetNode());
+
+    int mode = 0;
+    scene->SubscribeToEvent(body->GetNode(), E_NODEUPDATECONTACT2D, [&](VariantMap&)
+    {
+        if (!groundNode)
+            return;
+        if (mode == 0)
+            groundNode->Remove();
+        else if (mode == 1)
+            groundNode->GetComponent<CollisionBox2D>()->Remove();
+        else
+            groundNode->SetEnabled(false);
+    });
+    for (int i : {0, 1, 2})
+    {
+        DYNAMIC_SECTION("mode " << i)
+        {
+            mode = i;
+            scene->Update(1.0f / 60.0f);
+            scene->Update(1.0f / 60.0f);
+            CHECK(log.events_ == "BE");
+        }
+    }
+}

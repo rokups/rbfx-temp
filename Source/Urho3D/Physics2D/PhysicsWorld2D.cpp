@@ -47,6 +47,9 @@ PhysicsWorld2D::PhysicsWorld2D(Context* context) :
 
 PhysicsWorld2D::~PhysicsWorld2D()
 {
+    // No events from the destruction of the world
+    world_->SetContactListener(nullptr);
+
     for (unsigned i = 0; i < rigidBodies_.size(); ++i)
         if (rigidBodies_[i])
             rigidBodies_[i]->ReleaseBody();
@@ -86,15 +89,41 @@ void PhysicsWorld2D::DrawDebugGeometry(DebugRenderer* debug, bool depthTest)
     }
 }
 
+namespace
+{
+
+/// Return whether both fixtures of the contact still belong to a shape.
+bool IsAttached(b2Contact* contact)
+{
+    return contact->GetFixtureA()->GetUserData() && contact->GetFixtureB()->GetUserData();
+}
+
+/// Return the object, or null if it is being destroyed and must not get a new reference.
+template <class T> T* IfAlive(T* object)
+{
+    return object && object->Refs() > 0 ? object : nullptr;
+}
+
+}
+
+void PhysicsWorld2D::DetachFixture(b2Fixture* fixture)
+{
+    for (b2ContactEdge* edge = fixture->GetBody()->GetContactList(); edge; edge = edge->next)
+    {
+        b2Contact* contact = edge->contact;
+        if (contact->IsTouching() && (contact->GetFixtureA() == fixture || contact->GetFixtureB() == fixture))
+            EndContact(contact);
+    }
+    fixture->SetUserData(nullptr);
+}
+
 void PhysicsWorld2D::BeginContact(b2Contact* contact)
 {
     // Only handle contact event while stepping the physics simulation
     if (!physicsStepping_)
         return;
 
-    b2Fixture* fixtureA = contact->GetFixtureA();
-    b2Fixture* fixtureB = contact->GetFixtureB();
-    if (!fixtureA || !fixtureB)
+    if (!IsAttached(contact))
         return;
 
     beginContactInfos_.push_back(ContactInfo(contact));
@@ -102,12 +131,8 @@ void PhysicsWorld2D::BeginContact(b2Contact* contact)
 
 void PhysicsWorld2D::EndContact(b2Contact* contact)
 {
-    if (!physicsStepping_)
-        return;
-
-    b2Fixture* fixtureA = contact->GetFixtureA();
-    b2Fixture* fixtureB = contact->GetFixtureB();
-    if (!fixtureA || !fixtureB)
+    // Also outside the step: a removed or disabled body ends its contacts
+    if (!IsAttached(contact))
         return;
 
     endContactInfos_.push_back(ContactInfo(contact));
@@ -115,9 +140,7 @@ void PhysicsWorld2D::EndContact(b2Contact* contact)
 
 void PhysicsWorld2D::PreSolve(b2Contact* contact, const b2Manifold* oldManifold)
 {
-    b2Fixture* fixtureA = contact->GetFixtureA();
-    b2Fixture* fixtureB = contact->GetFixtureB();
-    if (!fixtureA || !fixtureB)
+    if (!IsAttached(contact))
         return;
 
     ContactInfo contactInfo(contact);
@@ -271,6 +294,9 @@ void PhysicsWorld2D::Update(float timeStep)
         GetScene()->SendEvent(E_PHYSICSPREUPDATE, eventData);
         GetScene()->SendEvent(E_PHYSICSPRESTEP, eventData);
     }
+
+    // End events from before the step go out first, to keep the order of end and begin
+    SendEndContactEvents();
 
     physicsStepping_ = true;
     world_->Step(timeStep, velocityIterations_, positionIterations_);
@@ -465,7 +491,7 @@ public:
     float32 ReportFixture(b2Fixture* fixture, const b2Vec2& point, const b2Vec2& normal, float32 fraction) override
     {
         // Ignore sensor
-        if (fixture->IsSensor())
+        if (fixture->IsSensor() || !fixture->GetUserData())
             return true;
 
         if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
@@ -516,7 +542,7 @@ public:
     float32 ReportFixture(b2Fixture* fixture, const b2Vec2& point, const b2Vec2& normal, float32 fraction) override
     {
         // Ignore sensor
-        if (fixture->IsSensor())
+        if (fixture->IsSensor() || !fixture->GetUserData())
             return true;
 
         if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
@@ -572,7 +598,7 @@ public:
     bool ReportFixture(b2Fixture* fixture) override
     {
         // Ignore sensor
-        if (fixture->IsSensor())
+        if (fixture->IsSensor() || !fixture->GetUserData())
             return true;
 
         if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
@@ -644,7 +670,7 @@ public:
     bool ReportFixture(b2Fixture* fixture) override
     {
         // Ignore sensor
-        if (fixture->IsSensor())
+        if (fixture->IsSensor() || !fixture->GetUserData())
             return true;
 
         if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
@@ -780,9 +806,12 @@ void PhysicsWorld2D::SendEndContactEvents()
     VariantMap nodeEventData;
     eventData[P_WORLD] = this;
 
-    for (unsigned i = 0; i < endContactInfos_.size(); ++i)
+    // A handler can remove a body, which adds new end events
+    ea::vector<ContactInfo> contactInfos;
+    contactInfos.swap(endContactInfos_);
+
+    for (ContactInfo& contactInfo : contactInfos)
     {
-        ContactInfo& contactInfo = endContactInfos_[i];
         eventData[P_BODYA] = contactInfo.bodyA_;
         eventData[P_BODYB] = contactInfo.bodyB_;
         eventData[P_NODEA] = contactInfo.nodeA_;
@@ -817,8 +846,6 @@ void PhysicsWorld2D::SendEndContactEvents()
             contactInfo.nodeB_->SendEvent(E_NODEENDCONTACT2D, nodeEventData);
         }
     }
-
-    endContactInfos_.clear();
 }
 
 PhysicsWorld2D::ContactInfo::ContactInfo() = default;
@@ -827,12 +854,14 @@ PhysicsWorld2D::ContactInfo::ContactInfo(b2Contact* contact)
 {
     b2Fixture* fixtureA = contact->GetFixtureA();
     b2Fixture* fixtureB = contact->GetFixtureB();
-    bodyA_ = (RigidBody2D*)(fixtureA->GetBody()->GetUserData());
-    bodyB_ = (RigidBody2D*)(fixtureB->GetBody()->GetUserData());
-    nodeA_ = bodyA_->GetNode();
-    nodeB_ = bodyB_->GetNode();
-    shapeA_ = (CollisionShape2D*)fixtureA->GetUserData();
-    shapeB_ = (CollisionShape2D*)fixtureB->GetUserData();
+    auto* bodyA = (RigidBody2D*)(fixtureA->GetBody()->GetUserData());
+    auto* bodyB = (RigidBody2D*)(fixtureB->GetBody()->GetUserData());
+    bodyA_ = IfAlive(bodyA);
+    bodyB_ = IfAlive(bodyB);
+    nodeA_ = IfAlive(bodyA->GetNode());
+    nodeB_ = IfAlive(bodyB->GetNode());
+    shapeA_ = IfAlive((CollisionShape2D*)fixtureA->GetUserData());
+    shapeB_ = IfAlive((CollisionShape2D*)fixtureB->GetUserData());
 
     b2WorldManifold worldManifold;
     contact->GetWorldManifold(&worldManifold);

@@ -146,6 +146,9 @@ public:
     /// Run an operation after the current world step. Box2D locks the world during the step.
     void AddDelayedOperation(ea::function<void()> operation) { delayedOperations_.push_back(ea::move(operation)); }
 
+    /// Queue the end events of a fixture that leaves during the world step, and detach it from its shape.
+    void DetachFixture(b2Fixture* fixture);
+
     /// Perform a physics world raycast and return all hits.
     void Raycast(ea::vector<PhysicsRaycastResult2D>& results, const Vector2& startPoint, const Vector2& endPoint,
         unsigned collisionMask = M_MAX_UNSIGNED);

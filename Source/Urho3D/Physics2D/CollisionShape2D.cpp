@@ -212,6 +212,20 @@ void CollisionShape2D::CreateFixture()
     }
 }
 
+namespace
+{
+
+void DestroyFixtureKeepMass(b2Body* body, b2Fixture* fixture, bool useFixtureMass)
+{
+    b2MassData massData;
+    body->GetMassData(&massData);
+    body->DestroyFixture(fixture);
+    if (!useFixtureMass) // Workaround for resetting mass in DestroyFixture().
+        body->SetMassData(&massData);
+}
+
+}
+
 void CollisionShape2D::ReleaseFixture()
 {
     if (!fixture_)
@@ -224,11 +238,16 @@ void CollisionShape2D::ReleaseFixture()
     if (!body)
         return;
 
-    b2MassData massData;
-    body->GetMassData(&massData);
-    body->DestroyFixture(fixture_);
-    if (!rigidBody_->GetUseFixtureMass()) // Workaround for resetting mass in DestroyFixture().
-        body->SetMassData(&massData);
+    const bool useFixtureMass = rigidBody_->GetUseFixtureMass();
+    if (body->GetWorld()->IsLocked())
+    {
+        PhysicsWorld2D* physicsWorld = rigidBody_->GetPhysicsWorld();
+        physicsWorld->DetachFixture(fixture_);
+        physicsWorld->AddDelayedOperation(
+            [body, fixture = fixture_, useFixtureMass] { DestroyFixtureKeepMass(body, fixture, useFixtureMass); });
+    }
+    else
+        DestroyFixtureKeepMass(body, fixture_, useFixtureMass);
     fixture_ = nullptr;
 }
 
@@ -276,6 +295,13 @@ void CollisionShape2D::OnNodeSet(Node* previousNode, Node* currentNode)
             CreateFixture();
             rigidBody_->AddCollisionShape2D(this);
         }
+    }
+    else if (rigidBody_)
+    {
+        // Release now, so that a removed shape does not collide while something still holds it
+        rigidBody_->RemoveCollisionShape2D(this);
+        ReleaseFixture();
+        rigidBody_.Reset();
     }
 }
 

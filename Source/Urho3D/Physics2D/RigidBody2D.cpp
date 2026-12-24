@@ -78,7 +78,12 @@ void RigidBody2D::OnSetEnabled()
 
     bodyDef_.active = enabled;
 
-    if (body_)
+    if (!body_)
+        return;
+
+    if (body_->GetWorld()->IsLocked())
+        physicsWorld_->AddDelayedOperation([self = WeakPtr<RigidBody2D>(this)] { if (self) self->OnSetEnabled(); });
+    else
         body_->SetActive(enabled);
 }
 
@@ -372,7 +377,14 @@ void RigidBody2D::ReleaseBody()
             collisionShapes_[i]->ReleaseFixture();
     }
 
-    physicsWorld_->GetWorld()->DestroyBody(body_);
+    b2World* world = physicsWorld_->GetWorld();
+    if (world->IsLocked())
+    {
+        body_->SetUserData(nullptr);
+        physicsWorld_->AddDelayedOperation([world, body = body_] { world->DestroyBody(body); });
+    }
+    else
+        world->DestroyBody(body_);
     body_ = nullptr;
 }
 
