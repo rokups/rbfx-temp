@@ -332,3 +332,38 @@ TEST_CASE("Undo merges the transforms of one frame")
     move(b, Vector3::RIGHT);
     CHECK_FALSE(undoManager->CanRedo());
 }
+
+TEST_CASE("Undo does not merge edits of different components and nodes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto undoManager = MakeShared<UndoManager>(context);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Node");
+    Light* lights[]{node->CreateComponent<Light>(), node->CreateComponent<Light>()};
+
+    for (Light* light : lights)
+    {
+        light->SetRange(10.0f);
+        const PackedComponentData oldData{light};
+        light->SetRange(20.0f);
+        undoManager->PushAction(MakeShared<ChangeComponentAction>(scene, oldData, light));
+    }
+    REQUIRE(undoManager->Undo());
+    CHECK(lights[0]->GetRange() == 10.0f);
+    CHECK(lights[1]->GetRange() == 10.0f);
+    REQUIRE(undoManager->Redo());
+    CHECK(lights[0]->GetRange() == 20.0f);
+    CHECK(lights[1]->GetRange() == 20.0f);
+
+    undoManager->NewFrame();
+    const unsigned nodeIds[]{scene->CreateChild("A")->GetID(), scene->CreateChild("B")->GetID()};
+    for (const unsigned nodeId : nodeIds)
+    {
+        const PackedNodeData oldData{scene->GetNode(nodeId)};
+        scene->GetNode(nodeId)->Remove();
+        undoManager->PushAction(MakeShared<ChangeNodeSubtreeAction>(scene, oldData, nullptr));
+    }
+    REQUIRE(undoManager->Undo());
+    CHECK(scene->GetNode(nodeIds[0]));
+    CHECK(scene->GetNode(nodeIds[1]));
+}
