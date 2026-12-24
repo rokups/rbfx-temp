@@ -72,6 +72,7 @@ public:
 TEST_CASE("Custom attributes tweening")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    if (!context->IsReflected<CustomAttributeTestObject>())
         CustomAttributeTestObject::RegisterObject(context);
     auto actionManager = context->GetSubsystem<ActionManager>();
     auto obj = MakeShared<CustomAttributeTestObject>(context);
@@ -721,4 +722,32 @@ TEST_CASE("Composite actions accept an inner action that cannot run")
         CHECK(node->GetPosition().Equals(Vector3(10, 0, 0)));
         CHECK(actionManager->GetNumActions(node) == 1);
     }
+}
+
+TEST_CASE("Reversed actions keep the attribute name")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    if (!context->IsReflected<CustomAttributeTestObject>())
+        CustomAttributeTestObject::RegisterObject(context);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto object = MakeShared<CustomAttributeTestObject>(context);
+
+    const auto runReversed = [&](ActionBuilder& builder)
+    {
+        actionManager->AddAction(builder.Build()->Reverse(), object);
+        actionManager->Update(0.0f);
+        actionManager->Update(2.0f);
+        CHECK(actionManager->GetNumActions(object) == 0);
+    };
+
+    runReversed(ActionBuilder(context).MoveBy(1.0f, Vector3(1, 2, 3), "MoveVec3"));
+    CHECK(object->moveVec3_.Equals(Vector3(-1, -2, -3)));
+    runReversed(ActionBuilder(context).MoveByQuadratic(1.0f, Vector3::ZERO, Vector3(-1, -2, -3), "MoveVec3"));
+    CHECK(object->moveVec3_.Equals(Vector3::ZERO));
+    runReversed(ActionBuilder(context).JumpBy(Vector3(1, 2, 3), "JumpVec3"));
+    CHECK(object->jumpVec3_.Equals(Vector3(-1, -2, -3)));
+    runReversed(ActionBuilder(context).ScaleBy(1.0f, Vector3(2, 4, 8), "ScaleVec3"));
+    CHECK(object->scaleVec3_.Equals(Vector3(0.5f, 0.25f, 0.125f)));
+    runReversed(ActionBuilder(context).RotateBy(1.0f, Quaternion(90, Vector3::UP), "Rotate"));
+    CHECK(object->rotate_.Equals(Quaternion(-90, Vector3::UP)));
 }

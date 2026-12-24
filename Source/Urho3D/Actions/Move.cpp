@@ -390,6 +390,7 @@ SharedPtr<FiniteTimeAction> MoveBy::Reverse() const
 {
     auto result = MakeShared<MoveBy>(context_);
     result->SetDuration(GetDuration());
+    result->SetAttributeName(GetAttributeName());
     result->SetPositionDelta(-delta_);
     return result;
 }
@@ -435,6 +436,7 @@ SharedPtr<FiniteTimeAction> MoveByQuadratic::Reverse() const
 {
     auto result = MakeShared<MoveByQuadratic>(context_);
     result->SetDuration(GetDuration());
+    result->SetAttributeName(GetAttributeName());
     result->SetPositionDelta(-GetPositionDelta());
     result->SetControlDelta(-GetControlDelta());
     return result;
@@ -477,6 +479,7 @@ SharedPtr<FiniteTimeAction> JumpBy::Reverse() const
 {
     auto result = MakeShared<JumpBy>(context_);
     result->SetDuration(GetDuration());
+    result->SetAttributeName(GetAttributeName());
     result->SetPositionDelta(-delta_);
     return result;
 }
@@ -519,6 +522,7 @@ SharedPtr<FiniteTimeAction> ScaleBy::Reverse() const
 {
     auto result = MakeShared<ScaleBy>(context_);
     result->SetDuration(GetDuration());
+    result->SetAttributeName(GetAttributeName());
     result->SetScaleDelta(Vector3(1.0f / delta_.x_, 1.0f / delta_.y_, 1.0f / delta_.z_));
     return result;
 }
@@ -589,6 +593,7 @@ SharedPtr<FiniteTimeAction> RotateBy::Reverse() const
 {
     auto result = MakeShared<RotateBy>(context_);
     result->SetDuration(GetDuration());
+    result->SetAttributeName(GetAttributeName());
     result->SetRotationDelta(delta_.Inverse());
     return result;
 }
