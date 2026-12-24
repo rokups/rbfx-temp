@@ -18,6 +18,7 @@ ea::string Dump(const FileSystemEntry& entry)
     for (const FileSystemEntry& child : entry.children_)
     {
         CHECK(child.parent_ == &entry);
+        CHECK(entry.FindChild(child.localName_) == &child);
         result += Dump(child);
     }
     return result + ")";
@@ -72,6 +73,7 @@ TEST_CASE("File system reflection updates the changed entries like a full scan")
     CHECK(Dump(reflection->GetRoot()) == Dump(expected->GetRoot()));
     CHECK(reflection->FindEntry("New/File.txt"));
     CHECK_FALSE(reflection->FindEntry("Old/File.txt"));
+    CHECK_FALSE(reflection->GetRoot().FindChild("Old"));
     CHECK(updated.contains("Shadow.txt"));
     CHECK(updated.contains("New/File.txt"));
     CHECK(updated.contains("Added/Sub/File.txt"));

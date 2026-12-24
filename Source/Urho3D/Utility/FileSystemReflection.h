@@ -55,15 +55,7 @@ struct URHO3D_API FileSystemEntry
         }
     }
 
-    const FileSystemEntry* FindChild(const ea::string& name) const
-    {
-        for (const FileSystemEntry& child : children_)
-        {
-            if (child.localName_ == name)
-                return &child;
-        }
-        return nullptr;
-    }
+    const FileSystemEntry* FindChild(const ea::string& name) const;
 };
 
 /// Utility class that watches all files in ResourceCache.

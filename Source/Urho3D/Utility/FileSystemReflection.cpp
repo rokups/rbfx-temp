@@ -51,6 +51,15 @@ bool FileSystemEntry::CompareDirectoriesFirst(const FileSystemEntry& lhs, const 
     return ComparePathDirectoriesFirst(lhs.resourceName_, rhs.resourceName_);
 }
 
+const FileSystemEntry* FileSystemEntry::FindChild(const ea::string& name) const
+{
+    // The reflection keeps children sorted
+    const auto iter = ea::lower_bound(children_.begin(), children_.end(), name,
+        [](const FileSystemEntry& child, const ea::string& name)
+    { return ComparePathDirectoriesFirst(child.localName_, name); });
+    return iter != children_.end() && iter->localName_ == name ? &*iter : nullptr;
+}
+
 FileSystemReflection::FileSystemReflection(Context* context, const StringVector& directories)
     : Object(context)
     , directories_(directories)
