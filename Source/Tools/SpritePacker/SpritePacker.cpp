@@ -149,7 +149,7 @@ void Run(ea::vector<ea::string>& arguments)
     if (inputFiles.size() < 2)
         ErrorExit("An input and output file must be specified.");
 
-    if (frameWidth ^ frameHeight)
+    if ((frameWidth == 0) != (frameHeight == 0))
         ErrorExit("Both frameHeight and frameWidth must be omitted or specified.");
 
     // take last input file as output
