@@ -1210,3 +1210,9 @@ TEST_CASE("Particle graph node accepts its pins in any order")
     REQUIRE(layer->GetNumActiveParticles() == 1);
     CHECK(layer->GetAttributeValues<float>(0)[0] == 3.0f);
 }
+
+TEST_CASE("Particle layer limits the duration from a file")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    CHECK(LoadEffect(context, "", "", "", "duration=\"0\"")->GetLayer(0)->GetDuration() > 0.0f);
+}

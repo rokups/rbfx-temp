@@ -363,6 +363,7 @@ void ParticleGraphLayer::SerializeInBlock(Archive& archive)
 
     if (archive.IsInput())
     {
+        SetDuration(duration_);
         Commit();
     }
 }
