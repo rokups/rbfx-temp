@@ -671,3 +671,30 @@ TEST_CASE("Repeat count is serialized")
     REQUIRE(oldAction);
     CHECK(oldAction->GetTimes() == 1);
 }
+
+TEST_CASE("Parallel action list can grow and shrink")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto* emptyAction = context->GetSubsystem<ActionManager>()->GetEmptyAction();
+    const auto first = ActionBuilder(context).DelayTime(1.0f).Build();
+    const auto second = ActionBuilder(context).DelayTime(2.0f).Build();
+
+    const auto parallel = MakeShared<Actions::Parallel>(context);
+    parallel->SetAction(5, first);
+    REQUIRE(parallel->GetNumActions() == 6);
+    CHECK(parallel->GetAction(0) == emptyAction);
+    CHECK(parallel->GetAction(4) == emptyAction);
+    CHECK(parallel->GetAction(5) == first);
+
+    parallel->SetAction(0, second);
+    CHECK(parallel->GetNumActions() == 6);
+    CHECK(parallel->GetAction(0) == second);
+    CHECK(parallel->GetDuration() == 2.0f);
+
+    parallel->SetNumActions(8);
+    CHECK(parallel->GetNumActions() == 8);
+    CHECK(parallel->GetAction(7) == emptyAction);
+    parallel->SetNumActions(1);
+    CHECK(parallel->GetNumActions() == 1);
+    CHECK(parallel->GetAction(0) == second);
+}

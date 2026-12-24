@@ -85,24 +85,14 @@ Parallel::Parallel(Context* context)
 /// Set number of actions.
 void Parallel::SetNumActions(unsigned num)
 {
-    if (num < actions_.size())
-        actions_.resize(num);
-    else
-        SetAction(num, nullptr);
+    actions_.resize(num, SharedPtr<FiniteTimeAction>(GetOrDefault(nullptr)));
 }
 
 /// Get action by index.
 void Parallel::SetAction(unsigned index, FiniteTimeAction* action)
 {
-    if (index < actions_.size())
-    {
-        actions_.reserve(index + 1);
-        auto empty = GetOrDefault(nullptr);
-        while (index < actions_.size())
-        {
-            actions_[index] = empty;
-        }
-    }
+    if (index >= actions_.size())
+        SetNumActions(index + 1);
     actions_[index] = GetOrDefault(action);
 }
 
