@@ -39,3 +39,26 @@ TEST_CASE("Text selection with the default length goes to the end of the text")
     CHECK(text->GetSelectionStart() == 5);
     CHECK(text->GetSelectionLength() == 3);
 }
+
+TEST_CASE("Text draws all glyphs after a reload of a face with more than one texture")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedGraphics graphics(context);
+
+    auto ui = context->GetSubsystem<UI>();
+    const int maxTextureSize = ui->GetMaxFontTextureSize();
+    ui->SetMaxFontTextureSize(128);
+
+    auto font = Tests::LoadFont(context, "Fonts/NotoSans-Condensed.ttf");
+    auto text = MakeShared<Text>(context);
+    text->SetFont(font, 20.0f);
+    text->SetText("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
+    font->ReleaseFaces();
+
+    ea::vector<UIBatch> batches;
+    ea::vector<float> vertexData;
+    text->GetBatches(batches, vertexData, IntRect::ZERO);
+    CHECK(vertexData.size() == text->GetNumChars() * 6 * UI_VERTEX_SIZE);
+
+    ui->SetMaxFontTextureSize(maxTextureSize);
+}

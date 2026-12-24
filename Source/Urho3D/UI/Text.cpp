@@ -695,6 +695,9 @@ void Text::UpdateCharLocations()
             if (glyph)
             {
                 // Store glyph's location for rendering. Verify that glyph page is valid
+                // A new face with mutable glyphs can add a texture page in this loop
+                if (glyph->page_ >= pageGlyphLocations_.size() && glyph->page_ < face->GetTextures().size())
+                    pageGlyphLocations_.resize(face->GetTextures().size());
                 if (glyph->page_ < pageGlyphLocations_.size())
                     pageGlyphLocations_[glyph->page_].push_back(GlyphLocation(x, y, glyph));
                 x += glyph->advanceX_;
