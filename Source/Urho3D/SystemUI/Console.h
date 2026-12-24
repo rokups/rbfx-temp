@@ -99,9 +99,9 @@ private:
     /// Last used command interpreter.
     int currentInterpreter_ = 0;
     /// Command history.
-    ea::ring_buffer<LogEntry> history_{2000};
+    ea::ring_buffer<LogEntry> history_;
     /// Command history maximum rows.
-    unsigned historyRows_ = 512;
+    unsigned historyRows_ = 2000;
     /// Is console window open.
     bool isOpen_ = false;
     /// Input box buffer.

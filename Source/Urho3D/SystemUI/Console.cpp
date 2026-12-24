@@ -71,8 +71,8 @@ void Console::Toggle()
 void Console::SetNumHistoryRows(unsigned rows)
 {
     historyRows_ = rows;
-    if (history_.size() > rows)
-        history_.resize(rows);
+    // A smaller capacity drops the oldest rows
+    history_.set_capacity(rows);
 }
 
 void Console::SetConsoleHeight(unsigned height)
@@ -329,8 +329,6 @@ void Console::RenderContent()
             {
                 // Store to history, then clear the lineedit
                 URHO3D_LOGINFOF("> %s", line.c_str());
-                if (history_.size() > historyRows_)
-                    history_.pop_front();
                 ScrollToEnd();
                 inputBuffer_[0] = 0;
 

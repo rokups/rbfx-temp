@@ -43,3 +43,32 @@ TEST_CASE_METHOD(ConsoleFixture, "Console without interpreters returns an empty 
     auto console = MakeShared<Console>(context_);
     CHECK(console->GetCommandInterpreter().empty());
 }
+
+TEST_CASE_METHOD(ConsoleFixture, "Console history keeps the newest rows up to the set count")
+{
+    auto console = MakeShared<Console>(context_);
+    const auto log = [&](const ea::string& logger)
+    {
+        using namespace LogMessage;
+        VariantMap& args = console->GetEventDataMap();
+        args[P_LEVEL] = LOG_INFO;
+        args[P_LOGGER] = logger;
+        args[P_MESSAGE] = "message";
+        console->SendEvent(E_LOGMESSAGE, args);
+    };
+    const auto hasLogger = [&](const ea::string& logger) { return console->GetLoggers().contains(logger); };
+
+    console->Clear();
+    log("a");
+    log("b");
+    console->SetNumHistoryRows(1);
+    CHECK_FALSE(hasLogger("a"));
+    CHECK(hasLogger("b"));
+
+    log("c");
+    CHECK(console->GetLoggers() == StringVector{"c"});
+
+    console->SetNumHistoryRows(0);
+    log("d");
+    CHECK(console->GetLoggers().empty());
+}
