@@ -18,6 +18,7 @@
 #endif
 #include <Urho3D/UI/Font.h>
 #include <Urho3D/UI/Button.h>
+#include <Urho3D/UI/LineEdit.h>
 #include <Urho3D/UI/ListView.h>
 #include <Urho3D/UI/Text.h>
 #include <Urho3D/UI/UI.h>
@@ -506,6 +507,18 @@ void SamplesManager::OnButtonPress(VariantMap& args)
     }
 }
 
+#if URHO3D_RMLUI
+static bool IsTextInputFocused(Context* context)
+{
+#if URHO3D_SYSTEMUI
+    if (ui::GetIO().WantTextInput)
+        return true;
+#endif
+    UIElement* element = context->GetSubsystem<UI>()->GetFocusElement();
+    return (element && element->IsInstanceOf<LineEdit>()) || context->GetSubsystem<RmlUI>()->IsInputCaptured();
+}
+#endif
+
 void SamplesManager::OnKeyPress(VariantMap& args)
 {
     using namespace KeyUp;
@@ -519,7 +532,7 @@ void SamplesManager::OnKeyPress(VariantMap& args)
         isClosing_ = true;
 
 #if URHO3D_RMLUI
-    if (key == KEY_I)
+    if (key == KEY_I && !IsTextInputFocused(context_))
     {
         auto* renderer = GetSubsystem<Renderer>();
         auto* input = GetSubsystem<Input>();
