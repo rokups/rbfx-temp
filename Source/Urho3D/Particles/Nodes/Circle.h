@@ -61,7 +61,7 @@ protected:
     float radiusThickness_{};
     Vector3 translation_{};
     Quaternion rotation_{};
-    Vector3 scale_{};
+    Vector3 scale_{Vector3::ONE};
 };
 
 } // namespace ParticleGraphNodes

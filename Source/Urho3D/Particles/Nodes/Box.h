@@ -60,7 +60,7 @@ protected:
     Vector3 boxThickness_{};
     Vector3 translation_{};
     Quaternion rotation_{};
-    Vector3 scale_{};
+    Vector3 scale_{Vector3::ONE};
     int from_{};
 };
 

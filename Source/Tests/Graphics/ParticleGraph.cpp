@@ -752,3 +752,15 @@ TEST_CASE("Box uses the thickness for the surface and the edges")
         CHECK(distance < 0.8f);
     }
 }
+
+TEST_CASE("Particle shape nodes have the scale of one by default")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const ea::string shape = GENERATE("Box", "Circle", "Cone", "Sphere", "Hemisphere");
+    const auto positions = EmitFromShape(context, shape, shape == "Box" ? R"(<property name="From" type="Int" value="2" />)"
+        : shape == "Circle" ? R"(<property name="Radius" type="Float" value="1" />)"
+        : R"(<property name="Radius" type="Float" value="1" /><property name="From" type="Int" value="2" />)");
+    for (const Vector3& position : positions)
+        REQUIRE(position.Length() > 0.999f);
+}
