@@ -471,7 +471,7 @@ bool FontFaceFreeType::LoadCharGlyph(unsigned charCode, Image* image)
         else
         {
             fontGlyph.page_ = textures_.size() - 1;
-            dest = new unsigned char[fontGlyph.texWidth_ * fontGlyph.texHeight_];
+            dest = new unsigned char[fontGlyph.texWidth_ * fontGlyph.texHeight_]();
             pitch = (unsigned)fontGlyph.texWidth_;
         }
 
