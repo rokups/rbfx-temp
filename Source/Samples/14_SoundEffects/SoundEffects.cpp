@@ -358,10 +358,11 @@ void SoundEffects::HandleStopMicRecord(StringHash eventType, VariantMap& eventDa
         // Component will automatically remove itself when the sound finished playing
         soundSource->SetAutoRemoveMode(REMOVE_COMPONENT);
 
-        SharedPtr<Sound> snd(new Sound(GetContext()));
+        micStream_->SetStopAtEnd(true);
         soundSource->Play(micStream_);
         soundSource->SetGain(1.0f);
         soundSource->SetPanning(0.0f);
         soundSource->SetReach(0.0f);
+        micStream_ = nullptr;
     }
 }
