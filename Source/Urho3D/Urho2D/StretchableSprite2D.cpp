@@ -149,11 +149,14 @@ void StretchableSprite2D::UpdateSourceBatches()
      scaled, maintaining their relative size. The same principle applies for
      Y scaling (but with lines rather than columns). */
 
-    if (!sourceBatchesDirty_ || !sprite_ || (!useTextureRect_ && !sprite_->GetTextureRectangle(textureRect_, flipX_, flipY_)))
+    if (!sourceBatchesDirty_)
         return;
 
     ea::vector<Vertex2D>& vertices = sourceBatches_[0].vertices_;
     vertices.clear();
+
+    if (!sprite_ || (!useTextureRect_ && !sprite_->GetTextureRectangle(textureRect_, flipX_, flipY_)))
+        return;
 
     auto effectiveBorder = calcEffectiveBorder(border_, drawRect_.Size());
 

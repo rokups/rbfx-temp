@@ -219,7 +219,8 @@ Material* StaticSprite2D::GetCustomMaterial() const
 void StaticSprite2D::SetSpriteAttr(const ResourceRef& value)
 {
     Sprite2D* sprite = Sprite2D::LoadFromResourceRef(this, value);
-    if (sprite)
+    // An empty name clears the sprite. A failed load keeps the old one.
+    if (sprite || value.name_.empty())
         SetSprite(sprite);
 }
 

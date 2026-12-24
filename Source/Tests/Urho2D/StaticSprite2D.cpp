@@ -60,3 +60,15 @@ TEST_CASE("Flip of StaticSprite2D moves a custom hot spot")
 
     CHECK(sprite->GetSourceBatches()[0].vertices_[0].position_.Equals(Vector3(-0.32f, 0.0f, 0.0f)));
 }
+
+TEST_CASE("Empty Sprite attribute clears the sprite")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto sprite = CreateSprite(scene);
+
+    sprite->SetAttribute("Sprite", ResourceRef(Sprite2D::GetTypeStatic()));
+
+    CHECK_FALSE(sprite->GetSprite());
+    CHECK(sprite->GetSourceBatches()[0].vertices_.empty());
+}
