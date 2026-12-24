@@ -78,3 +78,25 @@ TEST_CASE("Disabled and detached 2D shapes and joints stay inactive")
     detached->SetSize(Vector2(2.0f, 2.0f));
     CHECK(!detached->GetFixture());
 }
+
+TEST_CASE("Negative node scale mirrors 2D box and circle shapes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    node->CreateComponent<RigidBody2D>();
+    auto box = node->CreateComponent<CollisionBox2D>();
+    box->SetSize(Vector2::ONE);
+    box->SetCenter(Vector2(1.0f, 2.0f));
+    auto circle = node->CreateComponent<CollisionCircle2D>();
+    circle->SetCenter(Vector2(1.0f, 2.0f));
+    node->SetScale(Vector3(-1.0f, 1.0f, 1.0f));
+
+    const auto circleShape = static_cast<const b2CircleShape*>(circle->GetFixture()->GetShape());
+    CHECK(circleShape->m_radius == Catch::Approx(circle->GetRadius()));
+    CHECK(circleShape->m_p.x == Catch::Approx(-1.0f));
+    CHECK(circleShape->m_p.y == Catch::Approx(2.0f));
+
+    // A point inside the box is inside only if the normals point outwards
+    CHECK(box->GetFixture()->TestPoint(b2Vec2(-1.0f, 2.0f)));
+}

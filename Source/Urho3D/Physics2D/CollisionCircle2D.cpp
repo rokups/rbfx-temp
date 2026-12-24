@@ -71,10 +71,9 @@ void CollisionCircle2D::RecreateFixture()
 {
     ReleaseFixture();
 
-    // Only use scale in x axis for circle
-    float worldScale = cachedWorldScale_.x_;
-    circleShape_.m_radius = radius_ * worldScale;
-    circleShape_.m_p = ToB2Vec2(center_ * worldScale);
+    // Only use scale in x axis for circle radius
+    circleShape_.m_radius = radius_ * Abs(cachedWorldScale_.x_);
+    circleShape_.m_p = ToB2Vec2(center_ * Vector2(cachedWorldScale_.x_, cachedWorldScale_.y_));
 
     CreateFixture();
 }

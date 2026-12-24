@@ -92,14 +92,16 @@ void CollisionBox2D::RecreateFixture()
 
     float worldScaleX = cachedWorldScale_.x_;
     float worldScaleY = cachedWorldScale_.y_;
-    float halfWidth = size_.x_ * 0.5f * worldScaleX;
-    float halfHeight = size_.y_ * 0.5f * worldScaleY;
+    float halfWidth = size_.x_ * 0.5f * Abs(worldScaleX);
+    float halfHeight = size_.y_ * 0.5f * Abs(worldScaleY);
     Vector2 scaledCenter = center_ * Vector2(worldScaleX, worldScaleY);
+    // A mirrored box turns the other way
+    const float angle = worldScaleX * worldScaleY < 0.0f ? -angle_ : angle_;
 
-    if (scaledCenter == Vector2::ZERO && angle_ == 0.0f)
+    if (scaledCenter == Vector2::ZERO && angle == 0.0f)
         boxShape_.SetAsBox(halfWidth, halfHeight);
     else
-        boxShape_.SetAsBox(halfWidth, halfHeight, ToB2Vec2(scaledCenter), angle_ * M_DEGTORAD);
+        boxShape_.SetAsBox(halfWidth, halfHeight, ToB2Vec2(scaledCenter), angle * M_DEGTORAD);
 
     CreateFixture();
 }
