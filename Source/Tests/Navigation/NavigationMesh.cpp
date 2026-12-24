@@ -177,4 +177,23 @@ TEMPLATE_TEST_CASE("Tile functions work on a cleared navigation mesh", "", Navig
     mesh->RemoveAllTiles();
 }
 
+TEMPLATE_TEST_CASE("Short tile data is rejected", "", NavigationMesh, DynamicNavigationMesh)
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<TestType>(scene);
+    REQUIRE(mesh->Rebuild());
+    auto tile = mesh->GetTileData({0, 0});
+    mesh->RemoveTile({0, 0});
+
+    // Less data than the size says
+    auto truncated = tile;
+    truncated.resize(truncated.size() / 2);
+    CHECK_FALSE(mesh->AddTile(truncated));
+
+    // Size which does not hold a header
+    CHECK_FALSE(mesh->AddTile({4, 0, 0, 0, 1, 2, 3, 4}));
+    CHECK(mesh->AddTile(tile));
+}
+
 #endif

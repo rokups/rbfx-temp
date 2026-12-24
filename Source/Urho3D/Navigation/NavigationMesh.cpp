@@ -539,7 +539,7 @@ void NavigationMesh::OffsetTileData(ByteSpan tileData, const IntVector3& delta)
 
     MemoryBuffer buffer(tileData.data(), static_cast<unsigned>(tileData.size()));
     auto meshTile = ReadDetourBuffer(buffer);
-    if (!meshTile)
+    if (!meshTile || !IsValidNavMeshTile(meshTile.ToByteSpan()))
         return;
 
     OffsetMeshTile(meshTile.ToByteSpan(), tileOffset->first, tileOffset->second);
@@ -1254,9 +1254,9 @@ void NavigationMesh::AddTriMeshGeometry(
 bool NavigationMesh::ReadTile(Deserializer& source, bool silent)
 {
     auto buffer = ReadDetourBuffer(source);
-    if (!buffer)
+    if (!buffer || !IsValidNavMeshTile(buffer.ToByteSpan()))
     {
-        URHO3D_LOGERROR("Could not allocate data for navigation mesh tile");
+        URHO3D_LOGERROR("Invalid data of navigation mesh tile");
         return false;
     }
 

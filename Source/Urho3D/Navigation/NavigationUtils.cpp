@@ -17,6 +17,7 @@
 #include "Urho3D/Scene/Node.h"
 
 #include <Detour/DetourAlloc.h>
+#include <Detour/DetourNavMesh.h>
 #include <Recast/Recast.h>
 
 namespace Urho3D
@@ -25,12 +26,45 @@ namespace Urho3D
 DetourAllocation ReadDetourBuffer(Deserializer& source)
 {
     const int dataSize = source.ReadInt();
+    if (dataSize <= 0 || static_cast<unsigned>(dataSize) > source.GetSize() - source.GetPosition())
+        return {};
+
     auto* data = reinterpret_cast<unsigned char*>(dtAlloc(dataSize, DT_ALLOC_PERM));
     if (!data)
         return {};
 
-    source.Read(data, dataSize);
-    return DetourAllocation{data, dataSize};
+    DetourAllocation result{data, dataSize};
+    if (source.Read(data, dataSize) != static_cast<unsigned>(dataSize))
+        return {};
+    return result;
+}
+
+bool IsValidNavMeshTile(ConstByteSpan tileData)
+{
+    if (tileData.size() < sizeof(dtMeshHeader))
+        return false;
+
+    dtMeshHeader header;
+    memcpy(&header, tileData.data(), sizeof(header));
+
+    // The same layout as in dtNavMesh::addTile
+    bool valid = true;
+    unsigned long long size = 0;
+    const auto addSection = [&](int count, unsigned long long elementSize)
+    {
+        valid = valid && count >= 0;
+        size += (count * elementSize + 3) & ~3ull;
+    };
+    addSection(1, sizeof(dtMeshHeader));
+    addSection(header.vertCount, sizeof(float) * 3);
+    addSection(header.polyCount, sizeof(dtPoly));
+    addSection(header.maxLinkCount, sizeof(dtLink));
+    addSection(header.detailMeshCount, sizeof(dtPolyDetail));
+    addSection(header.detailVertCount, sizeof(float) * 3);
+    addSection(header.detailTriCount, 4);
+    addSection(header.bvNodeCount, sizeof(dtBVNode));
+    addSection(header.offMeshConCount, sizeof(dtOffMeshConnection));
+    return valid && size <= tileData.size();
 }
 
 void WriteDetourBuffer(Serializer& dest, const DetourAllocation& buffer)

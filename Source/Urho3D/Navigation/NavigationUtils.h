@@ -23,6 +23,8 @@ class OffMeshConnection;
 class PhysicsWorldBase;
 
 DetourAllocation ReadDetourBuffer(Deserializer& source);
+/// Return whether the data holds a header and all sections of a navigation mesh tile.
+bool IsValidNavMeshTile(ConstByteSpan tileData);
 void WriteDetourBuffer(Serializer& dest, const DetourAllocation& buffer);
 void WriteDetourBuffer(Serializer& dest, const unsigned char* data, int dataSize);
 void WriteDetourBuffer(Serializer& dest, const ConstByteSpan& buffer);

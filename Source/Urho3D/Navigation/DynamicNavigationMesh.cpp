@@ -484,7 +484,11 @@ void DynamicNavigationMesh::SetNavigationDataAttr(const ea::vector<unsigned char
     }
 
     dtNavMeshParams params;     // NOLINT(hicpp-member-init)
-    buffer.Read(&params, sizeof(dtNavMeshParams));
+    if (buffer.Read(&params, sizeof(dtNavMeshParams)) != sizeof(dtNavMeshParams))
+    {
+        URHO3D_LOGERROR("Navigation data is truncated");
+        return;
+    }
 
     navMesh_ = dtAllocNavMesh();
     if (!navMesh_)
@@ -501,7 +505,12 @@ void DynamicNavigationMesh::SetNavigationDataAttr(const ea::vector<unsigned char
     }
 
     dtTileCacheParams tcParams;     // NOLINT(hicpp-member-init)
-    buffer.Read(&tcParams, sizeof(tcParams));
+    if (buffer.Read(&tcParams, sizeof(tcParams)) != sizeof(tcParams))
+    {
+        URHO3D_LOGERROR("Navigation data is truncated");
+        ReleaseNavigationMesh();
+        return;
+    }
 
     tileCache_ = dtAllocTileCache();
     if (!tileCache_)
@@ -572,9 +581,9 @@ bool DynamicNavigationMesh::ReadTiles(Deserializer& source, bool silent)
     while (!source.IsEof())
     {
         auto buffer = ReadDetourBuffer(source);
-        if (!buffer)
+        if (!buffer || buffer.dataSize_ < static_cast<int>(sizeof(dtTileCacheLayerHeader)))
         {
-            URHO3D_LOGERROR("Could not allocate data for navigation mesh tile");
+            URHO3D_LOGERROR("Invalid data of navigation mesh tile");
             return false;
         }
 
