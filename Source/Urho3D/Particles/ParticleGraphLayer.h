@@ -20,6 +20,8 @@ class URHO3D_API ParticleGraphLayer : public Serializable
     static constexpr float DefaultDuration = 1.0f;
     static constexpr float DefaultTimeScale = 1.0f;
     static constexpr unsigned DefaultCapacity = 16;
+    /// Older files do not contain the disabled loop, and their emission never stopped.
+    static constexpr bool DefaultLoop = true;
 
     URHO3D_OBJECT(ParticleGraphLayer, Serializable)
 
@@ -71,7 +73,7 @@ public:
     /// Set time step scale.
     void SetTimeScale(float timeScale);
 
-    /// Is effect looped.
+    /// Is effect looped. Otherwise the emission stops after the duration.
     bool IsLoop() const { return loop_; }
 
     /// Set effect loop flag.
@@ -130,7 +132,7 @@ private:
     /// Effect duration in seconds.
     float duration_{DefaultDuration};
     /// Loop effect.
-    bool loop_{};
+    bool loop_{DefaultLoop};
     /// Emission graph.
     SharedPtr<ParticleGraph> emit_;
     /// Initialization graph.

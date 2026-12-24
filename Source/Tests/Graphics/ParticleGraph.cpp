@@ -812,3 +812,45 @@ TEST_CASE("Particle nodes are registered, saved and loaded")
     REQUIRE(loadedGraph->GetNumNodes() == numNodes);
     CHECK(loadedGraph->GetNode(numNodes - 2)->GetTypeName() == name);
 }
+
+TEST_CASE("Particle layer uses Loop and Duration")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const ea::string emit = R"(<node id="1" name="Emit"><in><pin name="count" type="Float" value="1" /></in></node>)";
+    const ea::string update = R"(
+        <node id="1" name="NormalizedEffectTime"><out><pin name="out" type="Float" /></out></node>
+        <node id="2" name="SetAttribute"><in><pin name="" type="Float" node="1" pin="out" /></in>
+            <out><pin name="time" type="Float" /></out></node>)";
+    const auto scene = MakeShared<Scene>(context);
+    const auto runFor5Seconds = [&](ParticleGraphEffect* effect)
+    {
+        auto emitter = CreateEmitter(scene, effect);
+        for (unsigned i = 0; i < 10; ++i)
+            emitter->Tick(0.5f);
+        return emitter->GetLayer(0);
+    };
+
+    // The duration is 1 second by default. A file without the attribute loops.
+    auto effect = LoadEffect(context, emit, "", update);
+    CHECK(effect->GetLayer(0)->IsLoop());
+    auto layer = runFor5Seconds(effect);
+    REQUIRE(layer->GetNumActiveParticles() == 10);
+    CHECK(layer->GetAttributeValues<float>(0)[0] == 0.5f);
+
+    effect = LoadEffect(context, emit, "", update, "loop=\"false\"");
+    CHECK_FALSE(effect->GetLayer(0)->IsLoop());
+    layer = runFor5Seconds(effect);
+    REQUIRE(layer->GetNumActiveParticles() == 2);
+    CHECK(layer->GetAttributeValues<float>(0)[0] == 1.0f);
+
+    // The disabled loop is saved.
+    VectorBuffer buffer;
+    REQUIRE(effect->Save(buffer));
+    buffer.Seek(0);
+    const auto loadedEffect = MakeShared<ParticleGraphEffect>(context);
+    REQUIRE(loadedEffect->Load(buffer));
+    REQUIRE(loadedEffect->GetNumLayers() == 1);
+    CHECK_FALSE(loadedEffect->GetLayer(0)->IsLoop());
+    CHECK(runFor5Seconds(loadedEffect)->GetNumActiveParticles() == 2);
+}

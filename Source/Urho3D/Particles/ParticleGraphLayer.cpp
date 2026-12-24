@@ -183,7 +183,7 @@ void ParticleGraphLayer::RegisterObject(Context* context)
     URHO3D_ACCESSOR_ATTRIBUTE("Capacity", GetCapacity, SetCapacity, unsigned, DefaultCapacity, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("TimeScale", GetTimeScale, SetTimeScale, float, DefaultTimeScale, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Duration", GetDuration, SetDuration, float, DefaultDuration, AM_DEFAULT);
-    URHO3D_ACCESSOR_ATTRIBUTE("Loop", IsLoop, SetLoop, bool, false, AM_DEFAULT);
+    URHO3D_ACCESSOR_ATTRIBUTE("Loop", IsLoop, SetLoop, bool, DefaultLoop, AM_DEFAULT);
 }
 
 /// Construct ParticleGraphLayer.
@@ -192,7 +192,7 @@ ParticleGraphLayer::ParticleGraphLayer(Context* context)
     , capacity_(DefaultCapacity)
     , timeScale_(1.0f)
     , duration_(DefaultDuration)
-    , loop_(false)
+    , loop_(DefaultLoop)
     , emit_(MakeShared<ParticleGraph>(context))
     , init_(MakeShared<ParticleGraph>(context))
     , update_(MakeShared<ParticleGraph>(context))
@@ -316,7 +316,7 @@ void ParticleGraphLayer::SerializeInBlock(Archive& archive)
     SerializeOptionalValue(archive, "capacity", capacity_, DefaultCapacity);
     SerializeOptionalValue(archive, "duration", duration_, DefaultDuration);
     SerializeOptionalValue(archive, "timeScale", timeScale_, DefaultTimeScale);
-    SerializeOptionalValue(archive, "loop", loop_);
+    SerializeOptionalValue(archive, "loop", loop_, DefaultLoop);
 
     SerializeOptionalValue(archive, "emit", emit_, EmptyObject{},
         [&](Archive& archive, const char* name, auto& value) { SerializeValue(archive, name, *value); });

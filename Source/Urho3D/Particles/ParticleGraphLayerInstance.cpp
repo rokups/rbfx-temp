@@ -140,7 +140,7 @@ void ParticleGraphLayerInstance::Update(float timeStep, bool emitting)
     auto emitContext = MakeUpdateContext(timeStep);
     if (indices_.empty())
         return;
-    if (emitting)
+    if (emitting && (layer_->IsLoop() || time_ < layer_->GetDuration()))
     {
         emitContext.indices_ = indices_.subspan(0, 1);
         RunGraph(emitNodeInstances_, emitContext);

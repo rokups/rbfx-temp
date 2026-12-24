@@ -18,7 +18,8 @@ class NormalizedEffectTimeInstance final : public NormalizedEffectTime::Instance
 public:
     void operator()(const UpdateContext& context, unsigned numParticles, const SparseSpan<float>& pin0)
     {
-        const float value = context.time_ / GetLayer()->GetDuration();
+        const float duration = GetLayer()->GetDuration();
+        const float value = GetLayer()->IsLoop() ? fmodf(context.time_, duration) / duration : Min(context.time_ / duration, 1.0f);
         for (unsigned i = 0; i < numParticles; ++i)
         {
             pin0[i] = value;
