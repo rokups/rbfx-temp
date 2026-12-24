@@ -24,3 +24,15 @@ TEST_CASE("ParticleEmitter2D without effect has no particles")
     emitter->SetEffect(nullptr);
     CHECK(emitter->GetSourceBatches()[0].vertices_.empty());
 }
+
+TEST_CASE("ParticleEmitter2D set up outside a scene has a material")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto node = MakeShared<Node>(context);
+    auto emitter = node->CreateComponent<ParticleEmitter2D>();
+    emitter->SetEffect(context->GetSubsystem<ResourceCache>()->GetResource<ParticleEffect2D>("Urho2D/sun.pex"));
+
+    auto scene = MakeShared<Scene>(context);
+    scene->AddChild(node);
+    CHECK(emitter->GetSourceBatches()[0].material_);
+}

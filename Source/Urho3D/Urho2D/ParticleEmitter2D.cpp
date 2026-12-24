@@ -165,6 +165,9 @@ void ParticleEmitter2D::OnSceneSet(Scene* previousScene, Scene* scene)
 {
     Drawable2D::OnSceneSet(previousScene, scene);
 
+    // The sprite and the effect can be set before the node enters a scene.
+    UpdateMaterial();
+
     if (scene && IsEnabledEffective())
         SubscribeToEvent(scene, E_SCENEPOSTUPDATE, URHO3D_HANDLER(ParticleEmitter2D, HandleScenePostUpdate));
     else if (!scene)
