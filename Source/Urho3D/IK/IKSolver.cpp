@@ -81,7 +81,7 @@ void IKSolver::PostUpdate(float timeStep)
 
 void IKSolver::UpdateWorldOrigin(const IntVector3& oldOrigin, const IntVector3& newOrigin, const IntVector3& delta)
 {
-    for (auto& [_, ikNode] : solverNodes_)
+    for (auto& [_, ikNode] : *solverNodes_)
         ikNode.previousPosition_ -= delta.ToVector3();
     for (IKSolverComponent* solver : solvers_)
     {
@@ -102,7 +102,7 @@ void IKSolver::Solve(float timeStep)
         RebuildSolvers();
     }
 
-    if (solvers_.empty() || solverNodes_.empty())
+    if (solvers_.empty() || solverNodes_->empty())
         return;
 
     SendIKEvent(true);
@@ -135,7 +135,7 @@ void IKSolver::SendIKEvent(bool preSolve)
 
 bool IKSolver::IsChainTreeExpired() const
 {
-    if (!solvers_.empty() && solverNodes_.empty())
+    if (!solvers_.empty() && solverNodes_->empty())
         return true;
 
     // A component can be destroyed, or it can leave the subtree together with its node.
@@ -148,7 +148,7 @@ bool IKSolver::IsChainTreeExpired() const
         return true;
 
     return ea::any_of(
-        solverNodes_.begin(), solverNodes_.end(), [](const IKNodeCache::value_type& entry) { return !entry.first; });
+        solverNodes_->begin(), solverNodes_->end(), [](const IKNodeCache::value_type& entry) { return !entry.first; });
 }
 
 void IKSolver::ValidateSettings()
@@ -166,18 +166,20 @@ void IKSolver::ValidateSettings()
 
 void IKSolver::RebuildSolvers()
 {
-    solverNodes_.clear();
+    // Components that fail to initialize still point into the old cache. Do not clear it.
+    solverNodes_ = ea::make_shared<IKNodeCache>();
     if (solvers_.empty())
         return;
 
-    IKNodeCache solverNodes;
+    const auto solverNodes = ea::make_shared<IKNodeCache>();
     for (IKSolverComponent* solver : solvers_)
     {
-        if (!solver->Initialize(solverNodes))
+        if (!solver->Initialize(*solverNodes))
             return;
+        solver->nodeCache_ = solverNodes;
     }
 
-    solverNodes_ = ea::move(solverNodes);
+    solverNodes_ = solverNodes;
 
     // Reset skeleton on initialization to get true initial pose.
     auto animationController = node_->GetComponent<AnimationController>();
@@ -196,7 +198,7 @@ void IKSolver::RebuildSolvers()
 void IKSolver::SetOriginalTransforms()
 {
     const Matrix3x4 worldTransform = node_->GetWorldTransform();
-    for (auto& [node, solverNode] : solverNodes_)
+    for (auto& [node, solverNode] : *solverNodes_)
     {
         const Matrix3x4 localTransform = IKSolverComponent::GetParentTransform(node, node_);
         solverNode.SetOriginalTransform(localTransform.Translation(), localTransform.Rotation(), worldTransform);
@@ -206,14 +208,14 @@ void IKSolver::SetOriginalTransforms()
 void IKSolver::UpdateOriginalTransforms()
 {
     const Matrix3x4 worldTransform = node_->GetWorldTransform();
-    for (auto& [_, solverNode] : solverNodes_)
+    for (auto& [_, solverNode] : *solverNodes_)
         solverNode.UpdateOriginalTransform(worldTransform);
 }
 
 const IKNode* IKSolver::GetNodeData(Node* node) const
 {
-    const auto iter = solverNodes_.find_as(node);
-    return iter != solverNodes_.end() ? &iter->second : nullptr;
+    const auto iter = solverNodes_->find_as(node);
+    return iter != solverNodes_->end() ? &iter->second : nullptr;
 }
 
 } // namespace Urho3D

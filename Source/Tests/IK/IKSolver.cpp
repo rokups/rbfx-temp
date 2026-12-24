@@ -6,6 +6,7 @@
 
 #if URHO3D_IK
 
+#include <Urho3D/Graphics/DebugRenderer.h>
 #include <Urho3D/IK/IKIdentitySolver.h>
 #include <Urho3D/IK/IKSolver.h>
 #include <Urho3D/Scene/Scene.h>
@@ -66,6 +67,31 @@ TEST_CASE("IKSolver follows the components of child nodes")
     CHECK(SolveBone(solver, firstBone).Equals(Vector3::ZERO));
 
     scene->Clear();
+}
+
+// Debug geometry reads the chains. A memory checker finds a read of a destroyed node.
+TEST_CASE("IKSolver keeps the chains valid after a failed rebuild")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto debug = scene->CreateComponent<DebugRenderer>();
+    Node* root = scene->CreateChild("Root");
+    auto solver = root->CreateComponent<IKSolver>();
+
+    auto first = AddIdentitySolver(root, "First");
+    auto second = AddIdentitySolver(root, "Second");
+    solver->Solve(1.0f / 60.0f);
+
+    first->SetBoneName("Missing");
+    solver->Solve(1.0f / 60.0f);
+    CHECK(solver->GetNodeData(second->GetNode()->GetChild("Second")) == nullptr);
+    first->DrawDebugGeometry(debug, false);
+    second->DrawDebugGeometry(debug, false);
+
+    // Removal of the IKSolver.
+    solver->Remove();
+    first->DrawDebugGeometry(debug, false);
+    second->DrawDebugGeometry(debug, false);
 }
 
 #endif

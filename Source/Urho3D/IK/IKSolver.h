@@ -81,7 +81,7 @@ private:
 
     ea::vector<WeakPtr<IKSolverComponent>> solvers_;
 
-    IKNodeCache solverNodes_;
+    ea::shared_ptr<IKNodeCache> solverNodes_{ea::make_shared<IKNodeCache>()};
 };
 
 } // namespace Urho3D

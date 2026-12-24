@@ -19,6 +19,7 @@ using IKNodeCache = ea::unordered_map<WeakPtr<Node>, IKNode>;
 class URHO3D_API IKSolverComponent : public Component
 {
     URHO3D_OBJECT(IKSolverComponent, Component);
+    friend class IKSolver;
 
 public:
     explicit IKSolverComponent(Context* context);
@@ -92,6 +93,8 @@ private:
     Transform GetLocalFrameOfReferenceTransform() const;
 
     ea::vector<ea::pair<Node*, IKNode*>> solverNodes_;
+    /// Keeps alive the nodes that the chains point to, also after a failed rebuild or the removal of IKSolver.
+    ea::shared_ptr<IKNodeCache> nodeCache_;
     WeakPtr<Node> frameOfReferenceNode_;
 };
 
