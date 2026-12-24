@@ -11,6 +11,9 @@
 #include <Urho3D/Physics/PhysicsWorld.h>
 #include <Urho3D/Physics/RigidBody.h>
 #include <Urho3D/Resource/ResourceEvents.h>
+#include <Urho3D/Graphics/Terrain.h>
+#include <Urho3D/Resource/Image.h>
+#include <Urho3D/Math/Ray.h>
 #include <Urho3D/Scene/Scene.h>
 
 #include <Bullet/BulletCollision/CollisionShapes/btCollisionShape.h>
@@ -95,4 +98,25 @@ TEST_CASE("Model set after a custom geometry replaces it")
 
     shape->SetModel(Tests::CreateSkinnedQuad_Model(context)->ExportModel());
     CHECK(shape->GetCollisionShape());
+}
+
+TEST_CASE("Terrain shape with a vertical scale sits at the scaled height")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Terrain");
+    auto image = MakeShared<Image>(context);
+    image->SetSize(33, 33, 1);
+    image->Clear(Color(0.5f, 0.5f, 0.5f));
+    auto terrain = node->CreateComponent<Terrain>();
+    terrain->SetPatchSize(32);
+    terrain->SetHeightMap(image);
+    node->CreateComponent<RigidBody>();
+    auto shape = node->CreateComponent<CollisionShape>();
+    shape->SetTerrain();
+    shape->SetSize({1.0f, 2.0f, 1.0f});
+
+    PhysicsRaycastResult hit;
+    scene->GetComponent<PhysicsWorld>()->RaycastSingle(hit, Ray{{0.0f, 1000.0f, 0.0f}, Vector3::DOWN}, 2000.0f);
+    CHECK(hit.position_.y_ == Catch::Approx(2.0f * terrain->GetHeight(Vector3::ZERO)).margin(0.1));
 }

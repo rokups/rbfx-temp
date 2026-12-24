@@ -527,7 +527,7 @@ void CollisionShape::DrawDebugGeometry(DebugRenderer* debug, const Color& color,
         if (shapeType_ == SHAPE_TERRAIN && geometry_)
         {
             auto* heightfield = static_cast<HeightfieldData*>(geometry_.Get());
-            position.y_ += (heightfield->minHeight_ + heightfield->maxHeight_) * 0.5f;
+            position += rotation_ * Vector3::UP * ((heightfield->minHeight_ + heightfield->maxHeight_) * 0.5f * size_.y_);
         }
 
         const Vector3 worldPosition(worldTransform * position);
@@ -818,7 +818,7 @@ void CollisionShape::NotifyRigidBody(bool updateMass)
             if (shapeType_ == SHAPE_TERRAIN && geometry_)
             {
                 auto* heightfield = static_cast<HeightfieldData*>(geometry_.Get());
-                position.y_ += (heightfield->minHeight_ + heightfield->maxHeight_) * 0.5f;
+                position += rotation_ * Vector3::UP * ((heightfield->minHeight_ + heightfield->maxHeight_) * 0.5f * size_.y_);
             }
 
             btTransform offset;
