@@ -621,6 +621,9 @@ void NavigationMesh::CancelTileBuild(const IntVector2& tileIndex)
 ea::vector<IntVector2> NavigationMesh::GetAllTileIndices() const
 {
     ea::vector<IntVector2> result;
+    if (!navMesh_)
+        return result;
+
     for (int i = 0; i < navMesh_->getMaxTiles(); ++i)
     {
         const dtMeshTile* tile = const_cast<const dtNavMesh*>(navMesh_)->getTile(i);
@@ -634,7 +637,7 @@ ea::vector<IntVector2> NavigationMesh::GetAllTileIndices() const
 
 ea::vector<unsigned char> NavigationMesh::GetTileData(const IntVector2& tileIndex) const
 {
-    const dtMeshTile* tile = navMesh_->getTileAt(tileIndex.x_, tileIndex.y_, 0);
+    const dtMeshTile* tile = navMesh_ ? navMesh_->getTileAt(tileIndex.x_, tileIndex.y_, 0) : nullptr;
     if (!tile || !tile->header || !tile->dataSize)
         return {};
 
@@ -645,6 +648,9 @@ ea::vector<unsigned char> NavigationMesh::GetTileData(const IntVector2& tileInde
 
 bool NavigationMesh::AddTile(const ea::vector<unsigned char>& tileData)
 {
+    if (!navMesh_)
+        return false;
+
     MemoryBuffer buffer(tileData);
     return ReadTile(buffer, false);
 }
@@ -703,6 +709,8 @@ void NavigationMesh::RemoveTile(const IntVector2& tileIndex)
 void NavigationMesh::RemoveAllTiles()
 {
     asyncTileBuilds_.clear();
+    if (!navMesh_)
+        return;
 
     const dtNavMesh* navMesh = navMesh_;
     for (int i = 0; i < navMesh_->getMaxTiles(); ++i)

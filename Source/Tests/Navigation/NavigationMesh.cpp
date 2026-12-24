@@ -161,4 +161,20 @@ TEST_CASE("Navigation components save the enabled flag")
     }
 }
 
+TEMPLATE_TEST_CASE("Tile functions work on a cleared navigation mesh", "", NavigationMesh, DynamicNavigationMesh)
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<TestType>(scene);
+    REQUIRE(mesh->Rebuild());
+    const auto tile = mesh->GetTileData({0, 0});
+    mesh->Clear();
+
+    CHECK(mesh->GetAllTileIndices().empty());
+    CHECK(mesh->GetTileData({0, 0}).empty());
+    CHECK_FALSE(mesh->AddTile(tile));
+    mesh->RemoveTile({0, 0});
+    mesh->RemoveAllTiles();
+}
+
 #endif

@@ -336,6 +336,9 @@ void DynamicNavigationMesh::AddSceneObstacles(bool connectOnly)
 
 ea::vector<unsigned char> DynamicNavigationMesh::GetTileData(const IntVector2& tileIndex) const
 {
+    if (!tileCache_)
+        return {};
+
     dtCompressedTileRef tiles[MaxLayers];
     const int numTiles = tileCache_->getTilesAt(tileIndex.x_, tileIndex.y_, tiles, maxLayers_);
 
@@ -358,6 +361,9 @@ bool DynamicNavigationMesh::IsObstacleInTile(Obstacle* obstacle, const IntVector
 
 bool DynamicNavigationMesh::AddTile(const ea::vector<unsigned char>& tileData)
 {
+    if (!tileCache_)
+        return false;
+
     MemoryBuffer buffer(tileData);
     return ReadTiles(buffer, false);
 }
@@ -377,6 +383,9 @@ void DynamicNavigationMesh::RemoveTile(const IntVector2& tileIndex)
 
 void DynamicNavigationMesh::RemoveAllTiles()
 {
+    if (!tileCache_)
+        return;
+
     int numTiles = tileCache_->getTileCount();
     for (int i = 0; i < numTiles; ++i)
     {
