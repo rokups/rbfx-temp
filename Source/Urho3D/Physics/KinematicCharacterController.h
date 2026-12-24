@@ -148,6 +148,9 @@ protected:
 
     void SendCollisionEvent(StringHash physicsEvent, StringHash nodeEvent, RigidBody* otherBody);
     void ActivateTriggers();
+    /// Send end events for all triggers and forget them.
+    void EndTriggerContacts();
+    void SendTriggerEnd(RigidBody* body);
 
 protected:
     unsigned colLayer_{ 1 };

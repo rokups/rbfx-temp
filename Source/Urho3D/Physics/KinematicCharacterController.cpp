@@ -94,6 +94,25 @@ void KinematicCharacterController::ApplyAttributes()
 void KinematicCharacterController::OnSetEnabled()
 {
     ActivateIfEnabled();
+    if (!IsEnabledEffective())
+        EndTriggerContacts();
+}
+
+void KinematicCharacterController::EndTriggerContacts()
+{
+    // Take the list first, a handler can enable the controller again
+    const auto contacts = ea::move(activeTriggerContacts_);
+    activeTriggerContacts_.clear();
+    for (const auto& [body, flag] : contacts)
+        SendTriggerEnd(body);
+}
+
+void KinematicCharacterController::SendTriggerEnd(RigidBody* body)
+{
+    physicsCollisionData_[PhysicsCollision::P_WORLD] = physicsWorld_.Get();
+    physicsCollisionData_[PhysicsCollision::P_NODEA] = GetNode();
+    physicsCollisionData_[PhysicsCollision::P_BODYA] = static_cast<RigidBody*>(nullptr);
+    SendCollisionEvent(E_PHYSICSCOLLISIONEND, E_NODECOLLISIONEND, body);
 }
 
 void KinematicCharacterController::ReleaseKinematic()
@@ -133,6 +152,7 @@ void KinematicCharacterController::OnSceneSet(Scene* previousScene, Scene* scene
     else
     {
         RemoveKinematicFromWorld();
+        activeTriggerContacts_.clear();
         UnsubscribeFromEvent(E_PHYSICSPREUPDATE);
         UnsubscribeFromEvent(E_PHYSICSPOSTSTEP);
         UnsubscribeFromEvent(E_PHYSICSPOSTUPDATE);
@@ -219,50 +239,52 @@ void KinematicCharacterController::ActivateTriggers()
     if (!activateTriggers_)
         return;
 
+    physicsCollisionData_[PhysicsCollision::P_WORLD] = physicsWorld_.Get();
     physicsCollisionData_[PhysicsCollision::P_NODEA] = GetNode();
     physicsCollisionData_[PhysicsCollision::P_BODYA] = static_cast<RigidBody*>(nullptr);
 
     activeTriggerFlag_ = !activeTriggerFlag_;
-    const int num = kinematicController_->getGhostObject()->getNumOverlappingObjects();
-    for (int i = 0; i < num; ++i)
+    // Copy the bodies first: a handler can remove objects, and Bullet then changes the order of the list
+    ea::vector<SharedPtr<RigidBody>> triggers;
+    const btPairCachingGhostObject* ghostObject = kinematicController_->getGhostObject();
+    for (int i = 0; i < ghostObject->getNumOverlappingObjects(); ++i)
     {
-        if (const auto* other = kinematicController_->getGhostObject()->getOverlappingObject(i))
-        {
-            // Send event when touching trigger
-            if (other->getUserPointer() && !other->hasContactResponse())
-            {
-                SharedPtr<RigidBody> body{static_cast<RigidBody*>(other->getUserPointer())};
-                if (body && body->GetNode())
-                {
-                    auto itPair = activeTriggerContacts_.emplace(body, activeTriggerFlag_);
-                    if (!itPair.second)
-                    {
-                        itPair.first->second = activeTriggerFlag_;
-
-                        SendCollisionEvent(E_PHYSICSCOLLISION, E_NODECOLLISION, body);
-                    }
-                    else
-                    {
-                        SendCollisionEvent(E_PHYSICSCOLLISIONSTART, E_NODECOLLISIONSTART, body);
-                    }
-                }
-            }
-        }
+        const btCollisionObject* other = ghostObject->getOverlappingObject(i);
+        if (other->getUserPointer() && !other->hasContactResponse())
+            triggers.emplace_back(static_cast<RigidBody*>(other->getUserPointer()));
     }
 
-    for (auto itKV = activeTriggerContacts_.begin(), last = activeTriggerContacts_.end(); itKV != last;)
+    for (RigidBody* body : triggers)
+    {
+        // A handler disabled this controller. The end events are already sent.
+        if (!IsEnabledEffective())
+            return;
+        // A handler removed or disabled the trigger
+        if (!body->IsEnabledEffective())
+            continue;
+
+        const auto [iter, isNew] = activeTriggerContacts_.emplace(SharedPtr<RigidBody>(body), activeTriggerFlag_);
+        iter->second = activeTriggerFlag_;
+        if (isNew)
+            SendCollisionEvent(E_PHYSICSCOLLISIONSTART, E_NODECOLLISIONSTART, body);
+        else
+            SendCollisionEvent(E_PHYSICSCOLLISION, E_NODECOLLISION, body);
+    }
+
+    // Erase before the events: a handler that disables the controller changes the map
+    ea::vector<SharedPtr<RigidBody>> ended;
+    for (auto itKV = activeTriggerContacts_.begin(); itKV != activeTriggerContacts_.end();)
     {
         if (itKV->second != activeTriggerFlag_)
         {
-            SendCollisionEvent(E_PHYSICSCOLLISIONEND, E_NODECOLLISIONEND, itKV->first);
-
+            ended.push_back(itKV->first);
             itKV = activeTriggerContacts_.erase(itKV);
         }
         else
-        {
             ++itKV;
-        }
     }
+    for (RigidBody* body : ended)
+        SendTriggerEnd(body);
 }
 
 btCapsuleShape* KinematicCharacterController::GetOrCreateShape()
