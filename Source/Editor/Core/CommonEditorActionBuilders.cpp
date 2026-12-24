@@ -39,6 +39,12 @@ AttributeScopeHint GetScopeHint(Context* context, const ea::vector<Node*>& nodes
     return result;
 }
 
+/// Return the scope of an action that changes the node. The scene cannot be removed and spawned again as a subtree.
+AttributeScopeHint GetNodeScopeHint(AttributeScopeHint scopeHint, bool isScene)
+{
+    return isScene && scopeHint == AttributeScopeHint::Node ? AttributeScopeHint::Scene : scopeHint;
+}
+
 template <class T>
 ea::vector<WeakPtr<T>> ToWeakPtr(const ea::vector<T*>& source)
 {
@@ -131,7 +137,7 @@ SharedPtr<EditorAction> RemoveNodeActionBuilder::Build() const
 
 CreateComponentActionBuilder::CreateComponentActionBuilder(Node* node, StringHash componentType)
     : scene_(node->GetScene())
-    , scopeHint_(GetScopeHint(scene_->GetContext(), componentType))
+    , scopeHint_(GetNodeScopeHint(GetScopeHint(scene_->GetContext(), componentType), node == scene_))
 {
     switch (scopeHint_)
     {
@@ -156,7 +162,8 @@ CreateComponentActionBuilder::CreateComponentActionBuilder(Node* node, StringHas
 
 SharedPtr<EditorAction> CreateComponentActionBuilder::Build(Component* component) const
 {
-    URHO3D_ASSERTLOG(scopeHint_ == GetScopeHint(scene_->GetContext(), component->GetType()));
+    URHO3D_ASSERTLOG(scopeHint_
+        == GetNodeScopeHint(GetScopeHint(scene_->GetContext(), component->GetType()), component->GetNode() == scene_));
 
     switch (scopeHint_)
     {
@@ -181,7 +188,7 @@ SharedPtr<EditorAction> CreateComponentActionBuilder::Build(Component* component
 RemoveComponentActionBuilder::RemoveComponentActionBuilder(Component* component)
     : scene_(component->GetScene())
     , node_(component->GetNode())
-    , scopeHint_(GetScopeHint(scene_->GetContext(), component->GetType()))
+    , scopeHint_(GetNodeScopeHint(GetScopeHint(scene_->GetContext(), component->GetType()), node_ == scene_))
 {
     switch (scopeHint_)
     {
@@ -230,7 +237,7 @@ ChangeNodeAttributesActionBuilder::ChangeNodeAttributesActionBuilder(
     : buffer_(buffer)
     , scene_(scene)
     , attributeName_(attr.name_)
-    , scopeHint_(GetScopeHint(scene_->GetContext(), nodes, attr))
+    , scopeHint_(GetNodeScopeHint(GetScopeHint(scene_->GetContext(), nodes, attr), nodes.contains(scene)))
     , nodes_(scopeHint_ <= AttributeScopeHint::Serializable ? ToWeakPtr(nodes) : ToWeakPtr(Node::GetParentNodes(nodes)))
 {
     switch (scopeHint_)
@@ -301,7 +308,7 @@ ChangeComponentAttributesActionBuilder::ChangeComponentAttributesActionBuilder(
     : buffer_(buffer)
     , scene_(scene)
     , attributeName_(attr.name_)
-    , scopeHint_(attr.scopeHint_)
+    , scopeHint_(GetNodeScopeHint(attr.scopeHint_, Node::GetNodes(components).contains(scene)))
     , components_(ToWeakPtr(components))
     , nodes_(ToWeakPtr(Node::GetParentNodes(Node::GetNodes(components))))
 {

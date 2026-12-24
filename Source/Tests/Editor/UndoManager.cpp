@@ -155,3 +155,46 @@ TEST_CASE("Undo history continues after the removal of blocked actions")
     CHECK(material->numUndo_ == 1);
     CHECK(scene->numUndo_ == 0);
 }
+
+TEST_CASE("Undo restores the scene root")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    const unsigned childId = scene->CreateChild("Child")->GetID();
+
+    const CreateComponentActionBuilder createBuilder(scene, AnimatedModel::GetTypeStatic());
+    const auto createAction = createBuilder.Build(scene->CreateComponent<AnimatedModel>());
+    createAction->Undo();
+    CHECK_FALSE(scene->HasComponent<AnimatedModel>());
+    createAction->Redo();
+    REQUIRE(scene->HasComponent<AnimatedModel>());
+
+    ChangeAttributeBuffer buffer;
+    const ea::vector<Node*> nodes{scene, scene->GetNode(childId)};
+    const ChangeNodeAttributesActionBuilder attributeBuilder(
+        buffer, scene, nodes, *nodes[1]->GetReflection()->GetAttribute("Is Enabled"));
+    nodes[1]->SetEnabled(false);
+    const auto attributeAction = attributeBuilder.Build();
+    attributeAction->Undo();
+    REQUIRE(scene->GetNode(childId));
+    CHECK(scene->GetNode(childId)->IsEnabled());
+
+    const RemoveComponentActionBuilder removeBuilder(scene->GetComponent<AnimatedModel>());
+    scene->RemoveComponent<AnimatedModel>();
+    const auto removeAction = removeBuilder.Build();
+    removeAction->Undo();
+    CHECK(scene->HasComponent<AnimatedModel>());
+    CHECK(scene->GetNode(childId));
+}
+
+TEST_CASE("Undo reports a node that cannot be restored")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* parent = scene->CreateChild("Parent");
+    Node* node = parent->CreateChild("Node");
+    const ChangeNodeSubtreeAction action(scene, PackedNodeData{node}, node);
+
+    parent->Remove();
+    CHECK_THROWS_AS(action.Undo(), UndoException);
+}

@@ -523,8 +523,8 @@ void ChangeNodeSubtreeAction::UpdateSubtree(unsigned nodeId, const PackedNodeDat
 {
     if (Node* oldNode = scene_->GetNode(nodeId))
         oldNode->Remove();
-    if (data)
-        data->SpawnExact(scene_);
+    if (data && !data->SpawnExact(scene_))
+        throw UndoException("Cannot restore node {}", nodeId);
 }
 
 bool ChangeNodeSubtreeAction::MergeWith(const EditorAction& other)
