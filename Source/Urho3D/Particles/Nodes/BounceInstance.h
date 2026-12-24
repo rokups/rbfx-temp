@@ -27,7 +27,8 @@ public:
         const SparseSpan<Vector3>& pin1, const SparseSpan<Vector3>& pin2, const SparseSpan<Vector3>& pin3)
     {
         auto node = GetNode();
-        auto physics = GetScene()->GetDerivedComponent<PhysicsWorldBase>();
+        auto scene = GetScene();
+        auto physics = scene ? scene->GetDerivedComponent<PhysicsWorldBase>() : nullptr;
         for (unsigned i = 0; i < numParticles; ++i)
         {
             pin2[i] = pin0[i];

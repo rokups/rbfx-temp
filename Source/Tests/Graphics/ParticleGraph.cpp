@@ -1123,3 +1123,21 @@ TEST_CASE("Particle emission starts from zero after a reset")
     layer->EmitNewParticles(1.0f);
     CHECK(layer->GetNumActiveParticles() == 1);
 }
+
+#ifdef URHO3D_PHYSICS
+TEST_CASE("Bounce moves particles without a scene")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadBounceEffect(context);
+    const auto node = MakeShared<Node>(context);
+    auto emitter = node->CreateComponent<ParticleGraphEmitter>();
+    emitter->SetEffect(effect);
+    auto layer = emitter->GetLayer(0);
+    layer->EmitNewParticles(1);
+    GetValues<Vector3>(layer, "pos")[0] = Vector3::ZERO;
+    GetValues<Vector3>(layer, "vel")[0] = Vector3::ONE;
+    emitter->Tick(0.5f);
+    CHECK(GetValues<Vector3>(layer, "pos")[0].Equals({0.5f, 0.5f, 0.5f}));
+}
+#endif
