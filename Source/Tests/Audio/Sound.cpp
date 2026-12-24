@@ -66,3 +66,18 @@ TEST_CASE("Sound rejects a WAV file with a wrong data length")
     CHECK_FALSE(LoadWav(sound, 1, 16, 9));
     CHECK_FALSE(LoadWav(sound, 1, 16, 0xfffffffe));
 }
+
+TEST_CASE("Sound rejects a loop without length")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto sound = MakeShared<Sound>(context);
+    const short data[64]{};
+    sound->SetData(data, sizeof(data));
+
+    sound->SetLoop(8, 4);
+    CHECK_FALSE(sound->IsLooped());
+    sound->SetLoop(8, 8);
+    CHECK_FALSE(sound->IsLooped());
+    sound->SetLoop(8, 16);
+    CHECK(sound->IsLooped());
+}

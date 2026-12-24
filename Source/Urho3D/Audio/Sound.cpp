@@ -277,6 +277,13 @@ void Sound::SetLoop(unsigned repeatOffset, unsigned endOffset)
         repeatOffset &= -sampleSize;
         endOffset &= -sampleSize;
 
+        // The mixer wraps by the loop length, so the length must not be zero or negative
+        if (endOffset <= repeatOffset)
+        {
+            URHO3D_LOGERROR("Ignored the loop of sound {}, the end is not after the start", GetName());
+            return;
+        }
+
         repeat_ = data_.get() + repeatOffset;
         end_ = data_.get() + endOffset;
         looped_ = true;
