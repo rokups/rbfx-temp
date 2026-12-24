@@ -81,3 +81,23 @@ TEST_CASE("Font face reads a kerning table of odd size")
     REQUIRE(face);
     CHECK(face->GetKerning('A', 'A') < 0.0f);
 }
+
+TEST_CASE("Font face has kerning for glyphs that are not in the first atlas")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedGraphics graphics(context);
+
+    auto ui = context->GetSubsystem<UI>();
+    const int maxTextureSize = ui->GetMaxFontTextureSize();
+    ui->SetMaxFontTextureSize(128);
+
+    const auto data = CreateFontWithKerning(context);
+    auto font = Tests::LoadFontData(context, "Fonts/Kerning.ttf", data.data(), data.size());
+
+    FontFace* face = font->GetFace(20.0f);
+    REQUIRE(face);
+    REQUIRE(face->HasMutableGlyphs());
+    CHECK(face->GetKerning('z', 'z') < 0.0f);
+
+    ui->SetMaxFontTextureSize(maxTextureSize);
+}

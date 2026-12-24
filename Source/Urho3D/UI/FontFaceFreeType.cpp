@@ -177,14 +177,13 @@ bool FontFaceFreeType::Load(const unsigned char* fontData, unsigned fontDataSize
 
     while (glyphIndex != 0)
     {
-        if (!LoadCharGlyph(static_cast<unsigned int>(charCode), image))
-        {
+        // Kerning needs the character codes of all glyphs, also of those that do not fit in the first texture
+        if (!hasMutableGlyph_ && !LoadCharGlyph(static_cast<unsigned int>(charCode), image))
             hasMutableGlyph_ = true;
-            break;
-        }
 
-        // TODO: FT_Get_Next_Char can return same glyphIndex for different charCode
-        charCodes[glyphIndex] = charCode;
+        // Several characters can share one glyph. Keep the first one.
+        // TODO: need to store kerning for glyphs but not for charCodes
+        charCodes.emplace(glyphIndex, charCode);
 
         charCode = FT_Get_Next_Char(face, charCode, &glyphIndex);
     }
@@ -249,10 +248,14 @@ bool FontFaceFreeType::Load(const unsigned char* fontData, unsigned fontDataSize
                         unsigned rightIndex = deserializer.ReadUShort();
                         float amount = deserializer.ReadShort() * xScale;
 
-                        unsigned leftCharCode = static_cast<unsigned>(charCodes[leftIndex]);
-                        unsigned rightCharCode = static_cast<unsigned>(charCodes[rightIndex]);
-                        unsigned value = (leftCharCode << 16u) + rightCharCode;
-                        // TODO: need to store kerning for glyphs but not for charCodes
+                        const auto left = charCodes.find(leftIndex);
+                        const auto right = charCodes.find(rightIndex);
+                        // The key has 16 bits for each character
+                        if (left == charCodes.end() || right == charCodes.end() || left->second > 0xffff
+                            || right->second > 0xffff)
+                            continue;
+
+                        const auto value = static_cast<unsigned>((left->second << 16u) + right->second);
                         kerningMapping_[value] = amount;
                     }
                 }
