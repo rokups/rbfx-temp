@@ -432,8 +432,8 @@ void RmlUIComponent::SetSize(Vector2 size)
 
 void RmlUIComponent::OnUICanvasResized(const RmlCanvasResizedArgs& args)
 {
-    if (!useNormalized_)
-        // Element is positioned using absolute pixel values. Nothing to adjust.
+    if (!useNormalized_ || !document_)
+        // Element is positioned using absolute pixel values, or is not open. Nothing to adjust.
         return;
 
     // When using normalized coordinates, element is positioned relative to canvas size. When canvas is resized old

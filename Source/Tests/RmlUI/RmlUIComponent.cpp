@@ -86,3 +86,19 @@ TEST_CASE("RmlUIComponent drops the data model when the canvas is removed")
     CHECK_FALSE(component->GetDocument());
     CHECK_FALSE(component->IsVariableDirty("value"));
 }
+
+TEST_CASE("RmlUIComponent ignores a canvas resize after the document closes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedRmlFiles files(context);
+
+    auto scene = MakeShared<Scene>(context);
+    auto component = scene->CreateChild()->CreateComponent<RmlUIComponent>();
+    component->SetUseNormalizedCoordinates(true);
+    component->SetResource("rmltest://test.rml");
+    REQUIRE(component->GetDocument());
+    component->GetDocument()->Close();
+    REQUIRE_FALSE(component->GetDocument());
+
+    component->GetUI()->SetRenderTarget(nullptr);
+}
