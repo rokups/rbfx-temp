@@ -12,7 +12,7 @@
 
 #include <SDL3/SDL.h>
 
-extern ImGuiKey ImGui_ImplSDL2_KeyEventToImGuiKey(SDL_Keycode keycode, SDL_Scancode scancode);
+extern ImGuiKey ImGui_ImplSDL3_KeyEventToImGuiKey(SDL_Keycode keycode, SDL_Scancode scancode);
 
 namespace Urho3D
 {
@@ -105,22 +105,22 @@ void ui::ResetMouseDragDelta(Urho3D::MouseButton button)
 
 bool ui::IsKeyDown(Urho3D::Key key)
 {
-    return IsKeyDown(ImGui_ImplSDL2_KeyEventToImGuiKey((SDL_Keycode)key, (SDL_Scancode)Urho3D::Input::GetScancodeFromKey(key)));
+    return IsKeyDown(ImGui_ImplSDL3_KeyEventToImGuiKey((SDL_Keycode)key, (SDL_Scancode)Urho3D::Input::GetScancodeFromKey(key)));
 }
 
 bool ui::IsKeyPressed(Urho3D::Key key, bool repeat)
 {
-    return IsKeyPressed(ImGui_ImplSDL2_KeyEventToImGuiKey((SDL_Keycode)key, (SDL_Scancode)Urho3D::Input::GetScancodeFromKey(key)), repeat);
+    return IsKeyPressed(ImGui_ImplSDL3_KeyEventToImGuiKey((SDL_Keycode)key, (SDL_Scancode)Urho3D::Input::GetScancodeFromKey(key)), repeat);
 }
 
 bool ui::IsKeyReleased(Urho3D::Key key)
 {
-    return IsKeyReleased(ImGui_ImplSDL2_KeyEventToImGuiKey((SDL_Keycode)key, (SDL_Scancode)Urho3D::Input::GetScancodeFromKey(key)));
+    return IsKeyReleased(ImGui_ImplSDL3_KeyEventToImGuiKey((SDL_Keycode)key, (SDL_Scancode)Urho3D::Input::GetScancodeFromKey(key)));
 }
 
 int ui::GetKeyPressedAmount(Urho3D::Key key, float repeatDelay, float rate)
 {
-    return GetKeyPressedAmount(ImGui_ImplSDL2_KeyEventToImGuiKey((SDL_Keycode)key, (SDL_Scancode)Urho3D::Input::GetScancodeFromKey(key)), repeatDelay, rate);
+    return GetKeyPressedAmount(ImGui_ImplSDL3_KeyEventToImGuiKey((SDL_Keycode)key, (SDL_Scancode)Urho3D::Input::GetScancodeFromKey(key)), repeatDelay, rate);
 }
 
 bool ui::IsKeyDown(Urho3D::Scancode scancode)

@@ -117,7 +117,6 @@ ImGuiDiligentRendererEx::ImGuiDiligentRendererEx(RenderDevice* renderDevice)
 {
     ImGuiIO& IO = ImGui::GetIO();
     ImGuiPlatformIO& platformIO = ImGui::GetPlatformIO();
-    createPlatformWindow_ = platformIO.Platform_CreateWindow;
 
 #if URHO3D_PLATFORM_WINDOWS || URHO3D_PLATFORM_LINUX || URHO3D_PLATFORM_MACOS
     const RenderBackend renderBackend = renderDevice->GetBackend();
@@ -125,7 +124,6 @@ ImGuiDiligentRendererEx::ImGuiDiligentRendererEx(RenderDevice* renderDevice)
 
     // clang-format off
     IO.BackendRendererUserData = this;
-    platformIO.Platform_CreateWindow = [](ImGuiViewport* viewport) { GetBackendData()->CreatePlatformWindow(viewport); };
     platformIO.Renderer_CreateWindow = [](ImGuiViewport* viewport) { GetBackendData()->CreateRendererWindow(viewport); };
     platformIO.Renderer_DestroyWindow = [](ImGuiViewport* viewport) { GetBackendData()->DestroyRendererWindow(viewport); };
     platformIO.Renderer_SetWindowSize = [](ImGuiViewport* viewport, ImVec2 size) { GetBackendData()->SetWindowSize(viewport, size); };
@@ -162,7 +160,6 @@ ImGuiDiligentRendererEx::~ImGuiDiligentRendererEx()
     platformIO.Renderer_SetWindowSize = nullptr;
     platformIO.Renderer_RenderWindow = nullptr;
     platformIO.Renderer_SwapBuffers = nullptr;
-    platformIO.Platform_CreateWindow = createPlatformWindow_;
 #endif
 }
 
@@ -222,18 +219,6 @@ void ImGuiDiligentRendererEx::RenderDrawDataWith(ImDrawData* drawData, PipelineS
 }
 
 #if URHO3D_PLATFORM_WINDOWS || URHO3D_PLATFORM_LINUX || URHO3D_PLATFORM_MACOS
-void ImGuiDiligentRendererEx::CreatePlatformWindow(ImGuiViewport* viewport)
-{
-    const bool isMetalBackend = IsMetalBackend(renderDevice_->GetBackend());
-    // On Metal backend, we need to use implicit SDL_WINDOW_METAL flag
-    // because ImGui_ImplSDL2_CreateWindow does not set it.
-    if (isMetalBackend)
-        SDL_SetHint(SDL_HINT_VIDEO_EXTERNAL_CONTEXT, "0");
-    createPlatformWindow_(viewport);
-    if (isMetalBackend)
-        SDL_SetHint(SDL_HINT_VIDEO_EXTERNAL_CONTEXT, "1");
-}
-
 void ImGuiDiligentRendererEx::CreateRendererWindow(ImGuiViewport* viewport)
 {
     auto userData = new ViewportRendererData{};

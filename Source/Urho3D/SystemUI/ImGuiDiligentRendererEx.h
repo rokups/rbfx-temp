@@ -28,8 +28,6 @@ private:
     void RenderDrawDataWith(ImDrawData* drawData, PipelineState* pipelineState);
 
 #if URHO3D_PLATFORM_WINDOWS || URHO3D_PLATFORM_LINUX || URHO3D_PLATFORM_MACOS
-    void CreatePlatformWindow(ImGuiViewport* viewport);
-
     void CreateRendererWindow(ImGuiViewport* viewport);
     void DestroyRendererWindow(ImGuiViewport* viewport);
     void SetWindowSize(ImGuiViewport* viewport, ImVec2 size);
@@ -41,7 +39,6 @@ private:
 
 private:
     RenderDevice* renderDevice_{};
-    void (*createPlatformWindow_)(ImGuiViewport* viewport);
     bool isCachedStateInvalid_{};
 
     SharedPtr<PipelineState> primaryPipelineState_;

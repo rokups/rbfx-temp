@@ -22,6 +22,8 @@
 #include <EASTL/unique_ptr.h>
 #include <EASTL/unordered_map.h>
 
+struct SDL_Window;
+
 namespace Urho3D
 {
 
@@ -89,6 +91,7 @@ protected:
     void OnMouseVisibilityChanged(StringHash, VariantMap& args);
 
     bool enableRelativeMouseMove_{};
+    SDL_Window* relativeMouseWindow_{};
     Vector2 relativeMouseMove_;
     bool revertMousePositionOnDisable_{};
     ImVec2 revertMousePosition_;

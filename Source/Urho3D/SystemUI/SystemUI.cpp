@@ -30,9 +30,9 @@
 #include <SDL3/SDL.h>
 
 #define IMGUI_IMPL_API IMGUI_API
-#include <imgui_impl_sdl2.h>
+#include <imgui_impl_sdl3.h>
 
-void ImGui_ImplSDL2_UpdateMonitors();
+void ImGui_ImplSDL3_UpdateMonitors();
 
 namespace Urho3D
 {
@@ -82,19 +82,19 @@ void SystemUI::PlatformInitialize()
     {
     case RenderBackend::OpenGL:
     {
-        ImGui_ImplSDL2_InitForOpenGL(renderDevice->GetSDLWindow(), SDL_GL_GetCurrentContext());
+        ImGui_ImplSDL3_InitForOpenGL(renderDevice->GetSDLWindow(), SDL_GL_GetCurrentContext());
         break;
     }
     case RenderBackend::Vulkan:
     {
         // Diligent manages Vulkan on its own.
-        ImGui_ImplSDL2_InitForOther(renderDevice->GetSDLWindow());
+        ImGui_ImplSDL3_InitForOther(renderDevice->GetSDLWindow());
         break;
     }
     case RenderBackend::D3D11:
     case RenderBackend::D3D12:
     {
-        ImGui_ImplSDL2_InitForD3D(renderDevice->GetSDLWindow());
+        ImGui_ImplSDL3_InitForD3D(renderDevice->GetSDLWindow());
         break;
     }
     default:
@@ -109,7 +109,7 @@ void SystemUI::PlatformInitialize()
     // Ensure that swap chain is initialized
     impl_->NewFrame();
 
-    ImGui_ImplSDL2_UpdateMonitors();
+    ImGui_ImplSDL3_UpdateMonitors();
 }
 
 void SystemUI::PlatformShutdown()
@@ -119,7 +119,7 @@ void SystemUI::PlatformShutdown()
     ClearPerScreenFonts();
 
     impl_ = nullptr;
-    ImGui_ImplSDL2_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
 }
 
 void SystemUI::OnRawEvent(VariantMap& args)
@@ -195,7 +195,7 @@ void SystemUI::OnRawEvent(VariantMap& args)
     const bool isRelativeMouseEventConsumed =
         enableRelativeMouseMove_ && (evt->type == SDL_EVENT_MOUSE_BUTTON_DOWN || evt->type == SDL_EVENT_MOUSE_MOTION);
     if (!isRelativeMouseEventConsumed)
-        ImGui_ImplSDL2_ProcessEvent(evt);
+        ImGui_ImplSDL3_ProcessEvent(evt);
 
     // Consume events handled by imgui, unless explicitly told not to.
     if (!passThroughEvents_)
@@ -264,7 +264,7 @@ void SystemUI::OnInputEnd()
         io.AllFonts[i]->TexID = ToImTextureID(fontTextures_[i]);
 
     impl_->NewFrame();
-    ImGui_ImplSDL2_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
 
     ui::NewFrame();
 
@@ -281,12 +281,13 @@ void SystemUI::SetRelativeMouseMove(bool enabled, bool revertMousePositionOnDisa
     if (!enabled || !currentWindow)
     {
         enableRelativeMouseMove_ = false;
-        SDL_SetRelativeMouseMode(false);
+        SDL_SetWindowRelativeMouseMode(relativeMouseWindow_, false);
         return;
     }
 
     enableRelativeMouseMove_ = true;
-    SDL_SetRelativeMouseMode(true);
+    relativeMouseWindow_ = static_cast<SDL_Window*>(currentWindow->Viewport->PlatformHandle);
+    SDL_SetWindowRelativeMouseMode(relativeMouseWindow_, true);
 
     revertMousePositionOnDisable_ = revertMousePositionOnDisable;
     revertMousePosition_ = g.IO.MousePos;
@@ -311,7 +312,7 @@ void SystemUI::OnRenderEnd()
     if (enableRelativeMouseMove_ && !ui::IsAnyMouseDown())
     {
         enableRelativeMouseMove_ = false;
-        SDL_SetRelativeMouseMode(false);
+        SDL_SetWindowRelativeMouseMode(relativeMouseWindow_, false);
     }
 
     ImGuiIO& io = ui::GetIO();
