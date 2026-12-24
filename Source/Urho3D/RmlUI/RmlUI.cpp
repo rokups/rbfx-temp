@@ -307,6 +307,8 @@ static const ea::unordered_map<unsigned, uint16_t> keyMap{
     { KEY_PERIOD, Rml::Input::KI_OEM_PERIOD },         // Any region; the '.>' key.
     { KEY_SLASH, Rml::Input::KI_OEM_2 },               // Any region; the '/?' key.
     { KEY_LEFTBRACKET, Rml::Input::KI_OEM_4 },         // US standard keyboard; the '[{' key.
+    { KEY_BACKQUOTE, Rml::Input::KI_OEM_3 },           // US standard keyboard; the '`~' key.
+    { KEY_QUOTE, Rml::Input::KI_OEM_7 },               // US standard keyboard; the ''"' key.
     { KEY_BACKSLASH, Rml::Input::KI_OEM_5 },           // US standard keyboard; the '\|' key.
     { KEY_RIGHTBRACKET, Rml::Input::KI_OEM_6 },        // US standard keyboard; the ']}' key.
     { KEY_KP_0, Rml::Input::KI_NUMPAD0 },
