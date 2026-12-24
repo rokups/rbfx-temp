@@ -83,3 +83,16 @@ TEST_CASE("Shapes of one model share the data after a reload")
         CHECK(first->GetGeometryData() == second->GetGeometryData());
     }
 }
+
+TEST_CASE("Model set after a custom geometry replaces it")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Mesh");
+    auto custom = node->CreateComponent<CustomGeometry>();
+    auto shape = node->CreateComponent<CollisionShape>();
+    shape->SetCustomTriangleMesh(custom);
+
+    shape->SetModel(Tests::CreateSkinnedQuad_Model(context)->ExportModel());
+    CHECK(shape->GetCollisionShape());
+}

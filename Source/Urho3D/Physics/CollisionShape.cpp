@@ -759,6 +759,7 @@ void CollisionShape::SetModel(Model* model)
             UnsubscribeFromEvent(model_, E_RELOADFINISHED);
 
         model_ = model;
+        customGeometryID_ = 0;
         if (shapeType_ >= SHAPE_TRIANGLEMESH)
         {
             UpdateShape();
@@ -836,6 +837,9 @@ void CollisionShape::SetModelAttr(const ResourceRef& value)
 {
     auto* cache = GetSubsystem<ResourceCache>();
     model_ = cache->GetResource<Model>(value.name_);
+    // The custom geometry has priority over the model. An empty model keeps it, for the order of loading.
+    if (model_)
+        customGeometryID_ = 0;
     recreateShape_ = true;
 }
 
