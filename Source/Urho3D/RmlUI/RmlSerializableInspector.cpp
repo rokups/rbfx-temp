@@ -33,6 +33,7 @@ struct RmlSerializableAttribute
     Rml::String enumSelector_;
     Rml::StringList enumNames_;
     int type_{}; // AttributeType
+    Variant shownValue_;
 
     Rml::String GetEnumStringValue() const
     {
@@ -228,7 +229,19 @@ void RmlSerializableInspector::Update(float timeStep)
         return;
     }
 
-    DirtyVariable("attributes");
+    bool changed = false;
+    for (RmlSerializableAttribute& attribute : attributes_)
+    {
+        Variant value = serializable_->GetAttribute(attribute.index_);
+        if (attribute.shownValue_ != value)
+        {
+            attribute.shownValue_ = ea::move(value);
+            changed = true;
+        }
+    }
+
+    if (changed)
+        DirtyVariable("attributes");
 }
 
 }
