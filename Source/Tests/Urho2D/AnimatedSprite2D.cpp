@@ -56,3 +56,26 @@ TEST_CASE("AnimationFinished handler can remove the node")
     CHECK(finished);
     CHECK(node.Expired());
 }
+
+TEST_CASE("Loop mode applies to the current animation")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animationSet = context->GetSubsystem<ResourceCache>()->GetResource<AnimationSet2D>("Urho2D/imp/imp.scml");
+    REQUIRE(animationSet);
+
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    auto sprite = node->CreateComponent<AnimatedSprite2D>();
+    sprite->SetAnimationSet(animationSet);
+    // The same order as the attributes of a saved scene.
+    sprite->SetAnimation(animationSet->GetAnimation(0), LM_FORCE_LOOPED);
+    sprite->SetLoopMode(LM_FORCE_CLAMPED);
+
+    ea::vector<bool> looped;
+    node->SubscribeToEvent(node, E_ANIMATIONFINISHED,
+        [&](VariantMap& eventData) { looped.push_back(eventData[AnimationFinished::P_LOOPED].GetBool()); });
+    for (unsigned i = 0; i < 100; ++i)
+        Tests::RunFrame(context, 0.1f);
+
+    CHECK(looped == ea::vector<bool>{false});
+}

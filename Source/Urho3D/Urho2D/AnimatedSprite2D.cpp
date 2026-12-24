@@ -184,7 +184,8 @@ void AnimatedSprite2D::SetAnimation(const ea::string& name, LoopMode2D loopMode)
 
 void AnimatedSprite2D::SetLoopMode(LoopMode2D loopMode)
 {
-    loopMode_ = loopMode;
+    // The "Loop Mode" attribute comes after "Animation", so apply the mode to the current animation.
+    SetAnimation(animationName_, loopMode);
 }
 
 void AnimatedSprite2D::SetSpeed(float speed)

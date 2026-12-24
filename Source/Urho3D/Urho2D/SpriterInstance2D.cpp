@@ -160,19 +160,14 @@ void SpriterInstance::OnSetEntity(Entity* entity)
 
 void SpriterInstance::OnSetAnimation(Animation* animation, LoopMode loopMode)
 {
+    // The loop mode applies also when the animation stays the same.
+    if (animation)
+        looping_ = loopMode == Default ? animation->looping_ : loopMode == ForceLooped;
+
     if (animation == this->animation_)
         return;
 
     animation_ = animation;
-    if (animation_)
-    {
-        if (loopMode == Default)
-            looping_ = animation_->looping_;
-        else if (loopMode == ForceLooped)
-            looping_ = true;
-        else
-            looping_ = false;
-    }
 
     currentTime_ = 0.0f;
     Clear();
