@@ -53,8 +53,6 @@ TEST_CASE("Obstacle added before the navigation mesh follows the mesh")
     CHECK_FALSE(Tests::IsWalkable(mesh, Vector3::ZERO));
 }
 
-#endif
-
 TEST_CASE("Obstacles of a streamed mesh come in with their tiles")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
@@ -75,3 +73,19 @@ TEST_CASE("Obstacles of a streamed mesh come in with their tiles")
     Tests::RunFrame(context, 0.1f);
     CHECK_FALSE(Tests::IsWalkable(mesh, Vector3::ZERO));
 }
+
+TEST_CASE("A queued obstacle can be removed from the scene")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<DynamicNavigationMesh>(scene);
+    REQUIRE(mesh->Rebuild());
+
+    Node* obstacleNode = mesh->GetNode()->CreateChild("Obstacle");
+    SharedPtr<Obstacle> obstacle{obstacleNode->CreateComponent<Obstacle>()};
+    obstacle->Remove();
+    Tests::RunFrame(context, 0.1f);
+    CHECK(Tests::IsWalkable(mesh, Vector3::ZERO));
+}
+
+#endif

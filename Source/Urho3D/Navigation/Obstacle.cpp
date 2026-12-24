@@ -28,7 +28,7 @@ Obstacle::Obstacle(Context* context) :
 
 Obstacle::~Obstacle()
 {
-    if (obstacleId_ > 0 && ownerMesh_)
+    if (ownerMesh_)
         ownerMesh_->RemoveObstacle(this);
 }
 
@@ -88,7 +88,8 @@ void Obstacle::OnSceneSet(Scene* previousScene, Scene* scene)
     }
     else
     {
-        if (obstacleId_ > 0 && ownerMesh_)
+        // Also remove an obstacle which is still in the queue of the mesh
+        if (ownerMesh_)
             ownerMesh_->RemoveObstacle(this);
 
         UnsubscribeFromEvent(E_NAVIGATION_TILE_ADDED);
