@@ -80,7 +80,6 @@ private:
 
     Vector3 GetTargetPosition() const;
     Plane GetGroundPlane() const;
-    Vector2 ProjectOnGround(const Vector3& position) const;
     float GetHeelReachDistance() const;
     float GetToeReachDistance() const;
     Vector3 RecoverFromGroundPenetration(const Vector3& toeToHeel, const Vector3& toePosition) const;
@@ -90,8 +89,6 @@ private:
         const Transform& frameOfReference, const Vector3& toeTargetPosition) const;
     Quaternion CalculateLegRotation(
         const Vector3& toeTargetPosition, const Vector3& originalDirection, const Vector3& currentDirection) const;
-    Vector2 CalculateLegOffset(
-        const Transform& frameOfReference, const Vector3& toeTargetPosition, const Vector3& bendDirection);
 
     Vector3 CalculateToeToHeel(const Transform& frameOfReference, float tiptoeFactor, const Vector3& toeTargetPosition,
         const Vector3& originalDirection, const Vector3& currentDirection, const Quaternion& footRotation) const;
@@ -134,7 +131,6 @@ private:
     struct LocalCache
     {
         Vector3 toeToHeel_;
-        float defaultThighToToeDistance_{};
 
         Vector3 bendDirection_;
         Vector3 targetDirection_;
@@ -142,7 +138,6 @@ private:
         Vector3 defaultToeOffset_;
         Quaternion defaultToeRotation_;
 
-        Quaternion toeRotation_;
     } local_;
 
     Vector3 latestTargetPosition_;

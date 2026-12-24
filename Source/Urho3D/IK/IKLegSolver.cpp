@@ -146,7 +146,6 @@ void IKLegSolver::UpdateChainLengths(const Transform& inverseLocalFrameOfReferen
     const IKNode& toeBone = *footSegment_.endNode_;
 
     local_.toeToHeel_ = heelBone.localOriginalPosition_ - toeBone.localOriginalPosition_;
-    local_.defaultThighToToeDistance_ = (toeBone.localOriginalPosition_ - thighBone.localOriginalPosition_).Length();
 
     local_.bendDirection_ = inverseLocalFrameOfReference.rotation_ * bendDirection_;
     local_.targetDirection_ = inverseLocalFrameOfReference.rotation_
@@ -156,7 +155,6 @@ void IKLegSolver::UpdateChainLengths(const Transform& inverseLocalFrameOfReferen
     local_.defaultToeOffset_ =
         heelBone.localOriginalRotation_.Inverse() * (toeBone.localOriginalPosition_ - heelBone.localOriginalPosition_);
     local_.defaultToeRotation_ = heelBone.localOriginalRotation_.Inverse() * toeBone.localOriginalRotation_;
-    local_.toeRotation_ = inverseLocalFrameOfReference.rotation_ * toeBone.localOriginalRotation_;
 }
 
 void IKLegSolver::EnsureInitialized()
@@ -198,15 +196,6 @@ Plane IKLegSolver::GetGroundPlane() const
 {
     Node* groundNode = groundTarget_ ? groundTarget_ : node_;
     return Plane{groundNode->GetWorldUp(), groundNode->GetWorldPosition()};
-}
-
-Vector2 IKLegSolver::ProjectOnGround(const Vector3& position) const
-{
-    Node* groundNode = groundTarget_ ? groundTarget_ : node_;
-    const Vector3 right = groundNode->GetWorldRotation() * Vector3::RIGHT;
-    const Vector3 forward = groundNode->GetWorldRotation() * Vector3::FORWARD;
-    const Vector3 localPos = position - groundNode->GetWorldPosition();
-    return {right.DotProduct(localPos), forward.DotProduct(localPos)};
 }
 
 float IKLegSolver::GetHeelReachDistance() const
