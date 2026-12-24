@@ -287,7 +287,7 @@ void PointerAdapter::UpdatePointer(const Vector2& position, bool press, bool mov
             using namespace MouseButtonUp;
 
             VariantMap& eventData = GetEventDataMap();
-            eventData[P_BUTTON] = 0;
+            eventData[P_BUTTON] = MOUSEB_LEFT;
             eventData[P_BUTTONS] = pointerPressed_ ? MOUSEB_LEFT : 0;
             eventData[P_QUALIFIERS] = input->GetQualifiers();
             SendEvent(E_MOUSEBUTTONUP, eventData);
