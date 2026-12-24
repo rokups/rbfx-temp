@@ -185,7 +185,7 @@ void Vehicle2::FixedUpdate(float timeStep)
     if (accelerator < 0.0f)
         accelerator *= 0.5f;
 
-    if (inputMap_->Evaluate("Brake"))
+    if (inputMap_ && inputMap_->Evaluate("Brake"))
     {
         brakingForce = 1.0f;
     }
