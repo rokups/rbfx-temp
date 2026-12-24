@@ -139,6 +139,7 @@ public:
 
 private:
     const XrActionSetPtr actionSet_;
+    XrResult syncResult_{XR_SUCCESS};
 };
 
 /// Wrapper to load and manage wand models.
@@ -308,6 +309,11 @@ protected:
     XrSpaceLocation headLocation_{XR_TYPE_SPACE_LOCATION};
     /// Velocity tracking information of the head.
     XrSpaceVelocity headVelocity_{XR_TYPE_SPACE_VELOCITY};
+
+    /// Last results of the calls of each frame.
+    XrResult waitFrameResult_{XR_SUCCESS};
+    XrResult beginFrameResult_{XR_SUCCESS};
+    XrResult endFrameResult_{XR_SUCCESS};
 
     /// Blending mode the compositor will be told to use. Assumed that when not opaque the correct mode will be be
     /// received from querying.

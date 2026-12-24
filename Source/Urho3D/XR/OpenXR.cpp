@@ -194,6 +194,14 @@ template <size_t N> void CopyNameXR(char (&dest)[N], const ea::string& name)
     dest[length] = '\0';
 }
 
+/// Check a call of each frame. Log a failure only when the result changes.
+void CheckFrameResultXR(XrResult result, XrResult& lastResult, const char* function)
+{
+    if (result != lastResult && XR_FAILED(result))
+        xrCheckResult(result, function, __FILE__, __LINE__, __FUNCTION__);
+    lastResult = result;
+}
+
 XrDebugUtilsMessengerEXTPtr CreateDebugMessengerXR(XrInstance instance)
 {
     XrDebugUtilsMessengerCreateInfoEXT debugUtils = {XR_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT};
@@ -1157,7 +1165,7 @@ void OpenXRActionGroup::Synchronize(XrSession session)
     XrActionsSyncInfo sync = {XR_TYPE_ACTIONS_SYNC_INFO};
     sync.activeActionSets = &activeSet;
     sync.countActiveActionSets = 1;
-    xrSyncActions(session, &sync);
+    CheckFrameResultXR(xrSyncActions(session, &sync), syncResult_, "xrSyncActions");
 }
 
 OpenXRControllerModel::OpenXRControllerModel(Context* context, VRHand hand, XrInstance instance)
@@ -1687,12 +1695,15 @@ bool OpenXR::UpdateSessionState(XrSessionState state)
 void OpenXR::BeginFrame()
 {
     XrFrameState frameState = {XR_TYPE_FRAME_STATE};
-    xrWaitFrame(session_.Raw(), nullptr, &frameState);
+    const XrResult waitResult = xrWaitFrame(session_.Raw(), nullptr, &frameState);
+    CheckFrameResultXR(waitResult, waitFrameResult_, "xrWaitFrame");
 
     XrFrameBeginInfo beginInfo = {XR_TYPE_FRAME_BEGIN_INFO};
-    xrBeginFrame(session_.Raw(), &beginInfo);
+    CheckFrameResultXR(xrBeginFrame(session_.Raw(), &beginInfo), beginFrameResult_, "xrBeginFrame");
 
-    predictedTime_ = frameState.predictedDisplayTime;
+    // Keep the last valid time after a failure.
+    if (XR_SUCCEEDED(waitResult))
+        predictedTime_ = frameState.predictedDisplayTime;
 }
 
 void OpenXR::LocateViewsAndSpaces()
@@ -1870,7 +1881,7 @@ void OpenXR::EndFrame(XrFrameEndInfo& endInfo)
     endInfo.environmentBlendMode = blendMode_;
     endInfo.displayTime = predictedTime_;
 
-    URHO3D_CHECK_OPENXR(xrEndFrame(session_.Raw(), &endInfo));
+    CheckFrameResultXR(xrEndFrame(session_.Raw(), &endInfo), endFrameResult_, "xrEndFrame");
 }
 
 void OpenXR::HandleEndRendering()
