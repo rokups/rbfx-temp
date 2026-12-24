@@ -55,7 +55,8 @@ void Button::Update(float timeStep)
         repeatTimer_ -= timeStep;
         if (repeatTimer_ <= 0.0f)
         {
-            repeatTimer_ += 1.0f / repeatRate_;
+            // Do not repay the time of a long frame with one event on each of the next frames
+            repeatTimer_ = Max(repeatTimer_ + 1.0f / repeatRate_, 0.0f);
 
             using namespace Pressed;
 
