@@ -180,7 +180,6 @@ private:
 
     bool focusPending_{};
     bool openPending_{};
-    bool wasOpen_{};
     bool open_{};
 
     ImGuiWindowFlags windowFlags_{};

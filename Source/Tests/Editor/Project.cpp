@@ -464,3 +464,14 @@ TEST_CASE("Resource browser accepts an invalid root index")
     tab->ReadIniSettings("SelectedRoot=-1");
     CHECK(tab->GetSelection().selectedRoot_ == 0);
 }
+
+TEST_CASE("Project gives the context to the file analysis")
+{
+    TestProject test;
+    test.Open();
+    Context* context{};
+    test.project_->AddAnalyzeFileCallback(
+        [&](ResourceFileDescriptor&, const AnalyzeFileContext& ctx) { context = ctx.context_; });
+    test.project_->GetResourceDescriptor("Test.txt");
+    CHECK(context == test.context_);
+}

@@ -200,10 +200,7 @@ void ResourceEditorTab::CloseAllResources()
     if (loadResources_)
     {
         for (const auto& [resourceName, data] : resources_)
-        {
-            const bool isActive = resourceName == activeResourceName_;
             OnResourceUnloaded(resourceName);
-        }
     }
     resources_.clear();
     activeResourceName_ = "";

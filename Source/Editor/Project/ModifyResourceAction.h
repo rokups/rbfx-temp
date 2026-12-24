@@ -48,8 +48,6 @@ private:
 
     ea::unordered_map<ea::string, ResourceData> oldData_;
     ea::unordered_map<ea::string, ResourceData> newData_;
-
-    mutable ea::function<void()> callback_;
 };
 
 }

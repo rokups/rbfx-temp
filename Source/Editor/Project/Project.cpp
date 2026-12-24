@@ -481,6 +481,7 @@ ResourceFileDescriptor Project::GetResourceDescriptor(const ea::string& resource
     auto cache = context_->GetSubsystem<ResourceCache>();
 
     AnalyzeFileContext ctx;
+    ctx.context_ = context_;
     ctx.binaryFile_ = cache->GetFile(resourceName, false);
 
     if (ctx.binaryFile_ && resourceName.ends_with(".xml", false))
@@ -877,6 +878,8 @@ void Project::Render()
         rmlUi->ReloadFonts();
 
         OnInitialized(this);
+        for (EditorTab* tab : tabs_)
+            tab->OnProjectLoaded();
 
         for (const auto& [command, exitOnCompletion] : pendingCommands_)
             ProcessCommand(command, exitOnCompletion);
