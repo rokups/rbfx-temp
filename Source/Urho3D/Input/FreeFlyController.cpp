@@ -286,9 +286,8 @@ FreeFlyController::Movement FreeFlyController::HandleGenericJoystick(const Joyst
     // Apply acceleration
     if (state->HasAxisPosition(4))
     {
-        AxisAdapter triggerAdapter = axisAdapter_;
-        triggerAdapter.SetNeutralValue(-1.0f);
-        const float value = (1.0f + axisAdapter_.Transform(state->GetAxisPosition(4))) * 0.5f;
+        // Only the positive half accelerates, because a raw trigger can rest at -1 or at 0.
+        const float value = axisAdapter_.Transform(state->GetAxisPosition(4));
         speed = Lerp(speed_, acceleratedSpeed_, Clamp(value, 0.0f, 1.0f));
     }
 
