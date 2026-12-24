@@ -12,6 +12,9 @@ from typing import List, Dict, Tuple
 
 COMPRESSED_BLOCK_SIZE = 32768
 
+# hash * 65599 is the same as (hash << 6) + (hash << 16) - hash in SDBMHash of the engine
+SDBM_FACTOR = 65599
+
 IGNORE_EXTENSIONS = ['.bak', '.rule']
 
 
@@ -24,16 +27,11 @@ class FileEntry:
         self.checksum = checksum
 
 
-def sdbm_hash(hash_val: int, byte_val: int) -> int:
-    """SDBM hash function."""
-    return (byte_val + (hash_val << 6) + (hash_val << 16) - hash_val) & 0xFFFFFFFF
-
-
-def calculate_checksum(data: bytes, initial: int = 0) -> int:
+def calculate_checksum(data: bytes) -> int:
     """Calculate SDBM checksum for data."""
-    checksum = initial
+    checksum = 0
     for byte in data:
-        checksum = sdbm_hash(checksum, byte)
+        checksum = (checksum * SDBM_FACTOR + byte) & 0xFFFFFFFF
     return checksum
 
 
@@ -163,8 +161,9 @@ def write_package_file(package_name: str, root_dir: str, entries: List[FileEntry
             total_data_size += data_size
 
             # Calculate checksums
-            entry.checksum = calculate_checksum(data, 0)
-            checksum = calculate_checksum(data, checksum)
+            entry.checksum = calculate_checksum(data)
+            # Append the file to the package checksum without a second loop over the data
+            checksum = (checksum * pow(SDBM_FACTOR, data_size, 1 << 32) + entry.checksum) & 0xFFFFFFFF
 
             if not compress:
                 if not quiet:
