@@ -79,4 +79,22 @@ TEMPLATE_TEST_CASE("A rebuild removes tiles which lost all geometry", "", Naviga
     CHECK(mesh->HasTile({-1, 0}));
 }
 
+TEST_CASE("Async tile build works without a callback")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<NavigationMesh>(scene);
+    REQUIRE(mesh->Allocate());
+
+    // Tiles with and without geometry
+    mesh->BuildTilesAsync({0, 0}, {5, 0});
+    context->GetSubsystem<WorkQueue>()->CompleteAll();
+    CHECK(mesh->HasTile({0, 0}));
+
+    // Destroy the mesh while a build runs
+    mesh->BuildTilesAsync({-1, -1}, {0, 0});
+    mesh->GetNode()->Remove();
+    context->GetSubsystem<WorkQueue>()->CompleteAll();
+}
+
 #endif

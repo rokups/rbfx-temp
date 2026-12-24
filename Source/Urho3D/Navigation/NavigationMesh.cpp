@@ -1633,7 +1633,8 @@ void NavigationMesh::BuildTilesFromGeometryAsync(const NavigationGeometryInfoVec
         if (build->IsEmpty())
         {
             RemoveTile(tileIndex);
-            callback(tileIndex, true);
+            if (callback)
+                callback(tileIndex, true);
             continue;
         }
 
@@ -1659,7 +1660,8 @@ void NavigationMesh::BuildTilesFromGeometryAsync(const NavigationGeometryInfoVec
                     }
                 }
 
-                callback(build->tileIndex_, success);
+                if (callback)
+                    callback(build->tileIndex_, success);
             });
         });
     }
