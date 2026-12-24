@@ -59,9 +59,10 @@ Vector3 SmoothLocomotionAim(Node* rigNode, XRBinding* joystickBinding, VRHand wh
     Vector3 fore = Vector3::ZERO;
     Vector3 right = Vector3::ZERO;
 
-    auto trans = vr->GetHandAimTransform(whichHand);
-    fore = trans * Vector3::FORWARD;
-    right = trans * Vector3::RIGHT;
+    // The aim pose is in the space of the rig. Use only the rotation, these are directions.
+    const Quaternion rotation = rigNode->GetWorldRotation() * vr->GetHandAimTransform(whichHand).Rotation();
+    fore = rotation * Vector3::FORWARD;
+    right = rotation * Vector3::RIGHT;
 
     if (xzPlanar)
     {

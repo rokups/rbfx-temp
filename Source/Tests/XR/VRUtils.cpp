@@ -124,4 +124,25 @@ TEST_CASE("SmoothLocomotionAim moves in the direction of the stick")
     CHECK(rig.Aim({1.0f, -1.0f}).Equals({1.0f, 0.0f, -1.0f}));
 }
 
+TEST_CASE("SmoothLocomotionAim follows the rotation of the rig and of the hand")
+{
+    TestRig rig;
+    // The position of the hand does not change the direction.
+    rig.vr_->aim_ = Matrix3x4{{0.3f, 1.2f, 0.5f}, Quaternion::IDENTITY, 1.0f};
+    CHECK(rig.Aim({0.0f, 1.0f}).Equals(Vector3::FORWARD));
+
+    for (const float yaw : {90.0f, 180.0f, 270.0f})
+    {
+        const Quaternion rotation{yaw, Vector3::UP};
+        rig.rig_->SetRotation(rotation);
+        CHECK(rig.Aim({0.0f, 1.0f}).Equals(rotation * Vector3::FORWARD));
+        CHECK(rig.Aim({1.0f, 0.0f}).Equals(rotation * Vector3::RIGHT));
+    }
+
+    // Hand turned left by 90 degrees on a rig turned right by 90 degrees.
+    rig.rig_->SetRotation({90.0f, Vector3::UP});
+    rig.vr_->aim_ = Matrix3x4{{0.3f, 1.2f, 0.5f}, Quaternion{-90.0f, Vector3::UP}, 1.0f};
+    CHECK(rig.Aim({0.0f, 1.0f}).Equals(Vector3::FORWARD));
+}
+
 #endif
