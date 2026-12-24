@@ -2100,7 +2100,10 @@ void UI::ResizeRootElement()
                 format = TextureFormat::TEX_FORMAT_RGBA8_UNORM;
             const auto flags = texture_->GetParams().flags_ | TextureFlag::BindRenderTarget;
             if (texture_->SetSize(effectiveSize.x_, effectiveSize.y_, format, flags, texture_->GetMultiSample()))
-                texture_->GetRenderSurface()->SetUpdateMode(SURFACE_MANUALUPDATE);
+            {
+                if (RenderSurface* surface = texture_->GetRenderSurface())
+                    surface->SetUpdateMode(SURFACE_MANUALUPDATE);
+            }
             else
                 URHO3D_LOGERROR("Resizing of UI render target texture failed.");
         }

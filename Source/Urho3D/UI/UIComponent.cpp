@@ -152,7 +152,11 @@ UIComponent::UIComponent(Context* context)
     texture_->SetNumLevels(1);                                        // No mipmaps
     if (texture_->SetSize(UICOMPONENT_DEFAULT_TEXTURE_SIZE, UICOMPONENT_DEFAULT_TEXTURE_SIZE,
             TextureFormat::TEX_FORMAT_RGBA8_UNORM, TextureFlag::BindRenderTarget))
-        texture_->GetRenderSurface()->SetUpdateMode(SURFACE_MANUALUPDATE);
+    {
+        // No surface exists in headless mode
+        if (RenderSurface* surface = texture_->GetRenderSurface())
+            surface->SetUpdateMode(SURFACE_MANUALUPDATE);
+    }
     else
         URHO3D_LOGERROR("Resizing of UI rendertarget texture failed.");
 
@@ -206,7 +210,7 @@ void UIComponent::OnNodeSet(Node* previousNode, Node* currentNode)
     {
         auto* renderer = GetSubsystem<Renderer>();
         auto* model = node_->GetComponent<StaticModel>();
-        rootElement_->SetViewport(renderer->GetViewportForScene(GetScene(), viewportIndex_));
+        rootElement_->SetViewport(renderer ? renderer->GetViewportForScene(GetScene(), viewportIndex_) : nullptr);
         if (model == nullptr)
             model_ = model = node_->CreateComponent<StaticModel>();
         model->SetMaterial(material_);
@@ -224,9 +228,10 @@ void UIComponent::OnNodeSet(Node* previousNode, Node* currentNode)
 void UIComponent::SetViewportIndex(unsigned int index)
 {
     viewportIndex_ = index;
-    if (Scene* scene = GetScene())
+    auto* renderer = GetSubsystem<Renderer>();
+    Scene* scene = GetScene();
+    if (renderer && scene)
     {
-        auto* renderer = GetSubsystem<Renderer>();
         Viewport* viewport = renderer->GetViewportForScene(scene, index);
         rootElement_->SetViewport(viewport);
     }
