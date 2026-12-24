@@ -71,6 +71,10 @@ void Constraint2D::CreateJoint()
         return;
     }
 
+    // The body can be added after the constraint
+    if (node_ && (!ownerBody_ || ownerBody_->GetNode() != node_))
+        ownerBody_ = node_->GetComponent<RigidBody2D>();
+
     b2JointDef* jointDef = GetJointDef();
     if (jointDef)
     {
@@ -139,14 +143,7 @@ void Constraint2D::SetAttachedConstraint(Constraint2D* constraint)
 void Constraint2D::OnNodeSet(Node* previousNode, Node* currentNode)
 {
     if (node_)
-    {
         ownerBody_ = node_->GetComponent<RigidBody2D>();
-        if (!ownerBody_)
-        {
-            URHO3D_LOGERROR("No right body component in node, can not create constraint");
-            return;
-        }
-    }
 }
 
 void Constraint2D::OnSceneSet(Scene* previousScene, Scene* scene)

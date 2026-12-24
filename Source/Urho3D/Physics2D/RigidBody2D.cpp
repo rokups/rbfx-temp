@@ -517,6 +517,12 @@ void RigidBody2D::OnNodeSet(Node* previousNode, Node* currentNode)
             (*i)->CreateFixture();
             AddCollisionShape2D(*i);
         }
+
+        // CreateBody creates the joints of the constraints that were added before this body
+        ea::vector<Constraint2D*> constraints;
+        node_->FindComponents<Constraint2D>(constraints, ComponentSearchFlag::SelfDerived);
+        for (Constraint2D* constraint : constraints)
+            AddConstraint2D(constraint);
     }
 }
 

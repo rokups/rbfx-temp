@@ -108,3 +108,17 @@ TEST_CASE("2D distance length and motor angle survive joint creation")
     CHECK(node->GetComponent<ConstraintDistance2D>()->GetLength() == 1.0f);
     CHECK(node->GetComponent<ConstraintMotor2D>()->GetAngularOffset() == 0.5f);
 }
+
+TEST_CASE("2D constraint uses a rigid body that is added later")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* other = CreateBox(scene, Vector2(3.0f, 0.0f));
+    Node* node = scene->CreateChild();
+    auto joint = node->CreateComponent<ConstraintRevolute2D>();
+    joint->SetOtherBody(other);
+    CHECK(!joint->GetJoint());
+
+    node->CreateComponent<RigidBody2D>();
+    CHECK(joint->GetJoint());
+}
