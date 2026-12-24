@@ -36,6 +36,8 @@ RmlCanvasComponent::RmlCanvasComponent(Context* context)
 {
     offScreenUI_ = new RmlUI(context_, Format("RmlTextureComponent_{:p}", (void*)this).c_str());
     offScreenUI_->OnMouseMoveEvent.Subscribe(this, &RmlCanvasComponent::RemapMousePos);
+    // Without a render surface, the UI draws on the screen
+    offScreenUI_->SetRendering(false);
     texture_ = MakeShared<Texture2D>(context_);
     SetUpdateEventMask(USE_UPDATE);
 }
@@ -62,14 +64,20 @@ void RmlCanvasComponent::OnNodeSet(Node* previousNode, Node* currentNode)
 {
     if (node_ == nullptr)
         ClearTexture();
+    UpdateUIState();
 }
 
 void RmlCanvasComponent::OnSetEnabled()
 {
-    const bool enabled = IsEnabledEffective();
-    if (!enabled)
+    if (!IsEnabledEffective())
         ClearTexture();
-    offScreenUI_->SetRendering(enabled);
+    UpdateUIState();
+}
+
+void RmlCanvasComponent::UpdateUIState()
+{
+    const bool enabled = IsEnabledEffective();
+    offScreenUI_->SetRendering(enabled && texture_ && texture_->GetRenderSurface());
     offScreenUI_->SetBlockEvents(!enabled);
 }
 
@@ -98,6 +106,7 @@ void RmlCanvasComponent::SetUISize(IntVector2 size)
         SetEnabled(false);
         URHO3D_LOGERROR("RmlCanvasComponent: Resizing of UI render-target texture failed.");
     }
+    UpdateUIState();
     ClearTexture();
 }
 
@@ -240,7 +249,11 @@ void RmlCanvasComponent::SetTexture(Texture2D* texture)
         texture_->SetAddressMode(TextureCoordinate::U, ADDRESS_CLAMP);
         texture_->SetAddressMode(TextureCoordinate::V, ADDRESS_CLAMP);
         texture_->SetNumLevels(1);  // No mipmaps
+        if (RenderSurface* surface = texture_->GetRenderSurface())
+            offScreenUI_->SetRenderTarget(surface, clearColor_);
     }
+    // Without a render surface, the UI draws on the screen
+    UpdateUIState();
 }
 
 }

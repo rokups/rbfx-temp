@@ -51,6 +51,7 @@ protected:
     void OnSetEnabled() override;
     /// Set texture color to transparent.
     void ClearTexture();
+    void UpdateUIState();
     /// Convert screen coordinates to context-local coordinates of RmlUI instance.
     void RemapMousePos(IntVector2& screenPos);
 

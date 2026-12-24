@@ -68,3 +68,13 @@ TEST_CASE("RmlCanvasComponent stops when its node is disabled")
 
     CHECK(canvas->GetUI()->GetBlockEvents());
 }
+
+TEST_CASE("RmlCanvasComponent does not render without a render surface")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto scene = MakeShared<Scene>(context);
+    auto canvas = scene->CreateChild()->CreateComponent<RmlCanvasComponent>();
+
+    CHECK_FALSE(canvas->GetUI()->IsRendering());
+}
