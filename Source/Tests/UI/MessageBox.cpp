@@ -36,3 +36,16 @@ TEST_CASE("MessageBox destroys itself and its window on a button release")
     CHECK(box.Expired());
     CHECK(window.Expired());
 }
+
+TEST_CASE("MessageBox without a window does not leak")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto layout = CreateLayout(context, "<element type=\"NotAnElement\"/>");
+    WeakPtr<MessageBox> box(new MessageBox(context, "Message", "Title", layout));
+    REQUIRE(box);
+    CHECK(box->GetWindow() == nullptr);
+
+    Tests::RunFrame(context, 0.1f, 0.1f);
+
+    CHECK(box.Expired());
+}

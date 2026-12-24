@@ -6,6 +6,7 @@
 #include "Urho3D/Precompiled.h"
 
 #include "Urho3D/Core/Context.h"
+#include "Urho3D/Core/CoreEvents.h"
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Resource/XMLFile.h"
@@ -27,13 +28,23 @@ MessageBox::MessageBox(Context* context, const ea::string& messageString, const 
     messageText_(nullptr),
     okButton_(nullptr)
 {
+    // A windowless message box sends no E_MESSAGEACK. Keep it for the caller until the end of the frame.
+    const auto releaseLater = [this]
+    {
+        AddRef();
+        SubscribeToEvent(E_ENDFRAME, URHO3D_HANDLER(MessageBox, HandleWindowlessEndFrame));
+    };
+
     // If layout file is not given, use the default message box layout
     if (!layoutFile)
     {
         auto* cache = GetSubsystem<ResourceCache>();
         layoutFile = cache->GetResource<XMLFile>("UI/MessageBox.xml");
         if (!layoutFile)    // Error is already logged
-            return;         // Note: windowless MessageBox should not be used!
+        {
+            releaseLater(); // Note: windowless MessageBox should not be used!
+            return;
+        }
     }
 
     auto* ui = GetSubsystem<UI>();
@@ -41,7 +52,10 @@ MessageBox::MessageBox(Context* context, const ea::string& messageString, const 
     {
         SharedPtr<UIElement> holder = ui->LoadLayout(layoutFile, styleFile);
         if (!holder)    // Error is already logged
+        {
+            releaseLater();
             return;
+        }
         window_ = holder;
         root->AddChild(window_);    // Take ownership of the object before SharedPtr goes out of scope
     }
@@ -114,6 +128,12 @@ const ea::string& MessageBox::GetTitle() const
 const ea::string& MessageBox::GetMessage() const
 {
     return window_ && messageText_ ? messageText_->GetText() : EMPTY_STRING;
+}
+
+void MessageBox::HandleWindowlessEndFrame(StringHash eventType, VariantMap& eventData)
+{
+    UnsubscribeFromEvent(E_ENDFRAME);
+    ReleaseRef();
 }
 
 void MessageBox::HandleMessageAcknowledged(StringHash eventType, VariantMap& eventData)

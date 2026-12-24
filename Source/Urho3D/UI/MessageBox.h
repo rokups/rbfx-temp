@@ -51,6 +51,8 @@ public:
     UIElement* GetWindow() const { return window_.Get(); }
 
 private:
+    /// Release a message box that has no window.
+    void HandleWindowlessEndFrame(StringHash eventType, VariantMap& eventData);
     /// Handle events that dismiss the message box.
     void HandleMessageAcknowledged(StringHash eventType, VariantMap& eventData);
 
