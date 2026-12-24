@@ -376,7 +376,7 @@ void WriteIES(unsigned char* data, unsigned width, unsigned height, ea::vector<f
 
 void Blur(unsigned char* data, unsigned width, unsigned height, const float* kernel, unsigned kernelWidth)
 {
-    const int kernelDim = (kernelWidth / 2);
+    const ea::vector<unsigned char> source(data, data + width * height);
     for (int x = 0; x < width; ++x)
     {
         for (int y = 0; y < height; ++y)
@@ -388,7 +388,7 @@ void Blur(unsigned char* data, unsigned width, unsigned height, const float* ker
                 {
                     const int xSample = (x - kernelWidth / 2 + filterX + width) % width;
                     const int ySample = (y - kernelWidth / 2 + filterY + height) % height;
-                    const float value = data[ySample + xSample * height] / 255.0f;
+                    const float value = source[ySample + xSample * height] / 255.0f;
                     average += value * kernel[filterY + filterX * kernelWidth];
                 }
             }
