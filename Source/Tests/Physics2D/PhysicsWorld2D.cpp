@@ -207,3 +207,10 @@ TEST_CASE("2D single raycast returns the nearest hit and no old data")
     world->RaycastSingle(result, Vector2(-2.0f, 5.0f), Vector2(6.0f, 5.0f));
     CHECK(!(result != PhysicsRaycastResult2D{}));
 }
+
+TEST_CASE("2D screen query without a renderer returns null")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto world = MakeShared<PhysicsWorld2D>(context);
+    CHECK(world->GetRigidBody(0, 0) == nullptr);
+}
