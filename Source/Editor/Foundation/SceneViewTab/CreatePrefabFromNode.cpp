@@ -13,6 +13,9 @@
 #include <Urho3D/Graphics/Skybox.h>
 #include <Urho3D/Graphics/TextureCube.h>
 #include <Urho3D/Graphics/Zone.h>
+#include <Urho3D/IO/FileSystem.h>
+#include <Urho3D/IO/TemporaryFile.h>
+#include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Scene/Node.h>
 #include <Urho3D/Scene/PrefabReference.h>
@@ -179,7 +182,15 @@ void PrefabFromNodeFactory::SaveNodeAsPrefab(Node* node, const ea::string& resou
     NodePrefab& nodePrefab = prefab_->GetMutableNodePrefab();
     nodePrefab = CreatePrefabFromNode(node);
     prefab_->NormalizeIds();
-    prefab_->SaveFile(fileName);
+
+    // The node is replaced below, so the file must be complete
+    GetSubsystem<FileSystem>()->CreateDirsRecursive(GetPath(fileName));
+    VectorBuffer buffer;
+    if (!prefab_->Save(buffer) || !WriteFileThroughTemporary(context_, fileName, buffer.GetBuffer()))
+    {
+        URHO3D_LOGERROR("Cannot write prefab '{}'", fileName);
+        return;
+    }
 
     if (replaceWithReference_ && tab_ && node != node->GetScene())
     {
