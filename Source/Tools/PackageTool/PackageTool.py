@@ -136,78 +136,87 @@ def write_package_file(package_name: str, root_dir: str, entries: List[FileEntry
 
     checksum = 0
 
-    with open(package_name, 'wb') as dest:
-        # Write header with placeholder checksum
-        write_header(dest, len(entries), 0, compress)
+    # Keep the old package until the new one is complete
+    temp_name = package_name + '.tmp'
+    try:
+        with open(temp_name, 'wb') as dest:
+            # Write header with placeholder checksum
+            write_header(dest, len(entries), 0, compress)
 
-        # Write file entries (offsets are placeholders)
-        for entry in entries:
-            write_string(dest, base_path + entry.name)
-            write_uint(dest, entry.offset)
-            write_uint(dest, entry.size)
-            write_uint(dest, entry.checksum)
+            # Write file entries (offsets are placeholders)
+            for entry in entries:
+                write_string(dest, base_path + entry.name)
+                write_uint(dest, entry.offset)
+                write_uint(dest, entry.size)
+                write_uint(dest, entry.checksum)
 
-        total_data_size = 0
+            total_data_size = 0
 
-        # Write file data and calculate checksums
-        for entry in entries:
-            entry.offset = dest.tell()
-            file_path = os.path.join(root_dir, entry.name)
+            # Write file data and calculate checksums
+            for entry in entries:
+                entry.offset = dest.tell()
+                file_path = os.path.join(root_dir, entry.name)
 
-            with open(file_path, 'rb') as src:
-                data = src.read()
+                with open(file_path, 'rb') as src:
+                    data = src.read()
 
-            data_size = len(data)
-            total_data_size += data_size
+                data_size = len(data)
+                total_data_size += data_size
 
-            # Calculate checksums
-            entry.checksum = calculate_checksum(data)
-            # Append the file to the package checksum without a second loop over the data
-            checksum = (checksum * pow(SDBM_FACTOR, data_size, 1 << 32) + entry.checksum) & 0xFFFFFFFF
+                # Calculate checksums
+                entry.checksum = calculate_checksum(data)
+                # Append the file to the package checksum without a second loop over the data
+                checksum = (checksum * pow(SDBM_FACTOR, data_size, 1 << 32) + entry.checksum) & 0xFFFFFFFF
 
-            if not compress:
-                if not quiet:
-                    print(f"{entry.name} size {data_size}")
-                dest.write(data)
-            else:
-                # Compress in blocks
-                pos = 0
-                compressed_start = dest.tell()
+                if not compress:
+                    if not quiet:
+                        print(f"{entry.name} size {data_size}")
+                    dest.write(data)
+                else:
+                    # Compress in blocks
+                    pos = 0
+                    compressed_start = dest.tell()
 
-                while pos < data_size:
-                    unpacked_size = min(block_size, data_size - pos)
-                    block = data[pos:pos + unpacked_size]
+                    while pos < data_size:
+                        unpacked_size = min(block_size, data_size - pos)
+                        block = data[pos:pos + unpacked_size]
 
-                    # Compress block using LZ4 HC with level 9 (matches C++ default)
-                    compressed = lz4.block.compress(block, mode='high_compression',
-                                                   compression=9, store_size=False)
-                    packed_size = len(compressed)
+                        # Compress block using LZ4 HC with level 9 (matches C++ default)
+                        compressed = lz4.block.compress(block, mode='high_compression',
+                                                       compression=9, store_size=False)
+                        packed_size = len(compressed)
 
-                    write_ushort(dest, unpacked_size)
-                    write_ushort(dest, packed_size)
-                    dest.write(compressed)
+                        write_ushort(dest, unpacked_size)
+                        write_ushort(dest, packed_size)
+                        dest.write(compressed)
 
-                    pos += unpacked_size
+                        pos += unpacked_size
 
-                if not quiet:
-                    total_packed_bytes = dest.tell() - compressed_start
-                    ratio = data_size / total_packed_bytes if total_packed_bytes > 0 else 0
-                    print(f"{entry.name}\tin: {data_size}\tout: {total_packed_bytes}\tratio: {ratio:.6f}")
+                    if not quiet:
+                        total_packed_bytes = dest.tell() - compressed_start
+                        ratio = data_size / total_packed_bytes if total_packed_bytes > 0 else 0
+                        print(f"{entry.name}\tin: {data_size}\tout: {total_packed_bytes}\tratio: {ratio:.6f}")
 
-        # Write package size at the end
-        current_size = dest.tell()
-        write_uint(dest, current_size + 4)
+            # Write package size at the end
+            current_size = dest.tell()
+            write_uint(dest, current_size + 4)
 
-        # Rewrite header with correct values
-        dest.seek(0)
-        write_header(dest, len(entries), checksum, compress)
+            # Rewrite header with correct values
+            dest.seek(0)
+            write_header(dest, len(entries), checksum, compress)
 
-        # Rewrite entries with correct offsets and checksums
-        for entry in entries:
-            write_string(dest, base_path + entry.name)
-            write_uint(dest, entry.offset)
-            write_uint(dest, entry.size)
-            write_uint(dest, entry.checksum)
+            # Rewrite entries with correct offsets and checksums
+            for entry in entries:
+                write_string(dest, base_path + entry.name)
+                write_uint(dest, entry.offset)
+                write_uint(dest, entry.size)
+                write_uint(dest, entry.checksum)
+
+        os.replace(temp_name, package_name)
+    except BaseException:
+        if os.path.exists(temp_name):
+            os.remove(temp_name)
+        raise
 
     if not quiet:
         final_size = os.path.getsize(package_name)

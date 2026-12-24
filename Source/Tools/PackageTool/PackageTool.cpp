@@ -19,6 +19,8 @@
 #include <LZ4/lz4.h>
 #include <LZ4/lz4hc.h>
 
+#include <sys/stat.h>
+
 #include <Urho3D/DebugNew.h>
 
 
@@ -46,6 +48,28 @@ unsigned blockSize_ = COMPRESSED_BLOCK_SIZE;
 ea::string ignoreExtensions_[] = {
     ".bak",
     ".rule"
+};
+
+/// Package file that is not complete yet. An error deletes it.
+class PackageWriter : public File
+{
+public:
+    using File::File;
+
+    unsigned Write(const void* data, unsigned size) override
+    {
+        if (File::Write(data, size) != size)
+            Fail("Could not write file " + GetName());
+        return size;
+    }
+
+    void Fail(const ea::string& message)
+    {
+        // Windows cannot delete an open file
+        Close();
+        fileSystem_->Delete(GetName());
+        ErrorExit(message);
+    }
 };
 
 int main(int argc, char** argv);
@@ -215,9 +239,11 @@ void WritePackageFile(const ea::string& fileName, const ea::string& rootDir)
     if (!quiet_)
         PrintLine("Writing package");
 
-    File dest(context_);
-    if (!dest.Open(fileName, FILE_WRITE))
-        ErrorExit("Could not open output file " + fileName);
+    // Keep the old package until the new one is complete
+    const ea::string tempFileName = fileName + ".tmp";
+    PackageWriter dest(context_);
+    if (!dest.Open(tempFileName, FILE_WRITE))
+        ErrorExit("Could not open output file " + tempFileName);
 
     // Write ID, number of files & placeholder for checksum
     WriteHeader(dest);
@@ -242,14 +268,14 @@ void WritePackageFile(const ea::string& fileName, const ea::string& rootDir)
 
         File srcFile(context_, fileFullPath);
         if (!srcFile.IsOpen())
-            ErrorExit("Could not open file " + fileFullPath);
+            dest.Fail("Could not open file " + fileFullPath);
 
         unsigned dataSize = entries_[i].size_;
         totalDataSize += dataSize;
         ea::unique_ptr<unsigned char[]> buffer(new unsigned char[dataSize]);
 
         if (srcFile.Read(&buffer[0], dataSize) != dataSize)
-            ErrorExit("Could not read file " + fileFullPath);
+            dest.Fail("Could not read file " + fileFullPath);
         srcFile.Close();
 
         for (unsigned j = 0; j < dataSize; ++j)
@@ -278,7 +304,7 @@ void WritePackageFile(const ea::string& fileName, const ea::string& rootDir)
 
                 auto packedSize = (unsigned)LZ4_compress_HC((const char*)&buffer[pos], (char*)compressBuffer.get(), unpackedSize, LZ4_compressBound(unpackedSize), 0);
                 if (!packedSize)
-                    ErrorExit("LZ4 compression failed for file " + entries_[i].name_ + " at offset " + ea::to_string(pos));
+                    dest.Fail("LZ4 compression failed for file " + entries_[i].name_ + " at offset " + ea::to_string(pos));
 
                 dest.WriteUShort((unsigned short)unpackedSize);
                 dest.WriteUShort((unsigned short)packedSize);
@@ -314,11 +340,25 @@ void WritePackageFile(const ea::string& fileName, const ea::string& rootDir)
         dest.WriteUInt(entries_[i].checksum_);
     }
 
+    // Close writes the buffered data and does not report an error, so compare the size on the disk
+    const unsigned packageSize = dest.GetSize();
+    dest.Close();
+    // Windows cannot rename an open file, so do not open the file for the size
+#ifdef WIN32
+    struct _stat64 info{};
+    const bool found = _wstat64(GetWideNativePath(tempFileName).c_str(), &info) == 0;
+#else
+    struct stat info{};
+    const bool found = stat(tempFileName.c_str(), &info) == 0;
+#endif
+    if (!found || info.st_size != packageSize || !fileSystem_->Rename(tempFileName, fileName))
+        dest.Fail("Could not write output file " + fileName);
+
     if (!quiet_)
     {
         PrintLine("Number of files: " + ea::to_string(entries_.size()));
         PrintLine("File data size: " + ea::to_string(totalDataSize));
-        PrintLine("Package size: " + ea::to_string(dest.GetSize()));
+        PrintLine("Package size: " + ea::to_string(packageSize));
         PrintLine("Checksum: " + ea::to_string(checksum_));
         PrintLine("Compressed: " + ea::string(compress_ ? "yes" : "no"));
     }
