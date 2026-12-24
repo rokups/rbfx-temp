@@ -211,7 +211,15 @@ void AssetManager::ProcessFileSystemUpdates()
 
     if (!pathUpdates.empty())
     {
-        UpdateAssetPipelines();
+        auto fs = GetSubsystem<FileSystem>();
+        const auto mayContainPipeline = [&](const ea::string& path)
+        {
+            return AssetPipeline::CheckExtension(path) || fs->DirExists(GetFileName(path))
+                || ea::any_of(assetPipelineFiles_.begin(), assetPipelineFiles_.end(),
+                    [&](const auto& pair) { return pair.first.starts_with(path); });
+        };
+        if (ea::any_of(pathUpdates.begin(), pathUpdates.end(), mayContainPipeline))
+            UpdateAssetPipelines();
         for (const ea::string& updatedPath : pathUpdates)
             InvalidateOutdatedAssetsInPath(updatedPath);
     }
@@ -219,7 +227,7 @@ void AssetManager::ProcessFileSystemUpdates()
 
 void AssetManager::EnsureAssetsAndCacheValid()
 {
-    if (!hasInvalidAssets_)
+    if (!hasInvalidAssets_ && initialized_)
         return;
 
     // Suppress resource reloading before files are deleted.
@@ -227,24 +235,24 @@ void AssetManager::EnsureAssetsAndCacheValid()
     auto cache = GetSubsystem<ResourceCache>();
     cache->SetResourceReloadSuspended(true);
 
-    CleanupInvalidatedAssets();
-    CleanupCacheFolder();
-    scanAssets_ = true;
+    const bool cacheChanged = CleanupInvalidatedAssets();
+    if (cacheChanged || !initialized_)
+        CleanupCacheFolder();
     hasInvalidAssets_ = false;
 }
 
 void AssetManager::ScanAndQueueAssetProcessing()
 {
-    if (!scanAssets_)
+    if (pathsToScan_.empty())
         return;
 
     Stats stats;
-    ScanAssetsInPath("", stats);
+    ScanAssetsInPaths(pathsToScan_, stats);
 
     URHO3D_LOGINFO("Assets scanned: {} processed, {} up-to-date, {} ignored",
         stats.numProcessedAssets_, stats.numUpToDateAssets_, stats.numIgnoredAssets_);
 
-    scanAssets_ = false;
+    pathsToScan_.clear();
 }
 
 void AssetManager::SerializeInBlock(Archive& archive)
@@ -403,6 +411,7 @@ bool AssetManager::IsAssetUpToDate(AssetDesc& assetDesc)
 void AssetManager::InvalidateAssetsInPath(const ea::string& resourcePath)
 {
     hasInvalidAssets_ = true;
+    pathsToScan_.insert(resourcePath);
     for (auto& [resourceName, assetDesc] : assets_)
     {
         if (resourceName.starts_with(resourcePath))
@@ -441,13 +450,18 @@ void AssetManager::InvalidateApplicableAssetsInPath(const ea::string& resourcePa
 
 void AssetManager::InvalidateOutdatedAssetsInPath(const ea::string& resourcePath)
 {
-    hasInvalidAssets_ = true;
+    if (!assets_.contains(resourcePath))
+        pathsToScan_.insert(resourcePath);
+
     for (auto& [resourceName, assetDesc] : assets_)
     {
         if (resourceName.starts_with(resourcePath) || assetDesc.dependencyModificationTimes_.contains(resourcePath))
         {
             if (!IsAssetUpToDate(assetDesc))
+            {
                 assetDesc.cacheInvalid_ = true;
+                hasInvalidAssets_ = true;
+            }
         }
     }
 }
@@ -463,15 +477,21 @@ void AssetManager::CleanupAssetOutputs(const AssetDesc& assetDesc)
     }
 }
 
-void AssetManager::CleanupInvalidatedAssets()
+bool AssetManager::CleanupInvalidatedAssets()
 {
+    bool anyOutputs = false;
     for (auto& [resourceName, assetDesc] : assets_)
     {
         if (assetDesc.cacheInvalid_)
+        {
             CleanupAssetOutputs(assetDesc);
+            anyOutputs = anyOutputs || !assetDesc.outputs_.empty();
+            pathsToScan_.insert(resourceName);
+        }
     }
 
     ea::erase_if(assets_, [](const auto& pair) { return pair.second.cacheInvalid_; });
+    return anyOutputs;
 }
 
 void AssetManager::CleanupCacheFolder()
@@ -595,10 +615,19 @@ void AssetManager::UpdateTransformHierarchy()
     }
 }
 
-void AssetManager::ScanAssetsInPath(const ea::string& resourcePath, Stats& stats)
+void AssetManager::ScanAssetsInPaths(const ea::set<ea::string>& resourcePaths, Stats& stats)
 {
+    ea::set<ea::string> resourceNames;
+    for (const ea::string& resourcePath : resourcePaths)
+    {
+        const StringVector files = EnumerateAssetFiles(resourcePath);
+        resourceNames.insert(files.begin(), files.end());
+        if (resourcePath.empty())
+            break;
+    }
+
     ea::vector<ea::string> queuedAssets;
-    for (const ea::string& resourceName : EnumerateAssetFiles(resourcePath))
+    for (const ea::string& resourceName : resourceNames)
     {
         const auto iter = assets_.find(resourceName);
         if (iter == assets_.end())
@@ -768,15 +797,23 @@ StringVector AssetManager::EnumerateAssetFiles(const ea::string& resourcePath) c
     auto fs = GetSubsystem<FileSystem>();
 
     StringVector result;
-    fs->ScanDir(result, GetFileName(resourcePath), "", SCAN_FILES | SCAN_RECURSIVE);
+    if (fs->FileExists(GetFileName(resourcePath)))
+    {
+        // ScanDir skips hidden files too
+        if (!resourcePath.starts_with(".") && !resourcePath.contains("/."))
+            result.push_back(resourcePath);
+    }
+    else
+    {
+        fs->ScanDir(result, GetFileName(resourcePath), "", SCAN_FILES | SCAN_RECURSIVE);
+        for (ea::string& fileName : result)
+            fileName = AddTrailingSlash(resourcePath) + fileName;
+    }
 
     ea::erase_if(result, [this](const ea::string& fileName)
     {
         return project_->IsFileNameIgnored(fileName);
     });
-
-    for (ea::string& fileName : result)
-        fileName = AddTrailingSlash(resourcePath) + fileName;
 
     ea::sort(result.begin(), result.end());
     return result;

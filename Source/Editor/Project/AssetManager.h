@@ -15,6 +15,7 @@
 #include <EASTL/functional.h>
 #include <EASTL/map.h>
 #include <EASTL/optional.h>
+#include <EASTL/set.h>
 #include <EASTL/unordered_set.h>
 
 namespace Urho3D
@@ -132,7 +133,8 @@ private:
     void InvalidateApplicableAssetsInPath(const ea::string& resourcePath, const AssetTransformerVector& transformers);
     void InvalidateOutdatedAssetsInPath(const ea::string& resourcePath);
     void CleanupAssetOutputs(const AssetDesc& assetDesc);
-    void CleanupInvalidatedAssets();
+    /// Return true if any of the assets had output files.
+    bool CleanupInvalidatedAssets();
     void CleanupCacheFolder();
     /// @}
 
@@ -145,7 +147,7 @@ private:
     void EnsureAssetsAndCacheValid();
     void ScanAndQueueAssetProcessing();
 
-    void ScanAssetsInPath(const ea::string& resourcePath, Stats& stats);
+    void ScanAssetsInPaths(const ea::set<ea::string>& resourcePaths, Stats& stats);
     bool QueueAssetProcessing(AssetTransformerInputVector& queue, const ea::string& resourceName,
         const ApplicationFlavor& flavor, bool isPostTransform);
     void ConsumeAssetQueue();
@@ -168,7 +170,8 @@ private:
     bool autoProcessAssets_{};
     bool reloadAssetPipelines_{};
     bool hasInvalidAssets_{};
-    bool scanAssets_{};
+    /// Files and directories that may contain assets that are not processed yet.
+    ea::set<ea::string> pathsToScan_;
 
     AssetPipelineDescVector assetPipelines_;
     ea::array<SharedPtr<AssetTransformerHierarchy>, 2 /*isPostTransform*/> transformerHierarchy_;

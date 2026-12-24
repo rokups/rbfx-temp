@@ -8,6 +8,7 @@
 #include <Editor/Project/Project.h>
 
 #include <Urho3D/Core/ProcessUtils.h>
+#include <Urho3D/Core/Timer.h>
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/Resource/JSONFile.h>
@@ -39,6 +40,17 @@ struct TestProject
     void Open(ProjectFlags flags = {})
     {
         project_ = MakeShared<Project>(context_, path_, path_ + "Settings.json", flags);
+    }
+
+    /// Render until the condition is true. The file watcher reports a change after one second.
+    template <class T> bool RenderUntil(const T& condition)
+    {
+        for (unsigned i = 0; i < 100 && !condition(); ++i)
+        {
+            project_->Render();
+            Time::Sleep(50);
+        }
+        return condition();
     }
 
     void Close()
@@ -83,6 +95,26 @@ public:
 
     static inline bool fail{};
     static inline unsigned numCalls{};
+};
+
+/// Transformer that records the processed assets.
+class RecordingTransformer : public AssetTransformer
+{
+    URHO3D_OBJECT(RecordingTransformer, AssetTransformer);
+
+public:
+    using AssetTransformer::AssetTransformer;
+
+    bool IsApplicable(const AssetTransformerInput& input) override { return input.resourceName_.ends_with(".src"); }
+    bool Execute(
+        const AssetTransformerInput& input, AssetTransformerOutput& output, const AssetTransformerVector&) override
+    {
+        names.push_back(input.resourceName_);
+        AddDependency(input, output, input.originalInputFileName_ + ".txt2");
+        return true;
+    }
+
+    static inline StringVector names;
 };
 
 SharedByteVector ToBytes(const ea::string& text)
@@ -282,3 +314,45 @@ TEST_CASE("Project does not create a renamed or deleted file again")
     CHECK_FALSE(test.fs_->DirExists(dataPath + "Moved"));
     CHECK(test.Read("Data/Moved2/File.txt") == "newer");
 }
+
+#ifdef URHO3D_FILEWATCHER
+TEST_CASE("Project imports only new and changed assets while it is open")
+{
+    TestProject test;
+    test.context_->AddFactoryReflection<RecordingTransformer>();
+    test.Write("Project.json", "{}");
+    test.Write("Data/Old.src", "old");
+    test.Write("Data/Old.src.txt2", "old");
+    test.Write("Data/Other.src", "old");
+    AssetPipeline pipeline(test.context_);
+    pipeline.AddTransformer(MakeShared<RecordingTransformer>(test.context_));
+    REQUIRE(pipeline.SaveFile(FileIdentifier{test.path_ + "Data/Default.assetpipeline"}));
+
+    auto& names = RecordingTransformer::names;
+    names.clear();
+    test.Open();
+    REQUIRE(test.RenderUntil([&] { return names.size() >= 2; }));
+    CHECK(names == StringVector{"Old.src", "Other.src"});
+
+    // Files in new directories, ignored files and hidden files
+    names.clear();
+    test.project_->IgnoreFileNamePattern("*.ignored.src");
+    test.Write("Data/New/.Hidden.src", "new");
+    test.Write("Data/New/A.ignored.src", "new");
+    test.Write("Data/New/Dir/New.src", "new");
+    REQUIRE(test.RenderUntil([&] { return !names.empty(); }));
+    CHECK(names == StringVector{"New/Dir/New.src"});
+
+    // A changed file
+    names.clear();
+    REQUIRE(test.fs_->SetLastModifiedTime(test.path_ + "Data/Other.src", 1000));
+    REQUIRE(test.RenderUntil([&] { return !names.empty(); }));
+    CHECK(names == StringVector{"Other.src"});
+
+    // A changed pipeline
+    names.clear();
+    REQUIRE(test.fs_->SetLastModifiedTime(test.path_ + "Data/Default.assetpipeline", 1000));
+    REQUIRE(test.RenderUntil([&] { return names.size() >= 3; }));
+    CHECK(names == StringVector{"New/Dir/New.src", "Old.src", "Other.src"});
+}
+#endif
