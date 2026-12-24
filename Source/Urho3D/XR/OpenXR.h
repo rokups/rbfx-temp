@@ -134,6 +134,7 @@ public:
     void AddBinding(OpenXRBinding* binding);
     OpenXRBinding* FindBindingImpl(const ea::string& name);
     void AttachToSession(XrSession session);
+    XrActionSet GetActionSet() const { return actionSet_.Raw(); }
     void Synchronize(XrSession session);
 
 private:

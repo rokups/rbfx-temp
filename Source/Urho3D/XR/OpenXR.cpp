@@ -920,39 +920,28 @@ ea::pair<SharedPtr<OpenXRBinding>, SharedPtr<OpenXRBinding>> CreateBinding(
     }
 }
 
-void SuggestInteractionProfile(XrInstance instance, XMLElement element, OpenXRActionGroup* actionGroup)
+/// Suggested bindings of all action sets by the path of the interaction profile.
+using SuggestedBindingMap = ea::unordered_map<ea::string, ea::vector<XrActionSuggestedBinding>>;
+
+void CollectSuggestedBindings(XrInstance instance, XMLElement actionSetElement, OpenXRActionGroup* actionGroup,
+    const StringVector& activeExtensions, SuggestedBindingMap& result)
 {
-    const ea::string device = element.GetAttribute("device");
-    XrPath devicePath{};
-    xrStringToPath(instance, device.c_str(), &devicePath);
-
-    XrInteractionProfileSuggestedBinding suggest = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
-    suggest.interactionProfile = devicePath;
-
-    ea::vector<XrActionSuggestedBinding> bindings;
-    for (auto child = element.GetChild("bind"); child.NotNull(); child = child.GetNext("bind"))
+    for (auto profile = actionSetElement.GetChild("profile"); profile.NotNull(); profile = profile.GetNext("profile"))
     {
-        ea::string action = child.GetAttribute("action");
-        ea::string bindPathString = child.GetAttribute("path");
+        const ea::string extension = profile.GetAttribute("extension");
+        if (!extension.empty() && !IsExtensionSupported(activeExtensions, extension.c_str()))
+            continue;
 
-        XrPath bindPath;
-        xrStringToPath(instance, bindPathString.c_str(), &bindPath);
-
-        if (OpenXRBinding* binding = actionGroup->FindBindingImpl(action))
+        for (auto bind = profile.GetChild("bind"); bind.NotNull(); bind = bind.GetNext("bind"))
         {
-            XrActionSuggestedBinding suggestedBinding{};
-            suggestedBinding.action = binding->action_.Raw();
-            suggestedBinding.binding = bindPath;
-            bindings.push_back(suggestedBinding);
+            if (OpenXRBinding* binding = actionGroup->FindBindingImpl(bind.GetAttribute("action")))
+            {
+                XrActionSuggestedBinding suggestedBinding{};
+                suggestedBinding.action = binding->action_.Raw();
+                xrStringToPath(instance, bind.GetAttributeCString("path"), &suggestedBinding.binding);
+                result[profile.GetAttribute("device")].push_back(suggestedBinding);
+            }
         }
-    }
-
-    if (!bindings.empty())
-    {
-        suggest.countSuggestedBindings = bindings.size();
-        suggest.suggestedBindings = bindings.data();
-
-        URHO3D_CHECK_OPENXR(xrSuggestInteractionProfileBindings(instance, &suggest));
     }
 }
 
@@ -986,15 +975,6 @@ SharedPtr<OpenXRActionGroup> CreateActionGroup(
         actionGroup->AddBinding(bindingLeft);
         if (bindingLeft != bindingRight)
             actionGroup->AddBinding(bindingRight);
-    }
-
-    for (auto child = element.GetChild("profile"); child.NotNull(); child = child.GetNext("profile"))
-    {
-        const ea::string extension = child.GetAttribute("extension");
-        if (!extension.empty() && !IsExtensionSupported(activeExtensions, extension.c_str()))
-            continue;
-
-        SuggestInteractionProfile(instance, child, actionGroup);
     }
 
     return actionGroup;
@@ -1878,10 +1858,35 @@ void OpenXR::HandleEndRendering()
 void OpenXR::BindActions(XMLFile* xmlFile)
 {
     auto rootElement = xmlFile->GetRoot();
+    SuggestedBindingMap suggestedBindings;
     for (auto child = rootElement.GetChild("actionset"); child.NotNull(); child = child.GetNext("actionset"))
     {
         auto actionGroup = CreateActionGroup(instance_.Raw(), session_.Raw(), child, activeExtensions_);
-        actionSets_.insert({actionGroup->GetName(), actionGroup});
+        if (actionSets_.insert({actionGroup->GetName(), actionGroup}).second)
+            CollectSuggestedBindings(instance_.Raw(), child, actionGroup, activeExtensions_, suggestedBindings);
+    }
+
+    // A second suggestion for one interaction profile replaces the first, thus suggest for all action sets together.
+    for (const auto& [device, bindings] : suggestedBindings)
+    {
+        XrInteractionProfileSuggestedBinding suggest = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
+        xrStringToPath(instance_.Raw(), device.c_str(), &suggest.interactionProfile);
+        suggest.countSuggestedBindings = bindings.size();
+        suggest.suggestedBindings = bindings.data();
+        URHO3D_CHECK_OPENXR(xrSuggestInteractionProfileBindings(instance_.Raw(), &suggest));
+    }
+
+    // OpenXR permits only one attach call for each session, thus attach all action sets together.
+    ea::vector<XrActionSet> attachedSets;
+    for (const auto& [_, actionGroup] : actionSets_)
+        attachedSets.push_back(static_cast<OpenXRActionGroup*>(actionGroup.Get())->GetActionSet());
+
+    if (!attachedSets.empty())
+    {
+        XrSessionActionSetsAttachInfo attachInfo = {XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
+        attachInfo.actionSets = attachedSets.data();
+        attachInfo.countActionSets = attachedSets.size();
+        URHO3D_CHECK_OPENXR(xrAttachSessionActionSets(session_.Raw(), &attachInfo));
     }
 
     UpdateBindingBound();
@@ -1892,9 +1897,6 @@ void OpenXR::SetCurrentActionSet(SharedPtr<XRActionGroup> set)
     if (session_ && set != nullptr)
     {
         activeActionSet_ = set;
-
-        const auto setImpl = static_cast<OpenXRActionGroup*>(set.Get());
-        setImpl->AttachToSession(session_.Raw());
         UpdateBindingBound();
     }
 }
