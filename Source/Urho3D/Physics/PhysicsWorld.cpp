@@ -1016,6 +1016,8 @@ void PhysicsWorld::SendCollisionEvents()
 {
     URHO3D_PROFILE("SendCollisionEvents");
 
+    // The maps change roles. GetCollidingBodies reads the current map between the steps.
+    previousCollisions_.swap(currentCollisions_);
     currentCollisions_.clear();
     physicsCollisionData_.clear();
     nodeCollisionData_.clear();
@@ -1209,8 +1211,6 @@ void PhysicsWorld::SendCollisionEvents()
             }
         }
     }
-
-    previousCollisions_ = currentCollisions_;
 }
 
 void RegisterPhysicsLibrary(Context* context)
