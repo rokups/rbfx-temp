@@ -8,7 +8,6 @@
 #include <Urho3D/Core/Context.h>
 #include <Urho3D/Core/CoreEvents.h>
 #include <Urho3D/Core/StringUtils.h>
-#include <Urho3D/Engine/Engine.h>
 #include <Urho3D/Graphics/Camera.h>
 #include <Urho3D/Graphics/Texture2D.h>
 #include <Urho3D/Input/Input.h>
@@ -38,6 +37,7 @@
 #include <Urho3D/Urho2D/TmxFile2D.h>
 
 #include "Utilities2D/Mover.h"
+#include "Sample.h"
 #include "Sample2D.h"
 
 
@@ -478,8 +478,7 @@ void Sample2D::CreateUIContent(const ea::string& demoTitle, int remainingLifes, 
 
 void Sample2D::HandleExitButton(StringHash eventType, VariantMap& eventData)
 {
-    auto* engine = GetSubsystem<Engine>();
-    engine->Exit();
+    SendEvent(E_SAMPLE_EXIT_REQUESTED);
 }
 
 void Sample2D::SaveScene(bool initial)
