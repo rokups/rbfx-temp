@@ -103,3 +103,16 @@ TEST_CASE("Failed UI layout load returns null and keeps layout updates on")
     second->SetFixedSize(10, 10);
     CHECK(second->GetPosition().y_ == 10);
 }
+
+TEST_CASE("Indented child keeps its size in a horizontal layout")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto element = MakeShared<UIElement>(context);
+    element->SetFixedSize(200, 20);
+    element->SetLayoutMode(LM_HORIZONTAL);
+    UIElement* child = element->CreateChild<UIElement>();
+
+    child->SetIndent(1);
+
+    CHECK(child->GetWidth() > 100);
+}

@@ -1137,7 +1137,8 @@ void UIElement::UpdateLayout()
             auto indent = (unsigned)children_[i]->GetIndentWidth();
             sizes.push_back(children_[i]->GetWidth() + indent);
             minSizes.push_back(children_[i]->GetEffectiveMinSize().x_ + indent);
-            maxSizes.push_back(children_[i]->GetMaxWidth() + indent);
+            // The default maximum is M_MAX_INT, which must not overflow
+            maxSizes.push_back(Min(children_[i]->GetMaxWidth(), M_MAX_INT - (int)indent) + indent);
             flexScales.push_back(children_[i]->GetLayoutFlexScale().x_);
             minChildHeight = Max(minChildHeight, children_[i]->GetEffectiveMinSize().y_);
         }
