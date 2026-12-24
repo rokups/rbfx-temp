@@ -72,10 +72,7 @@ void IKSolver::PostUpdate(float timeStep)
     auto scene = GetScene();
 
     // Cannot solve when paused if there's no AnimatedModel because it will disturb original pose.
-    if (solveWhenPaused_ && !node_->HasComponent<AnimatedModel>())
-        solveWhenPaused_ = false;
-
-    if (scene->IsUpdateEnabled() || solveWhenPaused_)
+    if (scene->IsUpdateEnabled() || (solveWhenPaused_ && node_->HasComponent<AnimatedModel>()))
         Solve(timeStep);
 }
 

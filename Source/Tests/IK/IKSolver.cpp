@@ -148,4 +148,15 @@ TEST_CASE("IKSolver skips disabled components")
     CHECK(SolveBone(solver, bone).Equals({0.0f, 1.0f, 0.0f}));
 }
 
+TEST_CASE("IKSolver keeps Solve when Paused without AnimatedModel")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto solver = scene->CreateChild("Root")->CreateComponent<IKSolver>();
+
+    solver->SetSolveWhenPaused(true);
+    solver->PostUpdate(1.0f / 60.0f);
+    CHECK(solver->IsSolveWhenPaused());
+}
+
 #endif
