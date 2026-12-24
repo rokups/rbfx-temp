@@ -255,6 +255,8 @@ void AdvancedNetworking::SubscribeToEvents()
 
 void AdvancedNetworking::UpdateStats()
 {
+    instructionsText_->SetVisible(IsClientConnected());
+
     if (statsTimer_.GetMSec(false) >= 333)
     {
         statsTimer_.Reset();
