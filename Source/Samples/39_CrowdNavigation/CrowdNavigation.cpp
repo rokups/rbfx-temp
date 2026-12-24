@@ -365,8 +365,6 @@ bool CrowdNavigation::Raycast(float maxDistance, Vector3& hitPos, Drawable*& hit
     if (!ui->GetCursor()->IsVisible() || ui->GetElementAt(pos, true))
         return false;
 
-    pos = ui->ConvertUIToSystem(pos);
-
     auto* camera = cameraNode_->GetComponent<Camera>();
     Ray cameraRay = camera->GetScreenRayFromMouse();
     // Pick only geometry objects, not eg. zones or lights, only get the first (closest) hit
