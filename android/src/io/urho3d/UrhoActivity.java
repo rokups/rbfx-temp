@@ -21,6 +21,13 @@ public class UrhoActivity extends SDLActivity {
     }
 
     @Override
+    protected String[] getLibraries() {
+        // The main library is the last entry.
+        ArrayList<String> libraryNames = getLibraryNames(this);
+        return libraryNames == null ? super.getLibraries() : libraryNames.toArray(new String[0]);
+    }
+
+    @Override
     public void onBackPressed() {
         finish();
     }

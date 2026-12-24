@@ -60,6 +60,7 @@
 
 #ifdef __ANDROID__
 #include <SDL3/SDL_system.h>
+#include <jni.h>
 #endif
 
 #include "Urho3D/DebugNew.h"
@@ -1033,6 +1034,53 @@ bool FileSystem::Reveal(const ea::string& path)
 #endif
 }
 
+#ifdef __ANDROID__
+namespace
+{
+
+// SDL_EnumerateDirectory("") lists the internal storage, so the APK root needs AssetManager.list().
+// AAssetDir does not list directories.
+ea::vector<ea::string> ListAssetRoot()
+{
+    ea::vector<ea::string> result;
+    auto env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    if (!env || env->PushLocalFrame(16) != 0)
+        return result;
+
+    if (const auto activity = static_cast<jobject>(SDL_GetAndroidActivity()))
+    {
+        const jmethodID getAssets = env->GetMethodID(
+            env->GetObjectClass(activity), "getAssets", "()Landroid/content/res/AssetManager;");
+        const jobject assets = env->CallObjectMethod(activity, getAssets);
+        const jmethodID list =
+            env->GetMethodID(env->GetObjectClass(assets), "list", "(Ljava/lang/String;)[Ljava/lang/String;");
+        const auto names = static_cast<jobjectArray>(env->CallObjectMethod(assets, list, env->NewStringUTF("")));
+
+        if (env->ExceptionCheck())
+            env->ExceptionClear();
+        else if (names)
+        {
+            const jsize count = env->GetArrayLength(names);
+            for (jsize i = 0; i < count; ++i)
+            {
+                const auto name = static_cast<jstring>(env->GetObjectArrayElement(names, i));
+                if (const char* chars = env->GetStringUTFChars(name, nullptr))
+                {
+                    result.emplace_back(chars);
+                    env->ReleaseStringUTFChars(name, chars);
+                }
+                env->DeleteLocalRef(name);
+            }
+        }
+    }
+
+    env->PopLocalFrame(nullptr);
+    return result;
+}
+
+} // namespace
+#endif
+
 void FileSystem::ScanDirInternal(ea::vector<ea::string>& result, ea::string path, const ea::string& startPath,
     const ea::string& filter, ScanFlags flags) const
 {
@@ -1050,15 +1098,16 @@ void FileSystem::ScanDirInternal(ea::vector<ea::string>& result, ea::string path
     {
         ea::string assetPath(URHO3D_ASSET(path));
         assetPath = RemoveTrailingSlash(assetPath);       // AssetManager.list() does not like trailing slash
-        // shortcut: SDL reads internal storage first, so the APK root (empty path) lists that storage.
-        // Use AAssetManager if a scan of the APK root is necessary.
         ea::vector<ea::string> fileNames;
         const auto addName = [](void* userdata, const char*, const char* name)
         {
             static_cast<ea::vector<ea::string>*>(userdata)->emplace_back(name);
             return SDL_ENUM_CONTINUE;
         };
-        SDL_EnumerateDirectory(assetPath.c_str(), addName, &fileNames);
+        if (assetPath.empty())
+            fileNames = ListAssetRoot();
+        else
+            SDL_EnumerateDirectory(assetPath.c_str(), addName, &fileNames);
 
         for (const ea::string& fileName : fileNames)
         {
