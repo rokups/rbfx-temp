@@ -82,11 +82,12 @@ bool TileMapInfo2D::PositionToTileIndex(int& x, int& y, const Vector2& position)
     {
     case O_ISOMETRIC:
     {
-        float ox = position.x_ / tileWidth_ - height_ * 0.5f;
-        float oy = position.y_ / tileHeight_;
+        // The inverse of TileIndexToPosition. The position (0, 0) of a tile is its left bottom corner.
+        const float ox = position.x_ / tileWidth_;
+        const float oy = position.y_ / tileHeight_;
 
-        x = (int)(width_ - oy + ox);
-        y = (int)(height_ - oy - ox);
+        x = (int)(height_ - width_ * 0.5f + ox - oy);
+        y = (int)(height_ + width_ * 0.5f - ox - oy);
     }
         break;
 
