@@ -30,7 +30,7 @@ void RaycastVehicleWheel::RegisterObject(Context* context)
     context->AddFactoryReflection<RaycastVehicleWheel>(Category_Physics);
 
     URHO3D_ACCESSOR_ATTRIBUTE(
-        "Connection Point", GetConnectionPoint, SetConnectionPoint, Vector3, DefaultWheelDirection, AM_DEFAULT);
+        "Connection Point", GetConnectionPoint, SetConnectionPoint, Vector3, Vector3::ZERO, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Offset", GetOffset, SetOffset, Vector3, Vector3::ZERO, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Rotation", GetRotation, SetRotation, Quaternion, Quaternion::IDENTITY, AM_DEFAULT);
     URHO3D_ACTION_STATIC_LABEL("Set Connection", ConnectionPointFromTransform, "Update connection point and rotation");

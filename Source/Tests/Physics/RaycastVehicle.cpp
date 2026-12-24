@@ -8,6 +8,7 @@
 #include <Urho3D/Physics/PhysicsWorld.h>
 #include <Urho3D/Physics/RaycastVehicle.h>
 #include <Urho3D/Physics/RigidBody.h>
+#include <Urho3D/Resource/XMLFile.h>
 #include <Urho3D/Scene/Scene.h>
 
 #include <Bullet/BulletDynamics/Dynamics/btDiscreteDynamicsWorld.h>
@@ -69,4 +70,19 @@ TEST_CASE("Raycast vehicle accepts calls before Init")
     CHECK(vehicle->GetWheelConnectionPoint(0) == Vector3::ZERO);
     vehicle->RemoveWheel(wheel);
     CHECK_FALSE(vehicle->GetWheel(0));
+}
+
+TEST_CASE("Wheel connection point survives a save and a load")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto wheel = scene->CreateChild("Wheel")->CreateComponent<RaycastVehicleWheel>();
+    wheel->SetConnectionPoint(Vector3::DOWN);
+
+    XMLFile file(context);
+    XMLElement root = file.CreateRoot("component");
+    REQUIRE(wheel->SaveXML(root));
+    auto copy = scene->CreateChild("Copy")->CreateComponent<RaycastVehicleWheel>();
+    REQUIRE(copy->LoadXML(root));
+    CHECK(copy->GetConnectionPoint() == Vector3::DOWN);
 }
