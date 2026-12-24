@@ -278,6 +278,11 @@ void InputLogger::Stop()
     auto renderer = GetSubsystem<Renderer>();
     renderer->SetNumViewports(0);
 
+    UnsubscribeFromAllEvents();
+    if (text_)
+        text_->Remove();
+    text_ = nullptr;
+    eventLog_.clear();
     viewports_ = {};
 }
 
