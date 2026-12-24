@@ -64,7 +64,7 @@ void EditorCamera::LookAtPosition(SceneViewPage& scenePage, const Vector3& posit
     Node* node = camera->GetNode();
 
     const Vector3 newPosition = position - node->GetRotation() * Vector3{0.0f, 0.0f, cfg.focusDistance_};
-    state.pendingOffset_ += newPosition - state.lastCameraPosition_;
+    state.pendingOffset_ = newPosition - state.lastCameraPosition_;
 }
 
 }
