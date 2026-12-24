@@ -56,6 +56,7 @@ void ParticleGraphBufferLayout::Reset(unsigned capacity)
 {
     position_ = 0;
     capacity_ = capacity;
+    spans_.clear();
 }
 
 unsigned ParticleGraphBufferLayout::Allocate(ParticleGraphContainerType container, VariantType type)

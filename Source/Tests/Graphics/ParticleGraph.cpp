@@ -1141,3 +1141,17 @@ TEST_CASE("Bounce moves particles without a scene")
     CHECK(GetValues<Vector3>(layer, "pos")[0].Equals({0.5f, 0.5f, 0.5f}));
 }
 #endif
+
+TEST_CASE("Particle layer uses the same pin memory after a second commit")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", "", R"(<node id="1" name="EffectTime"><out><pin name="out" type="Float" /></out></node>)");
+    auto layer = effect->GetLayer(0);
+    REQUIRE(layer->Commit());
+    const auto getPinIndex = [&] { return layer->GetUpdateGraph().GetNode(0)->GetPin(0).GetMemoryReference().index_; };
+    const unsigned pinIndex = getPinIndex();
+    layer->Invalidate();
+    REQUIRE(layer->Commit());
+    CHECK(getPinIndex() == pinIndex);
+}
