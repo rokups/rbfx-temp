@@ -91,3 +91,18 @@ TEST_CASE("Segmented raycast tests the whole ray")
     CHECK(hit.body_ == body);
     CHECK(hit.hitFraction_ == Catch::Approx(0.98f).margin(0.01));
 }
+
+TEST_CASE("Overlap queries find a body whose mask lacks bit 0")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto world = scene->CreateComponent<PhysicsWorld>();
+    RigidBody* body = CreateBox(scene, Vector3::ZERO, 0.0f);
+    body->SetCollisionMask(2);
+
+    ea::vector<RigidBody*> result;
+    world->GetRigidBodies(result, Sphere{Vector3::ZERO, 1.0f});
+    CHECK(result == ea::vector<RigidBody*>{body});
+    world->GetRigidBodies(result, BoundingBox{-Vector3::ONE, Vector3::ONE});
+    CHECK(result == ea::vector<RigidBody*>{body});
+}

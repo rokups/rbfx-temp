@@ -141,6 +141,8 @@ struct PhysicsQueryCallback : public btCollisionWorld::ContactResultCallback
         result_(result),
         collisionMask_(collisionMask)
     {
+        // Bullet skips a body whose mask has no bit of this group
+        m_collisionFilterGroup = btBroadphaseProxy::AllFilter;
     }
 
     /// Add a contact result.
