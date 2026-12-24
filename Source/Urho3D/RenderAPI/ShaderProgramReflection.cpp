@@ -207,8 +207,48 @@ Diligent::ShaderCodeVariableDesc CreateUniformDesc(GLenum type, GLint elementCou
         ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_SCALAR, SHADER_CODE_BASIC_TYPE_BOOL, 1, 1);
         break;
 
+    case GL_BOOL_VEC2:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_BOOL, 2, 1);
+        break;
+
+    case GL_BOOL_VEC3:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_BOOL, 3, 1);
+        break;
+
+    case GL_BOOL_VEC4:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_BOOL, 4, 1);
+        break;
+
     case GL_INT:
         ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_SCALAR, SHADER_CODE_BASIC_TYPE_INT, 1, 1);
+        break;
+
+    case GL_INT_VEC2:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_INT, 2, 1);
+        break;
+
+    case GL_INT_VEC3:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_INT, 3, 1);
+        break;
+
+    case GL_INT_VEC4:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_INT, 4, 1);
+        break;
+
+    case GL_UNSIGNED_INT:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_SCALAR, SHADER_CODE_BASIC_TYPE_UINT, 1, 1);
+        break;
+
+    case GL_UNSIGNED_INT_VEC2:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_UINT, 2, 1);
+        break;
+
+    case GL_UNSIGNED_INT_VEC3:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_UINT, 3, 1);
+        break;
+
+    case GL_UNSIGNED_INT_VEC4:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_UINT, 4, 1);
         break;
 
     case GL_FLOAT:
@@ -227,12 +267,37 @@ Diligent::ShaderCodeVariableDesc CreateUniformDesc(GLenum type, GLint elementCou
         ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_VECTOR, SHADER_CODE_BASIC_TYPE_FLOAT, 4, 1);
         break;
 
+    // GLSL matCxR is C vectors of R components
+    case GL_FLOAT_MAT2:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_MATRIX_ROWS, SHADER_CODE_BASIC_TYPE_FLOAT, 2, 2);
+        break;
+
+    case GL_FLOAT_MAT2x3:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_MATRIX_ROWS, SHADER_CODE_BASIC_TYPE_FLOAT, 3, 2);
+        break;
+
+    case GL_FLOAT_MAT2x4:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_MATRIX_ROWS, SHADER_CODE_BASIC_TYPE_FLOAT, 4, 2);
+        break;
+
+    case GL_FLOAT_MAT3x2:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_MATRIX_ROWS, SHADER_CODE_BASIC_TYPE_FLOAT, 2, 3);
+        break;
+
     case GL_FLOAT_MAT3:
         ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_MATRIX_ROWS, SHADER_CODE_BASIC_TYPE_FLOAT, 3, 3);
         break;
 
     case GL_FLOAT_MAT3x4:
         ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_MATRIX_ROWS, SHADER_CODE_BASIC_TYPE_FLOAT, 4, 3);
+        break;
+
+    case GL_FLOAT_MAT4x2:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_MATRIX_ROWS, SHADER_CODE_BASIC_TYPE_FLOAT, 2, 4);
+        break;
+
+    case GL_FLOAT_MAT4x3:
+        ConstructUniformDesc(result, SHADER_CODE_VARIABLE_CLASS_MATRIX_ROWS, SHADER_CODE_BASIC_TYPE_FLOAT, 3, 4);
         break;
 
     case GL_FLOAT_MAT4:
@@ -327,7 +392,10 @@ ShaderProgramReflection::ShaderProgramReflection(unsigned programObject)
             if (group != MAX_SHADER_PARAMETER_GROUPS)
             {
                 const unsigned size = GetUniformSize(CreateUniformDesc(type, elementCount));
-                AddUniform(*sanitatedName, group, blockOffset, size);
+                if (size == 0)
+                    URHO3D_LOGERROR("Cannot deduce the size of the uniform '{}'", *sanitatedName);
+                else
+                    AddUniform(*sanitatedName, group, blockOffset, size);
             }
         }
     }
