@@ -92,6 +92,12 @@ TEST_CASE("Network connection connects, transfers messages and disconnects")
     CHECK_FALSE(client->SendMessage(messageId, payload));
 }
 
+TEST_CASE("ManualConnection is a NetworkConnection")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    CHECK(MakeShared<Tests::ManualConnection>(context, 0)->IsInstanceOf<NetworkConnection>());
+}
+
 TEST_CASE("Network server disconnects all clients on stop")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

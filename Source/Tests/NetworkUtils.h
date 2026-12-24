@@ -82,7 +82,7 @@ private:
 /// Test implementation of ReplicatedPeer with manual control over message transmission.
 class ManualConnection : public NetworkConnection, public ReplicatedPeer
 {
-    URHO3D_OBJECT(ManualConnection, Object);
+    URHO3D_OBJECT(ManualConnection, NetworkConnection);
 
 public:
     static unsigned systemTime;
