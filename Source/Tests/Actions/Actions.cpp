@@ -64,9 +64,9 @@ public:
     Vector3 scaleVec3_{Vector3::ONE};
     Vector2 scaleVec2_{Vector2::ONE};
     Quaternion rotate_{Quaternion::IDENTITY};
-    bool show_;
+    bool show_{false};
     bool hide_{true};
-    bool enable_;
+    bool enable_{false};
     bool disable_{true};
     bool blink_{false};
 };
