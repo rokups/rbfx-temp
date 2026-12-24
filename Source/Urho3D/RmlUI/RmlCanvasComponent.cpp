@@ -217,7 +217,8 @@ void RmlCanvasComponent::RemapMousePos(IntVector2& screenPos)
         rect.bottom_ = graphics->GetHeight();
     }
 
-    Ray ray(camera->GetScreenRay((float)screenPos.x_ / rect.Width(), (float)screenPos.y_ / rect.Height()));
+    Ray ray(camera->GetScreenRay(
+            (float)(screenPos.x_ - rect.left_) / rect.Width(), (float)(screenPos.y_ - rect.top_) / rect.Height()));
     ea::vector<RayQueryResult> queryResultVector;
     RayOctreeQuery query(queryResultVector, ray, RAY_TRIANGLE_UV, M_INFINITY, DRAWABLE_GEOMETRY, DEFAULT_VIEWMASK);
     octree->Raycast(query);
