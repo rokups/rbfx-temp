@@ -1866,8 +1866,8 @@ void Input::SetKey(Key key, Scancode scancode, bool newState)
 
     if (newState)
     {
-        scancodeDown_.insert(scancode);
-        scancodePress_.insert(scancode);
+        if (scancodeDown_.insert(scancode).second)
+            scancodePress_.insert(scancode);
 
         if (!keyDown_.contains(key))
         {
