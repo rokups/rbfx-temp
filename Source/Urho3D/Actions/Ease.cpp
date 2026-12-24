@@ -46,6 +46,13 @@ public:
             FiniteTimeActionState::Step(dt);
     }
 
+    void Stop() override
+    {
+        if (innerAction_)
+            innerAction_->Stop();
+        FiniteTimeActionState::Stop();
+    }
+
 private:
     SharedPtr<ActionEase> action_;
     SharedPtr<FiniteTimeActionState> innerAction_;

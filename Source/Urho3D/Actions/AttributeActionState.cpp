@@ -28,7 +28,7 @@ void AttributeActionState::Update(float dt, Variant& value) {}
 
 void AttributeActionState::Get(Variant& value) const
 {
-    if (attribute_)
+    if (attribute_ && GetTarget())
     {
         auto* serializable = static_cast<Serializable*>(GetTarget());
         return attribute_->accessor_->Get(serializable, value);
@@ -38,7 +38,7 @@ void AttributeActionState::Get(Variant& value) const
 
 void AttributeActionState::Set(const Variant& value)
 {
-    if (attribute_)
+    if (attribute_ && GetTarget())
     {
         auto* serializable = static_cast<Serializable*>(GetTarget());
         attribute_->accessor_->Set(serializable, value);
@@ -95,6 +95,7 @@ void AttributeBlinkState::Update(float time, Variant& var)
 void AttributeBlinkState::Stop()
 {
     Set(originalState_);
+    AttributeActionState::Stop();
 }
 
 } // namespace Actions

@@ -207,7 +207,8 @@ ea::vector<SharedPtr<ActionState>> ActionManager::DetachActionStates(Object* tar
 
 void ActionManager::CancelAllActionsFromTarget(Object* target)
 {
-    DetachActionStates(target, false);
+    for (const auto& state : DetachActionStates(target, false))
+        state->Stop();
 }
 
 void ActionManager::CompleteAllActionsOnTarget(Object* target)
@@ -239,6 +240,7 @@ void ActionManager::CompleteAction(ActionState* actionState)
     }
     // Do a step beyond duration to complete the action.
     actionState->Step(duration * 2.0f);
+    actionState->Stop();
 }
 
 void ActionManager::CancelAction(ActionState* actionState)
@@ -259,7 +261,14 @@ void ActionManager::CancelAction(ActionState* actionState)
         // Do not skip the next action if Update() iterates this target now.
         if (stateIt - element.ActionStates.begin() <= element.ActionIndex)
             --element.ActionIndex;
+        const SharedPtr<ActionState> state = *stateIt;
         element.ActionStates.erase(stateIt);
+
+        // Update() stops the current action after its step.
+        if (state == element.CurrentActionState)
+            element.CurrentActionSalvaged = true;
+        else
+            state->Stop();
     }
 }
 
@@ -312,7 +321,8 @@ ActionState* ActionManager::AddAction(BaseAction* action, Object* target, bool p
         }
     }
     auto state = action->StartAction(target);
-    element->ActionStates.push_back(state);
+    if (state)
+        element->ActionStates.push_back(state);
 
     return state;
 }
@@ -374,11 +384,11 @@ void ActionManager::Update(float dt)
 
                     if (element.CurrentActionCompleted)
                         CompleteAction(element.CurrentActionState);
+                    else
+                        element.CurrentActionState->Stop();
                 }
                 else if (element.CurrentActionState->IsDone())
                 {
-                    element.CurrentActionState->Stop();
-
                     auto actionState = element.CurrentActionState;
                     // Make currentAction nil to prevent removeAction from salvaging it.
                     element.CurrentActionState.Reset();

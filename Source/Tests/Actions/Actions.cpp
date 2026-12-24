@@ -1176,3 +1176,80 @@ TEST_CASE("A finished action does not delay the next action")
     CHECK(actionManager->GetNumActions(node) == 1);
     CHECK(node->GetPosition().Equals(Vector3(5, 0, 0)));
 }
+
+TEST_CASE("An interrupted blink restores the value")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto callback = MakeShared<ActionCallback>(context);
+    const auto blink = [&] { return ActionBuilder(context).Blink(1.0f, 1).Build(); };
+
+    const SharedPtr<Actions::FiniteTimeAction> actions[] = {
+        blink(),
+        ActionBuilder(context).Then(blink()).SineInOut().Build(),
+        ActionBuilder(context).Then(blink()).RepeatForever().Build(),
+        ActionBuilder(context).Then(blink()).Repeat(5).Build(),
+        ActionBuilder(context).Then(blink()).Also(ActionBuilder(context).DelayTime(5.0f).Build()).Build(),
+        ActionBuilder(context).Then(blink()).DelayTime(1.0f).Build(),
+    };
+
+    for (const bool enabled : {true, false})
+    {
+        for (const auto& action : actions)
+        {
+            const auto node = MakeShared<Node>(context);
+            node->SetEnabled(enabled);
+            const auto start = [&]
+            {
+                auto* state = actionManager->AddAction(action, node);
+                actionManager->Update(0.0f);
+                CHECK(node->IsEnabled());
+                actionManager->Update(0.75f);
+                CHECK_FALSE(node->IsEnabled());
+                return state;
+            };
+
+            start();
+            actionManager->CancelAllActions();
+            CHECK(node->IsEnabled() == enabled);
+            CHECK(actionManager->GetNumActions(node) == 0);
+
+            actionManager->CancelAction(start());
+            CHECK(node->IsEnabled() == enabled);
+            CHECK(actionManager->GetNumActions(node) == 0);
+
+            start();
+            actionManager->CompleteAllActionsOnTarget(node);
+            CHECK(node->IsEnabled() == enabled);
+
+            // A callback on the same target cancels the blink.
+            start();
+            callback->function_ = [&](Object* target) { actionManager->CancelAllActionsFromTarget(target); };
+            actionManager->AddAction(callback->MakeAction(), node);
+            actionManager->Update(0.0f);
+            CHECK(node->IsEnabled() == enabled);
+            CHECK(actionManager->GetNumActions(node) == 0);
+        }
+    }
+
+    // The action cancels itself, and the rest of its step still has a target.
+    Actions::ActionState* state{};
+    const auto node = MakeShared<Node>(context);
+    callback->function_ = [&](Object*) { actionManager->CancelAction(state); };
+    state = ActionBuilder(context)
+                .Then(callback->MakeAction())
+                .MoveBy(1.0f, Vector3::ONE)
+                .Then(blink())
+                .Repeat(2)
+                .Run(actionManager, node);
+    actionManager->Update(0.0f);
+    actionManager->Update(1.75f);
+    CHECK(node->IsEnabled());
+    CHECK(actionManager->GetNumActions(node) == 0);
+
+    // The target dies before the action.
+    auto deadNode = MakeShared<Node>(context);
+    actionManager->AddAction(blink(), deadNode);
+    deadNode = nullptr;
+    actionManager->CancelAllActions();
+}

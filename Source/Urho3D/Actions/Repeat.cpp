@@ -136,6 +136,7 @@ public:
         while (innerState_->IsDone())
         {
             const float overshoot = innerState_->GetElapsed() - innerState_->GetDuration();
+            innerState_->Stop();
             innerState_ = StartAction(innerAction_, GetOriginalTarget());
             innerState_->Step(0);
             // An instant action runs one time in each frame.
