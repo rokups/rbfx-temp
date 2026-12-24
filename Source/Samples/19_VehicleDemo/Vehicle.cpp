@@ -58,6 +58,11 @@ void Vehicle::ApplyAttributes()
 
 void Vehicle::FixedUpdate(float timeStep)
 {
+    // Skip an incomplete vehicle, for example when a wheel node is removed from the scene
+    if (!hullBody_ || !frontLeftBody_ || !frontRightBody_ || !rearLeftBody_ || !rearRightBody_ || !frontLeftAxis_
+        || !frontRightAxis_)
+        return;
+
     // Read controls
     const auto vel = GetVelocity();
     const float newSteering = vel.x_;
@@ -185,6 +190,9 @@ void Vehicle::InitWheel(const ea::string& name, const Vector3& offset, WeakPtr<N
 
 void Vehicle::GetWheelComponents()
 {
+    if (!frontLeft_ || !frontRight_ || !rearLeft_ || !rearRight_)
+        return;
+
     frontLeftAxis_ = frontLeft_->GetComponent<Constraint>();
     frontRightAxis_ = frontRight_->GetComponent<Constraint>();
     frontLeftBody_ = frontLeft_->GetComponent<RigidBody>();
