@@ -104,6 +104,7 @@ extern const char* autoRemoveModeNames[];
 SoundSource::SoundSource(Context* context) :
     Component(context),
     soundType_(SOUND_EFFECT),
+    soundTypeHash_(soundType_),
     frequency_(0.0f),
     gain_(1.0f),
     attenuation_(1.0f),
@@ -506,7 +507,7 @@ void SoundSource::Mix(int dest[], unsigned samples, int mixRate, SpeakerMode mod
 void SoundSource::UpdateMasterGain()
 {
     if (audio_)
-        masterGain_ = audio_->GetSoundSourceMasterGain(soundType_);
+        masterGain_ = audio_->GetSoundSourceMasterGain(soundTypeHash_);
 }
 
 void SoundSource::SetSoundAttr(const ResourceRef& value)
