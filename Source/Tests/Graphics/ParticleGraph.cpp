@@ -127,6 +127,36 @@ template <class T> T CopyConstantToAttribute(Context* context, const ea::string&
     return layer->GetAttributeValues<T>(0)[0];
 }
 
+/// Return the text of a node with all nodes that it uses.
+ea::string DescribeNode(GraphNode* node)
+{
+    ea::string result = node->GetName() + "(";
+    for (const GraphNodeProperty& property : node->GetProperties())
+        result += property.GetName() + "=" + property.value_.ToString() + ",";
+    for (unsigned i = 0; i < node->GetNumInputs(); ++i)
+    {
+        const auto input = node->GetInput(i);
+        const auto source = node->GetGraph()->GetConnectedPin(*input.GetPin());
+        result += input.GetPin()->GetName() + "="
+            + (source ? DescribeNode(source.GetNode()) + "." + source.GetPin()->GetName() : input.GetPin()->GetValue().ToString()) + ",";
+    }
+    for (unsigned i = 0; i < node->GetNumOutputs(); ++i)
+        result += "->" + node->GetOutput(i).GetPin()->GetName();
+    return result + ")";
+}
+
+/// Return the sorted text of all nodes. The order and the IDs of the nodes can change when a graph is saved.
+ea::vector<ea::string> DescribeGraph(Graph& graph)
+{
+    ea::vector<unsigned> ids;
+    graph.GetNodeIds(ids);
+    ea::vector<ea::string> result;
+    for (const unsigned id : ids)
+        result.push_back(DescribeNode(graph.GetNode(id)));
+    ea::sort(result.begin(), result.end());
+    return result;
+}
+
 } // namespace
 
 TEST_CASE("Test particle graph serialization")
@@ -142,44 +172,18 @@ TEST_CASE("Test particle graph serialization")
     auto setAttr = graph->Create("SetAttribute")->WithInput("", add->GetOutput("out"), VAR_FLOAT)->WithOutput("attr", VAR_FLOAT);
     auto getAttr = graph->Create("GetAttribute")->WithOutput("attr1", VAR_FLOAT);
 
-    {
-        VectorBuffer buf;
-        auto xmlFile = MakeShared<XMLFile>(context);
-        XMLElement root = xmlFile->CreateRoot("root");
-        XMLOutputArchive xmlOutputArchive{context, root};
-        graph->SerializeInBlock(xmlOutputArchive);
-        xmlFile->Save(buf);
-        ea::string xml((char*)buf.GetData(), (char*)buf.GetData() + buf.GetPosition());
-    }
-
     const auto particleGraph = MakeShared<ParticleGraph>(context);
-    CHECK(particleGraph->LoadGraph(*graph));
-
+    REQUIRE(particleGraph->LoadGraph(*graph));
+    CHECK(particleGraph->GetNumNodes() == 5); // The value 0.5 becomes a Constant.
     const auto outGraph = MakeShared<Graph>(context);
-    CHECK(particleGraph->SaveGraph(*outGraph));
-
-    {
-        VectorBuffer buf;
-        auto xmlFile = MakeShared<XMLFile>(context);
-        XMLElement root = xmlFile->CreateRoot("root");
-        XMLOutputArchive xmlOutputArchive{context, root};
-        outGraph->SerializeInBlock(xmlOutputArchive);
-        xmlFile->Save(buf);
-        ea::string xml((char*)buf.GetData(), (char*)buf.GetData() + buf.GetPosition());
-    }
+    REQUIRE(particleGraph->SaveGraph(*outGraph));
 
     const auto restoredGraph = MakeShared<ParticleGraph>(context);
-    CHECK(restoredGraph->LoadGraph(*outGraph));
-    CHECK(particleGraph->SaveGraph(*outGraph));
-    {
-        VectorBuffer buf;
-        auto xmlFile = MakeShared<XMLFile>(context);
-        XMLElement root = xmlFile->CreateRoot("root");
-        XMLOutputArchive xmlOutputArchive{context, root};
-        outGraph->SerializeInBlock(xmlOutputArchive);
-        xmlFile->Save(buf);
-        ea::string xml((char*)buf.GetData(), (char*)buf.GetData() + buf.GetPosition());
-    }
+    REQUIRE(restoredGraph->LoadGraph(*outGraph));
+    const auto restoredOutGraph = MakeShared<Graph>(context);
+    REQUIRE(restoredGraph->SaveGraph(*restoredOutGraph));
+
+    CHECK(DescribeGraph(*restoredOutGraph) == DescribeGraph(*outGraph));
 }
 
 TEST_CASE("Test simple particle graph")
