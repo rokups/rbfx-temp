@@ -348,7 +348,7 @@ void CrowdNavigation::AddOrRemoveObject()
         // Note that navmesh rebuild happens when the Obstacle component is removed
         if (hitNode->GetName() == "Mushroom")
             hitNode->Remove();
-        else if (hitNode->GetName() == "Jack")
+        else if (hitNode->GetName() == "Jack" || hitNode->GetName() == "Barrel")
             hitNode->Remove();
         else
             CreateMushroom(hitPos);
