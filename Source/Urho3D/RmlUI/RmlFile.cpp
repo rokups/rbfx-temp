@@ -51,7 +51,7 @@ bool RmlFile::Seek(Rml::FileHandle file, long offset, int origin)
     if (origin == SEEK_CUR)
         offset = fp->Tell() + offset;
     else if (origin == SEEK_END)
-        offset = fp->GetSize() - offset;
+        offset = fp->GetSize() + offset;
     if (offset < 0 || offset > M_MAX_UNSIGNED)
         return false;
     return fp->Seek(static_cast<unsigned>(offset)) == offset;
