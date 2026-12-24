@@ -1049,6 +1049,15 @@ void SceneViewTab::OnResourceUnloaded(const ea::string& resourceName)
     scenes_.erase(resourceName);
 }
 
+void SceneViewTab::OnResourceDiscarded(const ea::string& resourceName)
+{
+    // Finish an earlier save first, because the next open reads the file
+    GetProject()->FinishDelayedSave(resourceName);
+
+    auto cache = GetSubsystem<ResourceCache>();
+    cache->ReleaseResource<SceneResourceForEditor>(resourceName, true);
+}
+
 void SceneViewTab::OnActiveResourceChanged(const ea::string& oldResourceName, const ea::string& newResourceName)
 {
     if (SceneViewPage* oldActivePage = GetPage(oldResourceName))

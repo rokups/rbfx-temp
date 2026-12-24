@@ -88,6 +88,8 @@ protected:
     virtual void OnResourceLoaded(const ea::string& resourceName) = 0;
     /// Called when resource should be unloaded.
     virtual void OnResourceUnloaded(const ea::string& resourceName) = 0;
+    /// Called before OnResourceUnloaded when the user discards unsaved changes of the resource.
+    virtual void OnResourceDiscarded(const ea::string& resourceName) {}
     /// Called when active resource changed.
     virtual void OnActiveResourceChanged(const ea::string& oldResourceName, const ea::string& newResourceName) = 0;
     /// Called when resource should be saved.

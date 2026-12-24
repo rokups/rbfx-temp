@@ -107,6 +107,9 @@ void ResourceEditorTab::CloseResource(const ea::string& resourceName)
         auto undoManager = GetProject()->GetUndoManager();
         const bool isActive = resourceName == activeResourceName_;
 
+        if (loadResources_ && IsResourceUnsaved(resourceName))
+            OnResourceDiscarded(resourceName);
+
         resources_.erase(resourceName);
         if (loadResources_)
             OnResourceUnloaded(resourceName);

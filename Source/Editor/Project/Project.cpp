@@ -517,6 +517,12 @@ bool Project::IsSaveFailed(const ea::string& resourceName) const
     return iter != delayedFileSaves_.end() && iter->second.failed_;
 }
 
+void Project::FinishDelayedSave(const ea::string& resourceName)
+{
+    ProcessDelayedSaves(true);
+    delayedFileSaves_.erase(resourceName);
+}
+
 void Project::IgnoreFileNamePattern(const ea::string& pattern)
 {
     const bool inserted = ignoredFileNames_.insert(pattern).second;
