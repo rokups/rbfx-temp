@@ -172,7 +172,7 @@ void UIDrag::Update(float timeStep)
 
     auto* input = GetSubsystem<Input>();
 
-    unsigned n = input->GetNumTouches();
+    unsigned n = Min(input->GetNumTouches(), 10u); // CreateGUI() makes 10 labels
     for (unsigned i = 0; i < n; i++)
     {
         Text* t = (Text*)root->GetChild("Touch " + ea::to_string(i));
