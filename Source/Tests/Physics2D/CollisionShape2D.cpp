@@ -100,3 +100,17 @@ TEST_CASE("Negative node scale mirrors 2D box and circle shapes")
     // A point inside the box is inside only if the normals point outwards
     CHECK(box->GetFixture()->TestPoint(b2Vec2(-1.0f, 2.0f)));
 }
+
+TEST_CASE("2D shape saves zero filter bits")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto shape = CreateBox(scene, Vector2::ZERO)->GetNode()->GetComponent<CollisionBox2D>();
+    shape->SetCategoryBits(0);
+    shape->SetMaskBits(0);
+
+    auto loaded = CloneScene(context, scene);
+    auto shape2 = loaded->GetChildren()[0]->GetComponent<CollisionBox2D>();
+    CHECK(shape2->GetCategoryBits() == 0);
+    CHECK(shape2->GetMaskBits() == 0);
+}
