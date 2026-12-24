@@ -674,7 +674,11 @@ void SceneViewTab::MoveSelectionToLatest(SceneSelection& selection)
         for (Node* node : selection.GetNodes())
         {
             if (node && node != activeNode)
+            {
+                const Transform oldTransform = node->GetTransform();
                 node->SetWorldTransform(worldTransform);
+                PushAction<ChangeNodeTransformAction>(node, oldTransform);
+            }
         }
     }
 }
@@ -688,7 +692,11 @@ void SceneViewTab::MoveSelectionPositionToLatest(SceneSelection& selection)
         for (Node* node : selection.GetNodes())
         {
             if (node && node != activeNode)
+            {
+                const Transform oldTransform = node->GetTransform();
                 node->SetWorldPosition(worldPosition);
+                PushAction<ChangeNodeTransformAction>(node, oldTransform);
+            }
         }
     }
 }
@@ -702,7 +710,11 @@ void SceneViewTab::MoveSelectionRotationToLatest(SceneSelection& selection)
         for (Node* node : selection.GetNodes())
         {
             if (node && node != activeNode)
+            {
+                const Transform oldTransform = node->GetTransform();
                 node->SetWorldRotation(worldRotation);
+                PushAction<ChangeNodeTransformAction>(node, oldTransform);
+            }
         }
     }
 }
@@ -716,13 +728,24 @@ void SceneViewTab::MoveSelectionScaleToLatest(SceneSelection& selection)
         for (Node* node : selection.GetNodes())
         {
             if (node && node != activeNode)
+            {
+                const Transform oldTransform = node->GetTransform();
                 node->SetWorldScale(worldScale);
+                PushAction<ChangeNodeTransformAction>(node, oldTransform);
+            }
         }
     }
 }
 
 void SceneViewTab::MakePersistent(SceneSelection& selection)
 {
+    Node* activeNode = selection.GetActiveNodeOrScene();
+    if (!activeNode)
+        return;
+
+    Scene* scene = activeNode->GetScene();
+    const PackedSceneData oldSceneData = PackedSceneData::FromScene(scene);
+
     for (Node* node : selection.GetNodes())
     {
         if (node)
@@ -734,6 +757,8 @@ void SceneViewTab::MakePersistent(SceneSelection& selection)
         if (component)
             component->SetTemporary(false);
     }
+
+    PushAction<ChangeSceneAction>(scene, oldSceneData);
 }
 
 void SceneViewTab::ReplaceSelectedComponents(SceneSelection& selection, StringHash componentType)
