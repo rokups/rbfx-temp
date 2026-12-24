@@ -198,8 +198,6 @@ private:
 
     bool preferredMouseVisible_{true};
     MouseMode preferredMouseMode_{MM_FREE};
-
-    IntVector2 oldRootElementSize_{};
 };
 
 GameViewTab::GameViewTab(Context* context)
