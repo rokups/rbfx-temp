@@ -88,7 +88,7 @@ Vector3 GrabLocomotion(Node* handNode)
         return Vector3::ZERO;
 
     const auto newPos = handNode->GetWorldPosition();
-    auto var = handNode->GetVar("LastTransformWS");
+    auto var = handNode->GetVar("PreviousTransformWorld");
     if (var.GetType() == VAR_MATRIX3X4)
     {
         auto oldTrans = var.GetMatrix3x4();

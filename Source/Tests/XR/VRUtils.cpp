@@ -54,4 +54,17 @@ TEST_CASE("ButtonShortOrLongPress reports a short and a long press")
     CHECK(update(0) == 0);
 }
 
+TEST_CASE("GrabLocomotion returns the movement of the hand")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* hand = scene->CreateChild("Hand");
+    hand->SetPosition({1.0f, 2.0f, 3.0f});
+    CHECK(GrabLocomotion(hand) == Vector3::ZERO);
+
+    hand->SetVar("PreviousTransformWorld", hand->GetWorldTransform());
+    hand->SetPosition({2.0f, 2.0f, 1.0f});
+    CHECK(GrabLocomotion(hand).Equals({1.0f, 0.0f, -2.0f}));
+}
+
 #endif
