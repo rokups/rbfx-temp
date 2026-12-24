@@ -2740,7 +2740,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
                 else if (relPosition.x_ > 0 && Abs(relPosition.y_ * 3 / 2) < Abs(relPosition.x_))
                     evt.key.keysym.sym = keyBinding.bottom_;
                 else
-                    return;
+                    evt.key.keysym.sym = 0; // The center releases the last key below.
 
                 if (eventType == E_TOUCHMOVE && evt.key.keysym.sym != element->GetVar(VAR_LAST_KEYSYM).GetInt())
                 {
@@ -2756,6 +2756,9 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
 
                     element->SetVar(VAR_LAST_KEYSYM, 0);
                 }
+
+                if (!evt.key.keysym.sym)
+                    return;
 
                 evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
 
