@@ -253,7 +253,8 @@ void Menu::SetPopup(UIElement* popup)
         return;
     }
 
-    if (popup_ && !popup)
+    // A replaced popup must not stay on the screen as a modal element
+    if (popup_ && popup_ != popup)
         ShowPopup(false);
 
     popup_ = popup;

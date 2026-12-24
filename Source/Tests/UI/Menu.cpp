@@ -49,3 +49,18 @@ TEST_CASE("Menu accepts a null popup")
     CHECK(menu->GetPopup() == nullptr);
     CHECK(popup.Expired());
 }
+
+TEST_CASE("Menu closes the replaced popup")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto bar = MakeShared<UIElement>(context);
+    auto menu = CreateMenu(bar);
+    menu->ShowPopup(true);
+    const SharedPtr<UIElement> popup(menu->GetPopup());
+    REQUIRE(popup->GetParent());
+
+    menu->SetPopup(MakeShared<Window>(context));
+
+    CHECK(popup->GetParent() == nullptr);
+    CHECK_FALSE(menu->GetShowPopup());
+}
