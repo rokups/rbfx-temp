@@ -736,7 +736,7 @@ private:
         const Diligent::SwapChainDesc& swapChainDesc = nativeSwapChain_->GetDesc();
 
         Diligent::TextureDesc desc;
-        desc.Name = "Main depth buffer";
+        desc.Name = "Main color buffer";
         desc.Type = Diligent::RESOURCE_DIM_TEX_2D;
         desc.Width = swapChainDesc.Width;
         desc.Height = swapChainDesc.Height;
