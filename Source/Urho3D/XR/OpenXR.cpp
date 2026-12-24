@@ -2040,8 +2040,8 @@ void OpenXR::UpdateHands()
         const Quaternion rightRotation = ToQuaternion(handGrips_[VRHand::Right]->location_.pose.orientation);
         const Vector3 rightPosition = ToVector3(handGrips_[VRHand::Right]->location_.pose.position);
 
-        rightHand->SetVar("PreviousTransformLocal", leftHand->GetTransformMatrix());
-        rightHand->SetVar("PreviousTransformWorld", leftHand->GetWorldTransform());
+        rightHand->SetVar("PreviousTransformLocal", rightHand->GetTransformMatrix());
+        rightHand->SetVar("PreviousTransformWorld", rightHand->GetWorldTransform());
         rightHand->SetEnabled(handGrips_[VRHand::Right]->location_.locationFlags
             & (XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_POSITION_TRACKED_BIT));
         rightHand->SetPosition(rightPosition);
