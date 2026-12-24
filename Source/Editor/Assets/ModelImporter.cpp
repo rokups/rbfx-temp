@@ -177,40 +177,9 @@ ToolManager* ModelImporter::GetToolManager() const
 
 bool ModelImporter::IsApplicable(const AssetTransformerInput& input)
 {
-    const auto toolManager = GetToolManager();
-
-    if (IsFileNameGLTF(input.resourceName_))
-        return true;
-
-    if (IsFileNameFBX(input.resourceName_))
-    {
-        if (!toolManager->HasFBX2glTF())
-        {
-            static bool logged = false;
-            if (!logged)
-                URHO3D_LOGERROR("FBX2glTF is not found, cannot import FBX files. See Settings/Editor/ExternalTools.");
-            logged = true;
-            return false;
-        }
-
-        return true;
-    }
-
-    if (IsFileNameBlend(input.resourceName_))
-    {
-        if (!toolManager->HasBlender())
-        {
-            static bool logged = false;
-            if (!logged)
-                URHO3D_LOGERROR(
-                    "Blender is not found, cannot import Blender files. See Settings/Editor/ExternalTools.");
-            logged = true;
-            return false;
-        }
-
-        return true;
-    }
-    return false;
+    // Do not check the external tools here, because an asset that is not applicable is not imported later
+    return IsFileNameGLTF(input.resourceName_) || IsFileNameFBX(input.resourceName_)
+        || IsFileNameBlend(input.resourceName_);
 }
 
 bool ModelImporter::Execute(
@@ -486,6 +455,12 @@ ModelImporter::GLTFFileHandle ModelImporter::LoadDataFromFBX(
     if (!fs->FileExists(fileName))
         return nullptr;
 
+    if (!toolManager->HasFBX2glTF())
+    {
+        URHO3D_LOGERROR("FBX2glTF is not found, cannot import FBX files. See Settings/Editor/ExternalTools.");
+        return nullptr;
+    }
+
     // fbx2gltf generates extra files that we don't want to copy, create another temporary directory for those
     const TemporaryDir fbxTempFolderHolder{context_, RemoveTrailingSlash(tempPath) + ".2"};
 
@@ -517,6 +492,12 @@ ModelImporter::GLTFFileHandle ModelImporter::LoadDataFromBlend(
 
     if (!fs->FileExists(fileName))
         return nullptr;
+
+    if (!toolManager->HasBlender())
+    {
+        URHO3D_LOGERROR("Blender is not found, cannot import Blender files. See Settings/Editor/ExternalTools.");
+        return nullptr;
+    }
 
     const ea::string tempGltfFile = tempPath + "model.glb";
 

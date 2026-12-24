@@ -656,7 +656,6 @@ bool AssetManager::QueueAssetProcessing(AssetTransformerInputVector& queue, cons
 
     AssetDesc& assetDesc = assets_[resourceName];
     assetDesc.resourceName_ = resourceName;
-    assetDesc.modificationTime_ = assetModifiedTime;
 
     const AssetTransformerInput input{isPostTransform, flavor, resourceName, fileName, assetModifiedTime};
     if (!AssetTransformer::IsApplicable(input, transformers))
@@ -665,6 +664,8 @@ bool AssetManager::QueueAssetProcessing(AssetTransformerInputVector& queue, cons
         // Don't queue anything right now.
         if (!isPostTransform)
         {
+            assetDesc.modificationTime_ = assetModifiedTime;
+
             const AssetTransformerVector postTransformers =
                 transformerHierarchy_[true /*isPostTransform*/]->GetTransformerCandidates(resourceName, flavor);
             return !postTransformers.empty();
@@ -672,6 +673,9 @@ bool AssetManager::QueueAssetProcessing(AssetTransformerInputVector& queue, cons
 
         return false;
     }
+
+    // The asset is not up to date until the processing succeeds. The next start repeats a stopped or failed import.
+    assetDesc.modificationTime_ = {};
 
     // In most cases, everything is already cleared.
     // However, post-transformer processing may be triggered by changes in other files in the directory.

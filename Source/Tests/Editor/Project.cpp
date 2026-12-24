@@ -9,6 +9,8 @@
 #include <Urho3D/Core/ProcessUtils.h>
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
+#include <Urho3D/Utility/AssetPipeline.h>
+#include <Urho3D/Utility/AssetTransformer.h>
 
 #ifndef _WIN32
     #include <sys/stat.h>
@@ -62,6 +64,22 @@ struct TestProject
     SharedPtr<Project> project_;
 };
 
+/// Transformer that fails while the flag is set.
+class FailingTransformer : public AssetTransformer
+{
+    URHO3D_OBJECT(FailingTransformer, AssetTransformer);
+
+public:
+    using AssetTransformer::AssetTransformer;
+
+    bool IsApplicable(const AssetTransformerInput& input) override { return input.resourceName_ == "Asset.txt"; }
+    bool Execute(const AssetTransformerInput&, AssetTransformerOutput&, const AssetTransformerVector&) override
+    {
+        ++numCalls;
+        return !fail;
+    }
+
+    static inline bool fail{};
     static inline unsigned numCalls{};
 };
 
@@ -133,3 +151,29 @@ TEST_CASE("Project save keeps links, permissions and read-only files")
         CHECK(test.Read("Data/ReadOnly.txt") == "old");
 }
 #endif
+
+TEST_CASE("Project imports an asset again after a failed import")
+{
+    TestProject test;
+    test.context_->AddFactoryReflection<FailingTransformer>();
+    test.Write("Project.json", "{}");
+    test.Write("Data/Asset.txt", "asset");
+    AssetPipeline pipeline(test.context_);
+    pipeline.AddTransformer(MakeShared<FailingTransformer>(test.context_));
+    REQUIRE(pipeline.SaveFile(FileIdentifier{test.path_ + "Data/Default.assetpipeline"}));
+
+    const auto runProject = [&](bool fail)
+    {
+        FailingTransformer::fail = fail;
+        FailingTransformer::numCalls = 0;
+        test.Open();
+        for (unsigned i = 0; i < 10; ++i)
+            test.project_->Render();
+        test.Close();
+        return FailingTransformer::numCalls;
+    };
+
+    CHECK(runProject(true) == 1);
+    CHECK(runProject(false) == 1);
+    CHECK(runProject(false) == 0);
+}
