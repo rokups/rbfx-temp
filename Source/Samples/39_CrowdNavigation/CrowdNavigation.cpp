@@ -461,6 +461,8 @@ void CrowdNavigation::UpdateStreaming()
     if (Node* jackGroup = scene_->GetChild("Jacks"))
     {
         const unsigned numJacks = jackGroup->GetNumChildren();
+        if (numJacks == 0)
+            return; // Keep the current tiles
         for (unsigned i = 0; i < numJacks; ++i)
             averageJackPosition += jackGroup->GetChild(i)->GetWorldPosition();
         averageJackPosition /= (float)numJacks;
