@@ -115,6 +115,9 @@ void CollisionGeometryDataCache::Prune()
 void CollisionGeometryDataCache::StoreCachedGeometry(
     Model* model, unsigned lodLevel, const SharedPtr<CollisionGeometryData>& geometry)
 {
+    // Entries of released models and data go away when a new one comes. A build costs far more than this pass.
+    Prune();
+
     MutexLock lock{mutex_};
     LodVector& lodVector = cache_[WeakPtr<Model>{model}];
     if (lodVector.size() <= lodLevel)
