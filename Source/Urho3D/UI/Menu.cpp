@@ -73,15 +73,19 @@ void Menu::OnHover(const IntVector2& position, const IntVector2& screenPosition,
 {
     Button::OnHover(position, screenPosition, buttons, qualifiers, cursor);
 
-    auto* sibling = parent_->GetChildStaticCast<Menu>(VAR_SHOW_POPUP, true);
+    // Direct sibling with the variable set to true. A plain string selects the search by name.
+    auto* sibling = parent_->GetChildStaticCast<Menu>(StringHash(VAR_SHOW_POPUP), true);
     if (popup_ && !showPopup_)
     {
         // Check if popup is shown by one of the siblings
         if (sibling)
         {
             // "Move" the popup from sibling menu to this menu
+            // An event handler of the hidden popup can remove this menu
+            const WeakPtr<Menu> self(this);
             sibling->ShowPopup(false);
-            ShowPopup(true);
+            if (self)
+                ShowPopup(true);
             return;
         }
 
