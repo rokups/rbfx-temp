@@ -138,7 +138,10 @@ public:
         if (lastFeedbackFrame_ && (*lastFeedbackFrame_ >= feedbackFrame))
             return;
 
-        controls_.yaw_ = src.ReadFloat();
+        // Do not trust the client: NaN or infinity breaks the physics
+        const float yaw = src.ReadFloat();
+        if (!IsNaN(yaw) && !IsInf(yaw))
+            controls_.yaw_ = yaw;
         controls_.buttons_ = src.ReadVLE();
         lastFeedbackFrame_ = feedbackFrame;
     }
