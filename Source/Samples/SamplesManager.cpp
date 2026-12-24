@@ -269,20 +269,20 @@ void SamplesManager::Start()
 
     // Get logo texture
     Texture2D* logoTexture = cache->GetResource<Texture2D>("Textures/FishBoneLogo.png");
-    if (!logoTexture)
-        return;
+    if (logoTexture)
+    {
+        logoSprite_ = sampleSelectionScreen_->GetUIRoot()->CreateChild<Sprite>();
+        logoSprite_->SetTexture(logoTexture);
 
-    logoSprite_ = sampleSelectionScreen_->GetUIRoot()->CreateChild<Sprite>();
-    logoSprite_->SetTexture(logoTexture);
-
-    int textureWidth = logoTexture->GetWidth();
-    int textureHeight = logoTexture->GetHeight();
-    logoSprite_->SetScale(256.0f / textureWidth);
-    logoSprite_->SetSize(textureWidth, textureHeight);
-    logoSprite_->SetHotSpot(textureWidth, textureHeight);
-    logoSprite_->SetAlignment(HA_RIGHT, VA_BOTTOM);
-    logoSprite_->SetOpacity(0.9f);
-    logoSprite_->SetPriority(-100);
+        int textureWidth = logoTexture->GetWidth();
+        int textureHeight = logoTexture->GetHeight();
+        logoSprite_->SetScale(256.0f / textureWidth);
+        logoSprite_->SetSize(textureWidth, textureHeight);
+        logoSprite_->SetHotSpot(textureWidth, textureHeight);
+        logoSprite_->SetAlignment(HA_RIGHT, VA_BOTTOM);
+        logoSprite_->SetOpacity(0.9f);
+        logoSprite_->SetPriority(-100);
+    }
 
     RegisterSample<HelloWorld>();
     RegisterSample<HelloGUI>();
