@@ -230,7 +230,6 @@ RaycastVehicle::RaycastVehicle(Context* context) :
     SetUpdateEventMask(USE_FIXEDUPDATE | USE_FIXEDPOSTUPDATE | USE_POSTUPDATE);
     vehicleData_ = new RaycastVehicleData();
     coordinateSystem_ = RIGHT_UP_FORWARD;
-    activate_ = false;
     inAirRPM_ = 0.0f;
     maxSideSlipSpeed_ = 4.0f;
 }
