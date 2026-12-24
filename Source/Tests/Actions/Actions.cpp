@@ -819,6 +819,79 @@ TEST_CASE("All serializable actions can be loaded")
     CHECK(loadedShaderParameterTo->GetName() == "MatDiffColor");
     CHECK(loadedShaderParameterTo->GetTo() == Color::RED);
 
+    const auto moveByQuadratic = MakeShared<Actions::MoveByQuadratic>(context);
+    moveByQuadratic->SetDuration(3.0f);
+    moveByQuadratic->SetPositionDelta({1, 2, 3});
+    moveByQuadratic->SetControlDelta({4, 5, 6});
+    const auto loadedMoveByQuadratic = SaveAndLoadAction(moveByQuadratic.Get());
+    CHECK(loadedMoveByQuadratic->GetDuration() == 3.0f);
+    CHECK(loadedMoveByQuadratic->GetPositionDelta() == Vector3(1, 2, 3));
+    CHECK(loadedMoveByQuadratic->GetControlDelta() == Vector3(4, 5, 6));
+
+    const auto jumpBy = MakeShared<Actions::JumpBy>(context);
+    jumpBy->SetPositionDelta({1, 2, 3});
+    CHECK(SaveAndLoadAction(jumpBy.Get())->GetPositionDelta() == Vector3(1, 2, 3));
+
+    const Quaternion rotation{0.0f, 1.0f, 0.0f, 0.0f};
+    const auto rotateBy = MakeShared<Actions::RotateBy>(context);
+    rotateBy->SetRotationDelta(rotation);
+    CHECK(SaveAndLoadAction(rotateBy.Get())->GetRotationDelta() == rotation);
+
+    const auto rotateAround = MakeShared<Actions::RotateAround>(context);
+    rotateAround->SetRotationDelta(rotation);
+    rotateAround->SetPivot({1, 2, 3});
+    const auto loadedRotateAround = SaveAndLoadAction(rotateAround.Get());
+    CHECK(loadedRotateAround->GetRotationDelta() == rotation);
+    CHECK(loadedRotateAround->GetPivot() == Vector3(1, 2, 3));
+
+    const auto attributeTo = MakeShared<Actions::AttributeTo>(context);
+    attributeTo->SetAttributeName("Position");
+    attributeTo->SetTo(Vector3(1, 2, 3));
+    const auto loadedAttributeTo = SaveAndLoadAction(attributeTo.Get());
+    CHECK(loadedAttributeTo->GetAttributeName() == "Position");
+    CHECK(loadedAttributeTo->GetTo() == Vector3(1, 2, 3));
+
+    const auto attributeFromTo = MakeShared<Actions::AttributeFromTo>(context);
+    attributeFromTo->SetFrom(1.0f);
+    attributeFromTo->SetTo(2.0f);
+    const auto loadedAttributeFromTo = SaveAndLoadAction(attributeFromTo.Get());
+    CHECK(loadedAttributeFromTo->GetFrom() == 1.0f);
+    CHECK(loadedAttributeFromTo->GetTo() == 2.0f);
+
+    const auto shaderParameterFromTo = MakeShared<Actions::ShaderParameterFromTo>(context);
+    shaderParameterFromTo->SetFrom(1.0f);
+    shaderParameterFromTo->SetTo(2.0f);
+    const auto loadedShaderParameterFromTo = SaveAndLoadAction(shaderParameterFromTo.Get());
+    CHECK(loadedShaderParameterFromTo->GetFrom() == 1.0f);
+    CHECK(loadedShaderParameterFromTo->GetTo() == 2.0f);
+
+    const auto ease = MakeShared<Actions::EaseElasticIn>(context);
+    ease->SetInnerAction(jumpBy);
+    ease->SetPeriod(0.5f);
+    const auto loadedEase = SaveAndLoadAction(ease.Get());
+    CHECK(loadedEase->GetInnerAction()->GetType() == Actions::JumpBy::GetTypeStatic());
+    CHECK(loadedEase->GetPeriod() == 0.5f);
+
+    const auto repeatForever = MakeShared<Actions::RepeatForever>(context);
+    repeatForever->SetInnerAction(jumpBy);
+    CHECK(SaveAndLoadAction(repeatForever.Get())->GetInnerAction()->GetType() == Actions::JumpBy::GetTypeStatic());
+
+    const auto sequence = MakeShared<Actions::Sequence>(context);
+    sequence->SetFirstAction(jumpBy);
+    sequence->SetSecondAction(rotateBy);
+    const auto loadedSequence = SaveAndLoadAction(sequence.Get());
+    CHECK(loadedSequence->GetFirstAction()->GetType() == Actions::JumpBy::GetTypeStatic());
+    CHECK(loadedSequence->GetSecondAction()->GetType() == Actions::RotateBy::GetTypeStatic());
+
+    const auto parallel = MakeShared<Actions::Parallel>(context);
+    parallel->SetNumActions(2);
+    parallel->SetAction(0, jumpBy);
+    parallel->SetAction(1, rotateBy);
+    const auto loadedParallel = SaveAndLoadAction(parallel.Get());
+    REQUIRE(loadedParallel->GetNumActions() == 2);
+    CHECK(loadedParallel->GetAction(0)->GetType() == Actions::JumpBy::GetTypeStatic());
+    CHECK(loadedParallel->GetAction(1)->GetType() == Actions::RotateBy::GetTypeStatic());
+
     SaveAndLoadAction(MakeShared<Actions::Show>(context).Get());
     SaveAndLoadAction(MakeShared<Actions::Hide>(context).Get());
     SaveAndLoadAction(MakeShared<Actions::Enable>(context).Get());
