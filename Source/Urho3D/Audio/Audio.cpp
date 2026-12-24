@@ -365,9 +365,7 @@ void Audio::MixOutput(void* dest, unsigned samples)
     {
         // If sample count exceeds the fragment (clip buffer) size, split the work
         unsigned workSamples = Min(samples, fragmentSize_);
-        unsigned clipSamples = workSamples;
-        if (speakerMode_ != SPK_MONO)
-            clipSamples = AUDIO_NUM_CHANNELS[speakerMode_] * fragmentSize_;
+        unsigned clipSamples = AUDIO_NUM_CHANNELS[speakerMode_] * workSamples;
 
         // Clear clip buffer
         int* clipPtr = clipBuffer_.get();
