@@ -6,6 +6,7 @@
 #include "Urho3D/Precompiled.h"
 
 #include "Urho3D/Core/Context.h"
+#include "Urho3D/IO/Log.h"
 #include "Urho3D/IO/MemoryBuffer.h"
 #include "Urho3D/IO/VectorBuffer.h"
 #include "Urho3D/Physics2D/CollisionPolygon2D.h"
@@ -91,8 +92,17 @@ void CollisionPolygon2D::RecreateFixture()
 {
     ReleaseFixture();
 
+    // CreateFixture skips an empty polygon
+    polygonShape_.m_count = 0;
+
     if (vertices_.size() < 3)
         return;
+
+    if (vertices_.size() > b2_maxPolygonVertices)
+    {
+        URHO3D_LOGERROR("CollisionPolygon2D supports at most {} vertices, got {}", b2_maxPolygonVertices, vertices_.size());
+        return;
+    }
 
     ea::vector<b2Vec2> b2Vertices;
     unsigned count = vertices_.size();
@@ -102,7 +112,26 @@ void CollisionPolygon2D::RecreateFixture()
     for (unsigned i = 0; i < count; ++i)
         b2Vertices[i] = ToB2Vec2(vertices_[i] * worldScale);
 
+    // Box2D asserts on a polygon without area
+    b2Vec2 farthest = b2Vertices[0];
+    for (const b2Vec2& vertex : b2Vertices)
+    {
+        if (b2DistanceSquared(vertex, b2Vertices[0]) > b2DistanceSquared(farthest, b2Vertices[0]))
+            farthest = vertex;
+    }
+    const b2Vec2 axis = farthest - b2Vertices[0];
+    float maxCross = 0.0f;
+    for (const b2Vec2& vertex : b2Vertices)
+        maxCross = Max(maxCross, Abs(b2Cross(axis, vertex - b2Vertices[0])));
+    if (maxCross <= b2_linearSlop * axis.Length())
+    {
+        URHO3D_LOGERROR("CollisionPolygon2D vertices are on one line");
+        return;
+    }
+
     polygonShape_.Set(&b2Vertices[0], count);
+    if (static_cast<unsigned>(polygonShape_.m_count) < count)
+        URHO3D_LOGWARNING("CollisionPolygon2D uses the convex hull, which has {} of {} vertices", polygonShape_.m_count, count);
 
     CreateFixture();
 }

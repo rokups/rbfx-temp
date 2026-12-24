@@ -198,8 +198,10 @@ void CollisionShape2D::CreateFixture()
         return;
     }
 
-    // Chain shape must have atleast two vertices before creating fixture
-    if (fixtureDef_.shape->m_type != b2Shape::e_chain || static_cast<const b2ChainShape*>(fixtureDef_.shape)->m_count >= 2)
+    // Chain and polygon shapes must have enough vertices before creating fixture
+    const b2Shape::Type type = fixtureDef_.shape->m_type;
+    if ((type != b2Shape::e_chain || static_cast<const b2ChainShape*>(fixtureDef_.shape)->m_count >= 2)
+        && (type != b2Shape::e_polygon || static_cast<const b2PolygonShape*>(fixtureDef_.shape)->m_count >= 3))
     {
         b2MassData massData;
         body->GetMassData(&massData);

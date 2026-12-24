@@ -130,3 +130,25 @@ TEST_CASE("2D chain with too few vertices has no fixture")
     chain->SetVerticesAttr({});
     CHECK(!chain->GetFixture());
 }
+
+TEST_CASE("Invalid 2D polygon has no fixture")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    node->CreateComponent<RigidBody2D>();
+    auto polygon = node->CreateComponent<CollisionPolygon2D>();
+    CHECK(!polygon->GetFixture());
+
+    polygon->SetVertices({Vector2::ZERO, Vector2::RIGHT, Vector2(2.0f, 0.0f)});
+    CHECK(!polygon->GetFixture());
+
+    ea::vector<Vector2> circle;
+    for (int i = 0; i < 9; ++i)
+        circle.push_back(Vector2(Cos(i * 40.0f), Sin(i * 40.0f)));
+    polygon->SetVertices(circle);
+    CHECK(!polygon->GetFixture());
+
+    polygon->SetVertices({Vector2::ZERO, Vector2::RIGHT, Vector2::UP});
+    CHECK(polygon->GetFixture());
+}
