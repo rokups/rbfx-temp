@@ -522,3 +522,40 @@ TEST_CASE("Particle emitter ignores a layer with an invalid graph")
     CHECK(emitter->GetLayer(0)->GetNumActiveParticles() == 0);
     CHECK(emitter->GetLayer(0)->GetNumAttributes() == 0);
 }
+
+TEST_CASE("Particle layer changes while the emitter runs")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", "", GetAttributeNode(1, "value", "Float"));
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    auto otherEmitter = CreateEmitter(scene, effect);
+    auto instance = emitter->GetLayer(0);
+    auto layer = effect->GetLayer(0);
+
+    instance->EmitNewParticles(3);
+    otherEmitter->GetLayer(0)->EmitNewParticles(3);
+    instance->GetAttributeValues<float>(0)[2] = 5.0f;
+
+    layer->SetTimeScale(2.0f);
+    layer->SetLoop(true);
+    emitter->Tick(0.1f);
+    REQUIRE(instance->GetNumActiveParticles() == 3);
+    CHECK(instance->GetAttributeValues<float>(0)[2] == 5.0f);
+
+    layer->SetCapacity(2);
+    instance->GetAttributeValues<float>(0);
+    CHECK(instance->GetNumActiveParticles() == 0);
+    instance->EmitNewParticles(5);
+    CHECK(instance->GetNumActiveParticles() == 2);
+    otherEmitter->GetLayer(0)->EmitNewParticles(5);
+    CHECK(otherEmitter->GetLayer(0)->GetNumActiveParticles() == 2);
+
+    // A graph that becomes invalid stops the emitter.
+    layer->GetUpdateGraph().Add(MakeShared<ParticleGraphNodes::Print>(context));
+    layer->Invalidate();
+    emitter->Tick(0.1f);
+    CHECK(instance->GetNumActiveParticles() == 0);
+    CHECK(instance->GetNumAttributes() == 0);
+}

@@ -22,6 +22,11 @@ ParticleGraphLayerInstance::ParticleGraphLayerInstance()
 
 ParticleGraphLayerInstance::~ParticleGraphLayerInstance()
 {
+    ReleaseLayer();
+}
+
+void ParticleGraphLayerInstance::ReleaseLayer()
+{
     for (unsigned i = 0; i < emitNodeInstances_.size(); ++i)
     {
         emitNodeInstances_[i]->~ParticleGraphNodeInstance();
@@ -34,15 +39,33 @@ ParticleGraphLayerInstance::~ParticleGraphLayerInstance()
     {
         updateNodeInstances_[i]->~ParticleGraphNodeInstance();
     }
+    emitNodeInstances_ = {};
+    initNodeInstances_ = {};
+    updateNodeInstances_ = {};
+    indices_ = {};
+    activeParticles_ = 0;
+    destructionQueueSize_ = 0;
+    layer_ = nullptr;
+}
+
+void ParticleGraphLayerInstance::ReapplyInvalidatedLayer()
+{
+    if (layer_ && layer_->GetRevision() != layerRevision_)
+    {
+        const SharedPtr<ParticleGraphLayer> layer = layer_;
+        Apply(layer);
+    }
 }
 
 void ParticleGraphLayerInstance::Apply(const SharedPtr<ParticleGraphLayer>& layer)
 {
     if (!layer)
         return;
+    ReleaseLayer();
     if (!layer->Commit())
         return;
     layer_ = layer;
+    layerRevision_ = layer->GetRevision();
     const auto& layout = layer_->GetAttributeBufferLayout();
     if (layout.attributeBufferSize_ > 0)
         attributes_.resize(layout.attributeBufferSize_);
@@ -77,6 +100,7 @@ void ParticleGraphLayerInstance::RemoveAllParticles() { activeParticles_ = 0; }
 
 bool ParticleGraphLayerInstance::EmitNewParticles(float numParticles)
 {
+    ReapplyInvalidatedLayer();
     emitCounterReminder_ += numParticles;
 
     if (emitCounterReminder_ < 1.0f)
@@ -101,6 +125,7 @@ bool ParticleGraphLayerInstance::EmitNewParticles(float numParticles)
 
 void ParticleGraphLayerInstance::Update(float timeStep, bool emitting)
 {
+    ReapplyInvalidatedLayer();
     // The layer is null if its graph is invalid.
     if (!layer_)
         return;

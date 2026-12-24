@@ -211,13 +211,11 @@ void ParticleGraphLayer::SetCapacity(unsigned capacity)
 void ParticleGraphLayer::SetTimeScale(float timeScale)
 {
     timeScale_ = timeScale;
-    Invalidate();
 }
 
 void ParticleGraphLayer::SetLoop(bool isLoop)
 {
     loop_ = isLoop;
-    Invalidate();
 }
 
 void ParticleGraphLayer::SetDuration(float duration)
@@ -233,6 +231,7 @@ ParticleGraph& ParticleGraphLayer::GetUpdateGraph() { return *update_; }
 
 void ParticleGraphLayer::Invalidate()
 {
+    ++revision_;
     committed_.reset();
     memset(&attributeBufferLayout_, 0, sizeof(AttributeBufferLayout));
     tempMemory_.Reset(0);

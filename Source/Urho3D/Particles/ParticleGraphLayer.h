@@ -62,7 +62,7 @@ public:
     /// Get maximum number of particles the layer can hold.
     unsigned GetCapacity() const { return capacity_; }
 
-    /// Set maximum number of particles the layer can hold.
+    /// Set maximum number of particles the layer can hold. Removes the particles of all emitters that use the layer.
     void SetCapacity(unsigned capacity);
 
     /// Get time step scale.
@@ -97,6 +97,9 @@ public:
     /// Call this method when something is changed in the layer graphs and it requires new preparation.
     void Invalidate();
 
+    /// Return the number of Invalidate calls. The layer instances use it to find an outdated layout.
+    unsigned GetRevision() const { return revision_; }
+
     /// Prepare layer for execution. Returns false if graph is invalid. See output logs for errors.
     bool Commit();
 
@@ -118,6 +121,8 @@ public:
 private:
     /// Is the effect committed.
     ea::optional<bool> committed_;
+    /// Number of Invalidate calls.
+    unsigned revision_{};
     /// Maximum number of particles.
     unsigned capacity_{DefaultCapacity};
     /// Time step scale.

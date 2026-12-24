@@ -90,6 +90,12 @@ protected:
         ea::span<ParticleGraphNodeInstance*>& nodeInstances, const ParticleGraph& particle_graph);
 
 private:
+    /// Destroy all node instances and forget the layer.
+    void ReleaseLayer();
+
+    /// Apply the layer again if it was invalidated after the last call of Apply.
+    void ReapplyInvalidatedLayer();
+
     /// Emit counter reminder. When reminder value get over 1 the layer emits particle.
     float emitCounterReminder_{};
     /// Memory used to store all layer related arrays: nodes, indices, attributes.
@@ -117,6 +123,8 @@ private:
     unsigned activeParticles_;
     /// Reference to layer.
     SharedPtr<ParticleGraphLayer> layer_;
+    /// Revision of the layer that this instance uses.
+    unsigned layerRevision_{};
     /// Emitter that owns the layer instance.
     ParticleGraphEmitter* emitter_{};
     /// Time since emitter start.
@@ -143,6 +151,7 @@ inline void ParticleGraphLayerInstance::DestroyParticles()
 /// Get attribute values.
 template <typename T> inline SparseSpan<T> ParticleGraphLayerInstance::GetAttributeValues(unsigned attributeIndex)
 {
+    ReapplyInvalidatedLayer();
     if (activeParticles_ == 0)
         return {};
     return GetSparse<T>(attributeIndex, indices_.subspan(0, activeParticles_));
