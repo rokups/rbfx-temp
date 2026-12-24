@@ -138,8 +138,6 @@ void ActionDemo::HandleMouseClick(StringHash eventType, VariantMap& eventData)
     }
 }
 
-void ActionDemo::Deactivate() { UnsubscribeFromAllEvents(); }
-
 void ActionDemo::Update(float timeStep)
 {
     const auto uiRoot = GetUIRoot();

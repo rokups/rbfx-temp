@@ -37,8 +37,6 @@ private:
     void SubscribeToEvents();
 
     void HandleMouseClick(StringHash eventType, VariantMap& eventData);
-
-    void Deactivate() override;
    
     /// Handle the logic update event.
     void Update(float timestep) override;

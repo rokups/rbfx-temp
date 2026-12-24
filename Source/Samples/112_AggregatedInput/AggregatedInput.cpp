@@ -116,6 +116,7 @@ void AggregatedInput::Deactivate()
     aggregatedInput_.SetEnabled(false);
     dpadInput_.SetEnabled(false);
     UnsubscribeFromAllEvents();
+    Sample::Deactivate();
 }
 
 void AggregatedInput::AddFilteredEvent(const ea::string& str)
