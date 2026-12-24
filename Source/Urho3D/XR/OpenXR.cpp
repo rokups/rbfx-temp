@@ -1080,7 +1080,7 @@ void OpenXRBinding::Update(XrSession session, float scaleCorrection)
             storedData_ = ToMatrix3x4(location_.pose, scaleCorrection);
             linearVelocity_ = ToVector3(velocity_.linearVelocity) * scaleCorrection;
             // The change of handedness mirrors Z. A rotation axis takes the opposite sign of a position.
-            angularVelocity_ = -ToVector3(velocity_.angularVelocity) * scaleCorrection;
+            angularVelocity_ = -ToVector3(velocity_.angularVelocity);
         }
         break;
     }
@@ -1949,7 +1949,7 @@ Matrix3x4 OpenXR::GetHandTransform(VRHand hand) const
         return Matrix3x4();
 
     auto q = ToQuaternion(handGrips_[hand]->location_.pose.orientation);
-    auto v = ToVector3(handGrips_[hand]->location_.pose.position);
+    auto v = ToVector3(handGrips_[hand]->location_.pose.position) * scaleCorrection_;
 
     // bring it into head space instead of stage space
     auto headInv = GetHeadTransform().Inverse();
@@ -1966,7 +1966,7 @@ Matrix3x4 OpenXR::GetHandAimTransform(VRHand hand) const
 
     // leave this in stage space, that's what we want
     auto q = ToQuaternion(handAims_[hand]->location_.pose.orientation);
-    auto v = ToVector3(handAims_[hand]->location_.pose.position);
+    auto v = ToVector3(handAims_[hand]->location_.pose.position) * scaleCorrection_;
     return Matrix3x4(v, q, 1.0f);
 }
 
@@ -1980,7 +1980,7 @@ Ray OpenXR::GetHandAimRay(VRHand hand) const
 
     // leave this one is stage space, that's what we want
     auto q = ToQuaternion(handAims_[hand]->location_.pose.orientation);
-    auto v = ToVector3(handAims_[hand]->location_.pose.position);
+    auto v = ToVector3(handAims_[hand]->location_.pose.position) * scaleCorrection_;
     return Ray(v, (q * Vector3(0, 0, 1)).Normalized());
 }
 
@@ -1993,7 +1993,7 @@ void OpenXR::GetHandVelocity(VRHand hand, Vector3* linear, Vector3* angular) con
         return;
 
     if (linear && handGrips_[hand]->velocity_.velocityFlags & XR_SPACE_VELOCITY_LINEAR_VALID_BIT)
-        *linear = ToVector3(handGrips_[hand]->velocity_.linearVelocity);
+        *linear = ToVector3(handGrips_[hand]->velocity_.linearVelocity) * scaleCorrection_;
     if (angular && handGrips_[hand]->velocity_.velocityFlags & XR_SPACE_VELOCITY_ANGULAR_VALID_BIT)
         *angular = -ToVector3(handGrips_[hand]->velocity_.angularVelocity);
 }
@@ -2022,7 +2022,8 @@ void OpenXR::UpdateHands()
         // tracking lost recovery situation anyways.
 
         const Quaternion leftRotation = ToQuaternion(handGrips_[VRHand::Left]->location_.pose.orientation);
-        const Vector3 leftPosition = ToVector3(handGrips_[VRHand::Left]->location_.pose.position);
+        const Vector3 leftPosition =
+            ToVector3(handGrips_[VRHand::Left]->location_.pose.position) * scaleCorrection_;
 
         // these fields are super important to rationalize what's happened between sample points
         // sensor reads are effectively Planck timing it between quantum space-time
@@ -2038,7 +2039,8 @@ void OpenXR::UpdateHands()
         }
 
         const Quaternion rightRotation = ToQuaternion(handGrips_[VRHand::Right]->location_.pose.orientation);
-        const Vector3 rightPosition = ToVector3(handGrips_[VRHand::Right]->location_.pose.position);
+        const Vector3 rightPosition =
+            ToVector3(handGrips_[VRHand::Right]->location_.pose.position) * scaleCorrection_;
 
         rightHand->SetVar("PreviousTransformLocal", rightHand->GetTransformMatrix());
         rightHand->SetVar("PreviousTransformWorld", rightHand->GetWorldTransform());

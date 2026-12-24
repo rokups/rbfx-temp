@@ -175,7 +175,7 @@ inline Quaternion ToQuaternion(XrQuaternionf q)
 /// Cast from OpenXR pose to engine format.
 inline Matrix3x4 ToMatrix3x4(XrPosef pose, float scale)
 {
-    return Matrix3x4(ToVector3(pose.position), ToQuaternion(pose.orientation), scale);
+    return Matrix3x4(ToVector3(pose.position) * scale, ToQuaternion(pose.orientation), scale);
 }
 
 /// Calculate projection matrix from angles.
