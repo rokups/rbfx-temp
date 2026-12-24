@@ -49,7 +49,7 @@ private:
         "    <add sel=\"/element/element[./attribute[@name='Name' and @value='Button0']]\">"
         "        <element type=\"Text\">"
         "            <attribute name=\"Name\" value=\"KeyBinding\" />"
-        "            <attribute name=\"Text\" value=\"Q\" />"
+        "            <attribute name=\"Text\" value=\"R\" />"
         "        </element>"
         "    </add>"
         "    <remove sel=\"/element/element[./attribute[@name='Name' and @value='Button1']]/attribute[@name='Is Visible']\" />"

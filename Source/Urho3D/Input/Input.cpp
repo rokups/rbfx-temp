@@ -1114,7 +1114,7 @@ SDL_JoystickID Input::AddScreenJoystick(XMLFile* layoutFile, XMLFile* styleFile)
                     for (unsigned j = 0; j < 4; ++j)
                     {
                         if (keyBindings[j].length() == 1)
-                            mappedKeyBinding[j] = keyBindings[j][0];
+                            mappedKeyBinding[j] = ToLower(keyBindings[j][0]);
                         else
                         {
                             auto i = keyBindingMap.find(keyBindings[j]);
@@ -2682,7 +2682,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
             {
                 evt.type = eventType == E_TOUCHBEGIN ? SDL_KEYDOWN : SDL_KEYUP;
                 evt.key.keysym.sym = ToLower(keyBindingVar.GetInt());
-                evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
+                evt.key.keysym.scancode = SDL_GetScancodeFromKey(evt.key.keysym.sym);
             }
             if (!mouseButtonBindingVar.IsEmpty())
             {
@@ -2731,7 +2731,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
             {
                 evt.type = SDL_KEYUP;
                 evt.key.keysym.sym = element->GetVar(VAR_LAST_KEYSYM).GetInt();
-                evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
+                evt.key.keysym.scancode = SDL_GetScancodeFromKey(evt.key.keysym.sym);
                 if (!evt.key.keysym.sym)
                     return;
 
@@ -2760,7 +2760,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
                     keyEvent.key.keysym.sym = element->GetVar(VAR_LAST_KEYSYM).GetInt();
                     if (keyEvent.key.keysym.sym)
                     {
-                        keyEvent.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
+                        keyEvent.key.keysym.scancode = SDL_GetScancodeFromKey(keyEvent.key.keysym.sym);
                         HandleSDLEvent(&keyEvent);
                     }
 
@@ -2770,7 +2770,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
                 if (!evt.key.keysym.sym)
                     return;
 
-                evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
+                evt.key.keysym.scancode = SDL_GetScancodeFromKey(evt.key.keysym.sym);
 
                 element->SetVar(VAR_LAST_KEYSYM, evt.key.keysym.sym);
             }
