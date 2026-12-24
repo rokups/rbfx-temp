@@ -42,6 +42,7 @@ void MoveAndOrbitController::ApplyAttributes()
 void MoveAndOrbitController::OnSetEnabled()
 {
     BaseClassName::OnSetEnabled();
+    UpdateEventSubscription();
 }
 
 void MoveAndOrbitController::LoadInputMap(const ea::string& name)
@@ -188,6 +189,9 @@ void MoveAndOrbitController::UpdateEventSubscription()
         else
         {
             UnsubscribeFromEvent(E_INPUTEND);
+            // Else the component keeps the last velocity.
+            if (component_)
+                component_->SetVelocity(Vector3::ZERO);
         }
     }
 }
