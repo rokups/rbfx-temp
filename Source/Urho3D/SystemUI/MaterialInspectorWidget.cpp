@@ -701,7 +701,7 @@ void MaterialInspectorWidget::RenderShaderDefines()
     if (!separateShaderDefines_.has_value())
         separateShaderDefines_ = vertexDefinesUndefined || pixelDefinesUndefined || vertexDefines != pixelDefines;
     if (!*separateShaderDefines_ && vertexDefines != pixelDefines)
-        separateShaderDefines_ = false;
+        separateShaderDefines_ = true;
 
     // Render widget for vertex defines
     {
