@@ -1194,3 +1194,19 @@ TEST_CASE("Particle graph with a loop does not load")
     first->WithInput("x", second->GetOutput("out"), VAR_FLOAT);
     CHECK_FALSE(MakeShared<ParticleGraph>(context)->LoadGraph(*graph));
 }
+
+TEST_CASE("Particle graph node accepts its pins in any order")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", R"(
+        <node id="1" name="Subtract"><in><pin name="y" type="Float" value="2" /><pin name="x" type="Float" value="5" /></in>
+            <out><pin name="out" /></out></node>
+        <node id="2" name="SetAttribute"><in><pin name="" type="Float" node="1" pin="out" /></in>
+            <out><pin name="result" type="Float" /></out></node>)", "");
+    const auto scene = MakeShared<Scene>(context);
+    auto layer = CreateEmitter(scene, effect)->GetLayer(0);
+    layer->EmitNewParticles(1);
+    REQUIRE(layer->GetNumActiveParticles() == 1);
+    CHECK(layer->GetAttributeValues<float>(0)[0] == 3.0f);
+}

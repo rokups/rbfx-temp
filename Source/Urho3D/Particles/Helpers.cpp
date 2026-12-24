@@ -37,16 +37,31 @@ NodePattern& NodePattern::WithPin(ParticleGraphPin&& pin)
     return *this;
 }
 
+namespace
+{
+
+/// Find a pin by name. A file can contain the pins in any order.
+const ParticleGraphPin* FindPin(const ea::span<ParticleGraphPin>& pins, StringHash nameHash)
+{
+    for (const ParticleGraphPin& pin : pins)
+    {
+        if (pin.GetNameHash() == nameHash)
+            return &pin;
+    }
+    return nullptr;
+}
+
+} // namespace
+
 bool NodePattern::Match(const ea::span<ParticleGraphPin>& pins) const {
     if (pins.size() != this->pins_.size())
     {
         return false;
     }
-    for (unsigned i = 0; i < pins.size(); ++i)
+    for (const ParticleGraphPin& expectedPin : pins_)
     {
-        if (pins[i].GetNameHash() != this->pins_[i].GetNameHash())
-            return false;
-        if (pins[i].GetValueType() != this->pins_[i].GetRequestedType())
+        const ParticleGraphPin* pin = FindPin(pins, expectedPin.GetNameHash());
+        if (!pin || pin->GetValueType() != expectedPin.GetRequestedType())
             return false;
     }
     return true;
@@ -60,21 +75,19 @@ VariantType NodePattern::EvaluateOutputPinType(const ea::span<ParticleGraphPin>&
         return VAR_NONE;
     }
     VariantType res = VAR_NONE;
-    for (unsigned i = 0; i < pins.size(); ++i)
+    for (const ParticleGraphPin& expectedPin : pins_)
     {
-        if (pins[i].GetNameHash() != this->pins_[i].GetNameHash())
+        const ParticleGraphPin* pin = FindPin(pins, expectedPin.GetNameHash());
+        if (!pin)
             return VAR_NONE;
-        if (pins[i].IsInput())
+        if (pin->IsInput())
         {
-            if (pins[i].GetValueType() != this->pins_[i].GetRequestedType())
+            if (pin->GetValueType() != expectedPin.GetRequestedType())
                 return VAR_NONE;
         }
-        else
+        else if (outputPin.GetNameHash() == expectedPin.GetNameHash())
         {
-            if (outputPin.GetNameHash() == this->pins_[i].GetNameHash())
-            {
-                res = this->pins_[i].GetRequestedType();
-            }
+            res = expectedPin.GetRequestedType();
         }
     }
     return res;
@@ -155,10 +168,11 @@ void PatternMatchingNode::Update(UpdateContext& context, const NodePattern& patt
 {
     ea::fixed_vector<ParticleGraphPinRef, NodePattern::ExpectedNumberOfPins> pinRefs;
     bool allScalar = true;
-    for (auto& pin: pins_)
+    for (const ParticleGraphPin& expectedPin : pattern.pins_)
     {
-        pinRefs.push_back(pin.GetMemoryReference());
-        allScalar &= pin.GetContainerType() == ParticleGraphContainerType::Scalar;
+        const ParticleGraphPin* pin = FindPin(pins_, expectedPin.GetNameHash());
+        pinRefs.push_back(pin->GetMemoryReference());
+        allScalar &= pin->GetContainerType() == ParticleGraphContainerType::Scalar;
     }
 
     // Index optimization
