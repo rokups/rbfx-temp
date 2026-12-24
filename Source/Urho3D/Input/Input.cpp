@@ -1730,6 +1730,8 @@ void Input::ResetState()
     SetMouseButton(MOUSEB_LEFT, false, 0);
     SetMouseButton(MOUSEB_RIGHT, false, 0);
     SetMouseButton(MOUSEB_MIDDLE, false, 0);
+    SetMouseButton(MOUSEB_X1, false, 0);
+    SetMouseButton(MOUSEB_X2, false, 0);
 
     mouseMove_ = IntVector2::ZERO;
     mouseMoveWheel_ = 0;
