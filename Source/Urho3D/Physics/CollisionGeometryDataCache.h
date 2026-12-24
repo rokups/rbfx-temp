@@ -45,7 +45,7 @@ public:
 private:
     void StoreCachedGeometry(Model* model, unsigned lodLevel, const SharedPtr<CollisionGeometryData>& geometry);
     void SubscribeToReload(Model* model);
-    void HandleReloadFinished();
+    void HandleReload();
 
     static SharedPtr<CollisionGeometryData> CreateCollisionGeometryData(
         ShapeType shapeType, Model* model, unsigned lodLevel);

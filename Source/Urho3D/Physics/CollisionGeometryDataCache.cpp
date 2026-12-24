@@ -4,6 +4,7 @@
 
 #include "Urho3D/Physics/CollisionGeometryDataCache.h"
 
+#include "Urho3D/Core/Thread.h"
 #include "Urho3D/Core/WorkQueue.h"
 #include "Urho3D/Graphics/Geometry.h"
 #include "Urho3D/Graphics/IndexBuffer.h"
@@ -63,6 +64,13 @@ SharedPtr<CollisionGeometryData> CollisionGeometryDataCache::GetOrCreateGeometry
     {
         StoreCachedGeometry(model, lodLevel, geometry);
 
+        // Subscribe now if possible: the handler must run before the handlers of the shapes that use this data
+        if (Thread::IsMainThread())
+        {
+            SubscribeToReload(model);
+            return geometry;
+        }
+
         WeakPtr<CollisionGeometryDataCache> weakSelf{this};
         WeakPtr<Model> weakModel{model};
         workQueue_->PostTaskForMainThread([weakSelf, weakModel]
@@ -116,10 +124,12 @@ void CollisionGeometryDataCache::StoreCachedGeometry(
 
 void CollisionGeometryDataCache::SubscribeToReload(Model* model)
 {
-    SubscribeToEvent(model, E_RELOADFINISHED, &CollisionGeometryDataCache::HandleReloadFinished);
+    SubscribeToEvent(model, E_RELOADSTARTED, &CollisionGeometryDataCache::HandleReload);
+    // Code that changes a model at run time sends only this event
+    SubscribeToEvent(model, E_RELOADFINISHED, &CollisionGeometryDataCache::HandleReload);
 }
 
-void CollisionGeometryDataCache::HandleReloadFinished()
+void CollisionGeometryDataCache::HandleReload()
 {
     if (const auto model = GetEventSender()->Cast<Model>())
         ReleaseCachedGeometry(model);

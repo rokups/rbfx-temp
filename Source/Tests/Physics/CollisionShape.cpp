@@ -61,3 +61,25 @@ TEST_CASE("GImpact mesh shape follows a model reload")
     model->SendEvent(E_RELOADFINISHED);
     CHECK(shape->GetGeometryData() != oldData);
 }
+
+TEST_CASE("Shapes of one model share the data after a reload")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto model = Tests::CreateSkinnedQuad_Model(context)->ExportModel();
+    auto first = scene->CreateChild("First")->CreateComponent<CollisionShape>();
+    first->SetTriangleMesh(model);
+    auto second = scene->CreateChild("Second")->CreateComponent<CollisionShape>();
+    second->SetTriangleMesh(model);
+
+    for (bool fullReload : {true, false})
+    {
+        const SharedPtr<CollisionGeometryData> oldData{first->GetGeometryData()};
+        if (fullReload)
+            model->SendEvent(E_RELOADSTARTED);
+        model->SendEvent(E_RELOADFINISHED);
+
+        CHECK(first->GetGeometryData() != oldData);
+        CHECK(first->GetGeometryData() == second->GetGeometryData());
+    }
+}

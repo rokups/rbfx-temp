@@ -1149,8 +1149,7 @@ void CollisionShape::HandleTerrainCreated(StringHash eventType, VariantMap& even
 
 void CollisionShape::HandleModelReloadFinished(StringHash eventType, VariantMap& eventData)
 {
-    if (physicsWorld_)
-        physicsWorld_->RemoveCachedGeometry(model_);
+    // The geometry cache drops its entry before this handler, so the shapes of one model share the new data
     if (shapeType_ == SHAPE_TRIANGLEMESH || shapeType_ == SHAPE_CONVEXHULL || shapeType_ == SHAPE_GIMPACTMESH)
     {
         UpdateShape();
