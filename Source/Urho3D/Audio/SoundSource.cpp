@@ -643,8 +643,10 @@ void SoundSource::SetPlayPositionLockless(signed char* pos)
     signed char* end = sound_->GetEnd();
     if (pos < start)
         pos = start;
-    if (sound_->IsSixteenBit() && (pos - start) & 1u)
-        ++pos;
+    // Go to the next frame, or a stereo sound can swap its channels
+    const unsigned sampleSize = sound_->GetSampleSize();
+    if (const unsigned rest = (pos - start) % sampleSize)
+        pos += sampleSize - rest;
     if (pos > end)
         pos = end;
 

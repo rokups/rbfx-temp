@@ -134,3 +134,12 @@ TEST_CASE("Stereo source writes the same center and low frequency in each path")
         context->GetSubsystem<Audio>()->Close();
     }
 }
+
+TEST_CASE("Play position aligns to a whole stereo frame")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    TestSource test(context, true, true, false);
+    test.source_->Play(test.sound_);
+    test.source_->SetPositionAttr(2);
+    CHECK(test.source_->GetPositionAttr() == 4);
+}
