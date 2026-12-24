@@ -221,6 +221,8 @@ void RmlRenderer::RenderGeometry(Rml::Vertex* vertices, int num_vertices, int* i
     const UIBatchStateKey batchStateKey{isRenderSurfaceSRGB_, renderContext->GetCurrentRenderTargetsDesc(), material,
         pass, BLEND_ALPHA, samplerStateHash};
     PipelineState* pipelineState = batchStateCache_->GetOrCreatePipelineState(batchStateKey, batchStateCreateContext_);
+    if (!pipelineState || !pipelineState->IsValid())
+        return;
 
     IntRect scissor;
     if (!scissorEnabled_)
