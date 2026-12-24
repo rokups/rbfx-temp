@@ -184,7 +184,7 @@ void Run(ea::vector<ea::string>& arguments)
     for (unsigned i = 0; i < inputFiles.size(); ++i)
     {
         ea::string path = inputFiles[i];
-        ea::string name = ReplaceExtension(GetFileName(path), "");
+        ea::string name = GetFileName(path);
         File file(context, path);
         Image image(context);
 
