@@ -110,8 +110,8 @@ void ConstraintPulley2D::HandleWorldOriginPostUpdate(VariantMap& eventData)
     using namespace WorldOriginPostUpdate;
     const Vector3 delta = eventData[P_DELTA].GetIntVector3().ToVector3();
 
-    b2Body* bodyA = ownerBody_->GetBody();
-    b2Body* bodyB = otherBody_->GetBody();
+    b2Body* bodyA = ownerBody_ ? ownerBody_->GetBody() : nullptr;
+    b2Body* bodyB = otherBody_ ? otherBody_->GetBody() : nullptr;
     if (!bodyA || !bodyB)
         return;
 

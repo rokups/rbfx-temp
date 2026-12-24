@@ -19,6 +19,7 @@
 #include <Urho3D/Physics2D/PhysicsWorld2D.h>
 #include <Urho3D/Physics2D/RigidBody2D.h>
 #include <Urho3D/Scene/Scene.h>
+#include <Urho3D/Scene/SceneEvents.h>
 
 using namespace Urho3D;
 
@@ -202,4 +203,15 @@ TEST_CASE("2D joint limits can be set in any order")
     CHECK(joint->GetLowerLimit() == 1.0f);
     CHECK(joint->GetUpperLimit() == 2.0f);
     CHECK(static_cast<b2PrismaticJoint*>(prismatic->GetJoint())->GetUpperLimit() == 2.0f);
+}
+
+TEST_CASE("Unconfigured 2D pulley survives a world origin shift")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateChild()->CreateComponent<ConstraintPulley2D>();
+
+    VariantMap eventData;
+    eventData[WorldOriginPostUpdate::P_DELTA] = IntVector3(1, 0, 0);
+    scene->SendEvent(E_WORLDORIGINPOSTUPDATE, eventData);
 }
