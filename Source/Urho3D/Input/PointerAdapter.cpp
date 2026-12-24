@@ -93,6 +93,8 @@ void PointerAdapter::UpdateSubscriptions(PointerAdapterFlags flags)
     else if (toUnsubscribe & PointerAdapterMask::Mouse)
     {
         UnsubscribeFromEvent(E_MOUSEMOVE);
+        UnsubscribeFromEvent(E_MOUSEBUTTONUP);
+        UnsubscribeFromEvent(E_MOUSEBUTTONDOWN);
     }
     if (toSubscribe & PointerAdapterMask::Touch)
     {
@@ -117,6 +119,10 @@ void PointerAdapter::UpdateSubscriptions(PointerAdapterFlags flags)
         UnsubscribeFromEvent(E_JOYSTICKBUTTONDOWN);
         UnsubscribeFromEvent(E_JOYSTICKBUTTONUP);
     }
+
+    // The mouse up event does not arrive now. Keep this last: the handler can destroy the adapter.
+    if ((toUnsubscribe & PointerAdapterMask::Mouse) && !activeTouchId_.has_value())
+        UpdatePointer(pointerPosition_, false, false);
 }
 
 void PointerAdapter::HandleUpdate(StringHash eventType, VariantMap& args)
