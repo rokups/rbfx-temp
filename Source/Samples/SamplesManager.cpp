@@ -482,8 +482,8 @@ void SamplesManager::OnButtonPress(VariantMap& args)
     int joystick = args[P_JOYSTICKID].GetInt();
 
     Input* input = context_->GetSubsystem<Input>();
-    auto* state = input->GetJoystickByIndex(joystick);
-    if (state->IsController())
+    auto* state = input->GetJoystick(joystick);
+    if (state && state->IsController())
     {
         switch (key)
         {
