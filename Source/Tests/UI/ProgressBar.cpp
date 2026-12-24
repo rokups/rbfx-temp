@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Resource/XMLFile.h>
 #include <Urho3D/UI/ProgressBar.h>
 #include <Urho3D/UI/Text.h>
 
@@ -25,4 +26,22 @@ TEST_CASE("ProgressBar with range 0 shows 0 percent")
     bar->SetRange(0.0f);
 
     CHECK(GetPercentText(bar) == "0 %");
+}
+
+TEST_CASE("ProgressBar applies the text style only when the style changes")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto style = MakeShared<XMLFile>(context);
+    REQUIRE(style->FromString("<elements><element type=\"Text\">"
+        "<attribute name=\"Color\" value=\"1 0 0 1\"/></element></elements>"));
+    auto bar = MakeShared<ProgressBar>(context);
+    bar->SetDefaultStyle(style);
+    auto text = bar->GetChildStaticCast<Text>(ea::string("S_Text"));
+
+    bar->SetValue(0.5f);
+    CHECK(text->GetColor(C_TOPLEFT) == Color::RED);
+
+    text->SetColor(Color::GREEN);
+    bar->SetValue(0.7f);
+    CHECK(text->GetColor(C_TOPLEFT) == Color::GREEN);
 }

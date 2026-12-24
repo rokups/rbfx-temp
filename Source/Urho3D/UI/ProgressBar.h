@@ -91,6 +91,10 @@ protected:
     Orientation orientation_;
     /// ProgressBar text style.
     ea::string loadingPercentStyle_;
+    /// Style that was last applied to the percent text.
+    ea::string textStyle_;
+    /// Style file that was last applied to the percent text.
+    WeakPtr<XMLFile> textStyleFile_;
     /// ProgressBar range.
     float range_;
     /// ProgressBar current value.
