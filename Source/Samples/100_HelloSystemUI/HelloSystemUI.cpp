@@ -129,7 +129,7 @@ void HelloSystemUi::CreateScene()
     cameraNode_->CreateComponent<FreeFlyController>();
 
     auto camera = cameraNode_->CreateComponent<Camera>();
-    GetSubsystem<Renderer>()->SetViewport(0, new Viewport(context_, scene_, camera));
+    SetViewport(0, new Viewport(context_, scene_, camera));
 
     boxNode_ = scene_->CreateChild("Box");
     boxNode_->SetPosition(cameraNode_->LocalToWorld(Vector3::FORWARD * 3.0f));

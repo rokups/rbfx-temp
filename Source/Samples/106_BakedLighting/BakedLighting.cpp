@@ -61,7 +61,7 @@ void BakedLighting::CreateScene()
 
     auto camera = scene_->FindComponent<Camera>();
     cameraNode_ = camera->GetNode();
-    GetSubsystem<Renderer>()->SetViewport(0, new Viewport(context_, scene_, camera));
+    SetViewport(0, new Viewport(context_, scene_, camera));
 
     auto navMesh = scene_->FindComponent<NavigationMesh>();
     navMesh->Rebuild();
