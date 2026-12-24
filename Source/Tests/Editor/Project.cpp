@@ -192,3 +192,36 @@ TEST_CASE("Project without Project.json keeps the existing data")
     CHECK(test.Read("Data/Default.assetpipeline") == "user pipeline");
     CHECK(test.fs_->FileExists(test.path_ + "Project.json") == !flags.Test(ProjectFlag::ReadOnly));
 }
+
+#ifndef _WIN32
+TEST_CASE("Project does not save over files that it cannot read")
+{
+    if (geteuid() == 0)
+        return; // Root can read all files
+
+    TestProject test;
+    const ea::string fileName = test.path_ + "Settings.json";
+    test.Write("Settings.json", "{\"Key\": 1}");
+    chmod(fileName.c_str(), 0200);
+
+    test.Open();
+    test.Close();
+
+    chmod(fileName.c_str(), 0600);
+    CHECK(test.Read("Settings.json") == "{\"Key\": 1}");
+}
+#endif
+
+TEST_CASE("Project does not save over damaged files")
+{
+    TestProject test;
+    test.Write("Project.json", "<<<<<<< HEAD\n{}");
+    test.Write("Settings.json", "{\"Settings\": ");
+
+    test.Open();
+    test.project_->Save();
+    test.Close();
+
+    CHECK(test.Read("Project.json") == "<<<<<<< HEAD\n{}");
+    CHECK(test.Read("Settings.json") == "{\"Settings\": ");
+}

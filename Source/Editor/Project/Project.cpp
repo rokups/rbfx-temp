@@ -83,6 +83,17 @@ void CreateAssetPipeline(Context* context, const ea::string& fileName)
     jsonFile.SaveFile(fileName);
 }
 
+bool IsFileEmpty(Context* context, const ea::string& fileName)
+{
+    auto fs = context->GetSubsystem<FileSystem>();
+    if (!fs->FileExists(fileName))
+        return true;
+
+    // A file that does not open can have data
+    const File file(context, fileName);
+    return file.IsOpen() && file.GetSize() == 0;
+}
+
 ea::pair<ea::string, ea::string> ParseCommand(const ea::string& command)
 {
     ea::string commandName;
@@ -209,11 +220,15 @@ Project::Project(
 
     settingsManager_->AddPage(toolManager_);
 
-    settingsManager_->LoadFile(settingsJsonPath_);
+    settingsJsonDamaged_ = !settingsManager_->LoadFile(settingsJsonPath_) && !IsFileEmpty(context_, settingsJsonPath_);
+    if (settingsJsonDamaged_)
+        URHO3D_LOGERROR("'{}' is damaged. The editor uses default settings and does not save them", settingsJsonPath_);
     assetManager_->LoadFile(cacheJsonPath_);
 
     JSONFile projectJsonFile(context_);
-    projectJsonFile.LoadFile(projectJsonPath_);
+    projectJsonDamaged_ = !projectJsonFile.LoadFile(projectJsonPath_) && !IsFileEmpty(context_, projectJsonPath_);
+    if (projectJsonDamaged_)
+        URHO3D_LOGERROR("'{}' is damaged. Repair it and open the project again", projectJsonPath_);
     JSONInputArchive archive{&projectJsonFile};
     SerializeOptionalValue(archive, "Project", *this, AlwaysSerialize{});
 
@@ -1023,6 +1038,13 @@ void Project::RenderPluginReloadToolbar()
 
 void Project::RenderSavePendingToolbar()
 {
+    if (projectJsonDamaged_ || settingsJsonDamaged_)
+    {
+        Widgets::ToolbarSeparator();
+        ui::Text(ICON_FA_TRIANGLE_EXCLAMATION " %s is damaged and is not saved",
+            projectJsonDamaged_ ? projectJsonPath_.c_str() : settingsJsonPath_.c_str());
+    }
+
     if (delayedFileSaves_.empty())
         return;
 
@@ -1078,7 +1100,8 @@ void Project::SaveShallowOnly()
 
     if (!isHeadless_)
         ui::SaveIniSettingsToDisk(uiIniPath_.c_str());
-    settingsManager_->SaveFile(settingsJsonPath_);
+    if (!settingsJsonDamaged_)
+        settingsManager_->SaveFile(settingsJsonPath_);
     assetManager_->SaveFile(cacheJsonPath_);
 
     for (EditorTab* tab : tabs_)
@@ -1092,6 +1115,12 @@ void Project::SaveShallowOnly()
 
 void Project::SaveProjectOnly()
 {
+    if (projectJsonDamaged_)
+    {
+        URHO3D_LOGERROR("Project is not saved, because '{}' is damaged", projectJsonPath_);
+        return;
+    }
+
     JSONFile projectJsonFile(context_);
     JSONOutputArchive archive{&projectJsonFile};
     SerializeOptionalValue(archive, "Project", *this, AlwaysSerialize{});

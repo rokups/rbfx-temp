@@ -303,6 +303,11 @@ private:
     bool firstInitialization_{};
     bool initialized_{};
     bool hasUnsavedChanges_{};
+    /// Whether the files cannot be parsed. Do not save over them.
+    /// @{
+    bool projectJsonDamaged_{};
+    bool settingsJsonDamaged_{};
+    /// @}
     ea::vector<SharedPtr<EditorTab>> tabs_;
     ea::map<ea::string, SharedPtr<EditorTab>> sortedTabs_;
     ea::set<ea::string> ignoredFileNames_;

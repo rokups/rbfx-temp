@@ -87,7 +87,8 @@ public:
     /// Serialize
     /// @{
     void SerializeInBlock(Archive& archive) override;
-    void LoadFile(const ea::string& fileName);
+    /// Return false if the file is not valid JSON.
+    bool LoadFile(const ea::string& fileName);
     void SaveFile(const ea::string& fileName) const;
     /// @}
 
