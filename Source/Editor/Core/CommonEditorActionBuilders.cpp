@@ -246,7 +246,7 @@ ChangeNodeAttributesActionBuilder::ChangeNodeAttributesActionBuilder(
     case AttributeScopeHint::Node:
     {
         buffer_.oldNodes_.clear();
-        for (Node* node : nodes)
+        for (Node* node : nodes_)
             buffer_.oldNodes_.emplace_back(node);
         break;
     }

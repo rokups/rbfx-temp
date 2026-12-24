@@ -7,6 +7,7 @@
 #include <Editor/Core/CommonEditorActions.h>
 #include <Editor/Core/UndoManager.h>
 
+#include <Urho3D/Graphics/AnimatedModel.h>
 #include <Urho3D/Scene/Scene.h>
 
 TEST_CASE("Undo does not merge edits of different attributes")
@@ -30,4 +31,33 @@ TEST_CASE("Undo does not merge edits of different attributes")
     REQUIRE(undoManager->Redo());
     CHECK(nodes[0]->GetName() == "New");
     CHECK_FALSE(nodes[0]->IsEnabled());
+}
+
+TEST_CASE("Undo of Is Enabled restores a selected parent and child")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* parent = scene->CreateChild("Parent");
+    Node* child = parent->CreateChild("Child");
+    parent->CreateComponent<AnimatedModel>(); // The attribute change affects whole nodes
+    child->CreateComponent<AnimatedModel>();
+    const unsigned parentId = parent->GetID();
+    const unsigned childId = child->GetID();
+
+    // The child is first, so the snapshot of the wrong node restores only the child
+    const ea::vector<Node*> nodes{child, parent};
+    const ObjectReflection* reflection = parent->GetReflection();
+    const AttributeInfo& attribute = *reflection->GetAttribute("Is Enabled");
+
+    ChangeAttributeBuffer buffer;
+    const ChangeNodeAttributesActionBuilder builder(buffer, scene, nodes, attribute);
+    for (Node* node : nodes)
+        node->SetEnabled(false);
+    const auto action = builder.Build();
+
+    action->Undo();
+    REQUIRE(scene->GetNode(parentId));
+    REQUIRE(scene->GetNode(childId));
+    CHECK(scene->GetNode(parentId)->IsEnabled());
+    CHECK(scene->GetNode(childId)->IsEnabled());
 }
