@@ -232,6 +232,10 @@ void UIBatch::AddQuad(int x, int y, int width, int height, int texOffsetX, int t
         return;
     }
 
+    // An empty source part cannot fill the area, and the tile loop would not advance
+    if (texWidth <= 0 || texHeight <= 0)
+        return;
+
     int tileX = 0;
     int tileY = 0;
     int tileW = 0;
