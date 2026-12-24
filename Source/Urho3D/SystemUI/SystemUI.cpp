@@ -338,8 +338,8 @@ void SystemUI::OnMouseVisibilityChanged(StringHash, VariantMap& args)
 ImFont* SystemUI::AddFont(const ea::string& fontPath, const ImWchar* ranges, float size, bool merge)
 {
     float previousSize = fontSizes_.empty() ? SYSTEMUI_DEFAULT_FONT_SIZE : fontSizes_.back();
-    fontSizes_.push_back(size);
     size = (size == 0 ? previousSize : size);
+    fontSizes_.push_back(size);
 
     if (auto fontFile = GetSubsystem<ResourceCache>()->GetFile(fontPath))
     {
@@ -354,8 +354,8 @@ ImFont* SystemUI::AddFont(const ea::string& fontPath, const ImWchar* ranges, flo
 ImFont* SystemUI::AddFont(const void* data, unsigned dsize, const char* name, const ImWchar* ranges, float size, bool merge)
 {
     float previousSize = fontSizes_.empty() ? SYSTEMUI_DEFAULT_FONT_SIZE : fontSizes_.back();
-    fontSizes_.push_back(size);
     size = (size == 0 ? previousSize : size);
+    fontSizes_.push_back(size);
 
     ImFontConfig cfg;
     cfg.MergeMode = merge;
@@ -373,8 +373,8 @@ ImFont* SystemUI::AddFont(const void* data, unsigned dsize, const char* name, co
 ImFont* SystemUI::AddFontCompressed(const void* data, unsigned dsize, const char* name, const ImWchar* ranges, float size, bool merge)
 {
     float previousSize = fontSizes_.empty() ? SYSTEMUI_DEFAULT_FONT_SIZE : fontSizes_.back();
-    fontSizes_.push_back(size);
     size = (size == 0 ? previousSize : size);
+    fontSizes_.push_back(size);
 
     ImFontConfig cfg;
     cfg.MergeMode = merge;
