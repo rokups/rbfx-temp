@@ -1,4 +1,4 @@
-#include "imgui_impl_sdl2.h"
+#include "imgui_impl_sdl3.h"
 #include "imgui_impl_opengl3.h"
 #ifdef __EMSCRIPTEN__
 #  include <GLES2/gl2.h>
@@ -39,11 +39,7 @@ Backend::Backend( const char* title, const std::function<void()>& redraw, const 
     // Setup SDL
     // (Some versions of SDL before <2.0.10 appears to have performance/stalling issues on a minority of Windows systems,
     // depending on whether SDL_INIT_GAMEPAD is enabled or disabled.. updating to latest version of SDL is recommended!)
-    // Set process DPI aware before SDL init
-    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "system");
-    SDL_SetHint(SDL_HINT_WINDOWS_DPI_SCALING, "0");
-    
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMEPAD) != 0)
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
     {
         printf("Error: %s\n", SDL_GetError());
         return;
@@ -78,14 +74,14 @@ Backend::Backend( const char* title, const std::function<void()>& redraw, const 
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_WindowFlags window_flags = (SDL_WindowFlags)(SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-    s_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, m_winPos.w, m_winPos.h, window_flags);
+    s_window = SDL_CreateWindow(title, m_winPos.w, m_winPos.h, window_flags);
     SDL_SetWindowPosition(s_window, m_winPos.x, m_winPos.y);
     gl_context = SDL_GL_CreateContext(s_window);
     SDL_GL_MakeCurrent(s_window, gl_context);
     SDL_GL_SetSwapInterval(1); // Enable vsync
 
     // Setup Platform/Renderer bindings
-    ImGui_ImplSDL2_InitForOpenGL(s_window, gl_context);
+    ImGui_ImplSDL3_InitForOpenGL(s_window, gl_context);
     ImGui_ImplOpenGL3_Init(glsl_version);
 
     s_redraw = redraw;
@@ -99,7 +95,7 @@ Backend::Backend( const char* title, const std::function<void()>& redraw, const 
 Backend::~Backend()
 {
     ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplSDL2_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
 
     SDL_GL_DestroyContext(gl_context);
     SDL_DestroyWindow(s_window);
@@ -123,10 +119,10 @@ void Backend::Run()
         SDL_Event event;
         while (SDL_PollEvent(&event))
         {
-            ImGui_ImplSDL2_ProcessEvent(&event);
+            ImGui_ImplSDL3_ProcessEvent(&event);
             if (event.type == SDL_EVENT_QUIT)
                 s_done = true;
-            if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(s_window))
+            if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(s_window))
                 s_done = true;
         }
 
@@ -161,7 +157,7 @@ void Backend::NewFrame( int& w, int& h )
     m_h = h;
 
     ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplSDL2_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
 }
 
 void Backend::EndFrame()
@@ -192,9 +188,8 @@ float Backend::GetDpiScale()
 #ifdef __EMSCRIPTEN__
     return EM_ASM_DOUBLE( { return window.devicePixelRatio; } );
 #else
-    float dpi = 0;
-    SDL_GetDisplayDPI(0, &dpi, nullptr, nullptr);
-    return dpi / 96.0f;
+    const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    return scale > 0.0f ? scale : 1.0f;
 #endif
     return 1;
 }

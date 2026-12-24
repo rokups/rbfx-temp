@@ -160,8 +160,8 @@ elseif(EMSCRIPTEN)
     )
 else()
     set(PROFILER_FILES ${PROFILER_FILES}
-        src/BackendSDL2.cpp
-        ${ImGui_SOURCE_DIR}/backends/imgui_impl_sdl2.cpp
+        src/BackendSDL3.cpp
+        ${ImGui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
     )
 endif()
 
