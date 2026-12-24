@@ -23,6 +23,8 @@ public:
     /// Register object factory.
     /// @nobind
     static void RegisterObject(Context* context);
+    /// Apply attribute changes that can not be applied immediately.
+    void ApplyAttributes() override;
 
     /// Set owner constraint.
     /// @property
@@ -51,11 +53,20 @@ private:
     b2JointDef* GetJointDef() override;
 
     /// Box2D joint def.
+    /// Mark the source constraint IDs dirty.
+    void MarkConstraintIDsDirty() { constraintIDsDirty_ = true; }
+
     b2GearJointDef jointDef_;
     /// Owner body constraint.
     WeakPtr<Constraint2D> ownerConstraint_;
     /// Other body constraint.
     WeakPtr<Constraint2D> otherConstraint_;
+    /// Component ID of the owner constraint.
+    unsigned ownerConstraintID_{};
+    /// Component ID of the other constraint.
+    unsigned otherConstraintID_{};
+    /// Source constraint IDs are not applied yet.
+    bool constraintIDsDirty_{};
 };
 
 }

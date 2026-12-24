@@ -215,3 +215,39 @@ TEST_CASE("Unconfigured 2D pulley survives a world origin shift")
     eventData[WorldOriginPostUpdate::P_DELTA] = IntVector3(1, 0, 0);
     scene->SendEvent(E_WORLDORIGINPOSTUPDATE, eventData);
 }
+
+TEST_CASE("2D gear joint loads with its source joints")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    CreateGear(scene);
+
+    auto loaded = CloneScene(context, scene);
+    auto gear = loaded->GetChildren()[1]->GetComponent<ConstraintGear2D>();
+    CHECK(gear->GetOwnerConstraint());
+    CHECK(gear->GetOtherConstraint());
+    CHECK(gear->GetJoint());
+}
+
+TEST_CASE("2D gear joint loads binary data without the source joints")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* wheelA = CreateBox(scene, Vector2::ZERO);
+    RigidBody2D* wheelB = CreateBox(scene, Vector2(3.0f, 0.0f));
+    auto gear = wheelA->GetNode()->CreateComponent<ConstraintGear2D>();
+
+    VectorBuffer buffer;
+    buffer.WriteBool(true); // Is Enabled
+    buffer.WriteFloat(2.0f); // Ratio
+    buffer.WriteBool(true); // Collide Connected
+    buffer.WriteUInt(wheelB->GetNode()->GetID()); // Other Body NodeID
+    buffer.Seek(0);
+    gear->Load(buffer);
+    gear->ApplyAttributes();
+
+    CHECK(gear->GetRatio() == 2.0f);
+    CHECK(gear->GetCollideConnected());
+    CHECK(gear->GetOtherBody() == wheelB);
+    CHECK_FALSE(gear->GetOwnerConstraint());
+}

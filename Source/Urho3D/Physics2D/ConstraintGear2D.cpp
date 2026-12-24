@@ -9,6 +9,7 @@
 #include "Urho3D/Physics2D/ConstraintGear2D.h"
 #include "Urho3D/Physics2D/PhysicsUtils2D.h"
 #include "Urho3D/Physics2D/RigidBody2D.h"
+#include "Urho3D/Scene/Scene.h"
 
 #include "Urho3D/DebugNew.h"
 
@@ -29,6 +30,25 @@ void ConstraintGear2D::RegisterObject(Context* context)
     URHO3D_ACCESSOR_ATTRIBUTE("Is Enabled", IsEnabled, SetEnabled, bool, true, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Ratio", GetRatio, SetRatio, float, 1.0f, AM_DEFAULT);
     URHO3D_COPY_BASE_ATTRIBUTES(Constraint2D);
+    // Keep new attributes last: binary files store the values by position
+    URHO3D_ATTRIBUTE_EX("Owner Constraint ID", unsigned, ownerConstraintID_, MarkConstraintIDsDirty, 0, AM_DEFAULT | AM_COMPONENTID);
+    URHO3D_ATTRIBUTE_EX("Other Constraint ID", unsigned, otherConstraintID_, MarkConstraintIDsDirty, 0, AM_DEFAULT | AM_COMPONENTID);
+}
+
+void ConstraintGear2D::ApplyAttributes()
+{
+    Constraint2D::ApplyAttributes();
+
+    Scene* scene = GetScene();
+    if (constraintIDsDirty_ && scene)
+    {
+        // Copy both IDs first: each setter writes its own ID
+        const unsigned ownerID = ownerConstraintID_;
+        const unsigned otherID = otherConstraintID_;
+        SetOwnerConstraint(dynamic_cast<Constraint2D*>(scene->GetComponent(ownerID)));
+        SetOtherConstraint(dynamic_cast<Constraint2D*>(scene->GetComponent(otherID)));
+        constraintIDsDirty_ = false;
+    }
 }
 
 void ConstraintGear2D::SetOwnerConstraint(Constraint2D* constraint)
@@ -40,6 +60,7 @@ void ConstraintGear2D::SetOwnerConstraint(Constraint2D* constraint)
         ownerConstraint_->SetAttachedConstraint(nullptr);
 
     ownerConstraint_ = constraint;
+    ownerConstraintID_ = constraint ? constraint->GetID() : 0;
 
     if (ownerConstraint_)
         ownerConstraint_->SetAttachedConstraint(this);
@@ -57,6 +78,7 @@ void ConstraintGear2D::SetOtherConstraint(Constraint2D* constraint)
         otherConstraint_->SetAttachedConstraint(nullptr);
 
     otherConstraint_ = constraintPtr;
+    otherConstraintID_ = constraint ? constraint->GetID() : 0;
 
     if (otherConstraint_)
         otherConstraint_->SetAttachedConstraint(this);
@@ -94,6 +116,13 @@ b2JointDef* ConstraintGear2D::GetJointDef()
     b2Joint* jointB = otherConstraint_->GetJoint();
     if (!jointA || !jointB)
         return nullptr;
+
+    // Box2D asserts on other joint types, and a loaded ID can point to one
+    for (b2Joint* joint : {jointA, jointB})
+    {
+        if (joint->GetType() != e_revoluteJoint && joint->GetType() != e_prismaticJoint)
+            return nullptr;
+    }
 
     InitializeJointDef(&jointDef_);
     jointDef_.joint1 = jointA;
