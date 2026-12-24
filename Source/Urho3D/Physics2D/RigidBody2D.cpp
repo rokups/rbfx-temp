@@ -335,6 +335,7 @@ void RigidBody2D::CreateBody()
 
     bodyDef_.position = ToB2Vec2(node_->GetWorldPosition());
     bodyDef_.angle = node_->GetWorldRotation().RollAngle() * M_DEGTORAD;
+    bodyDef_.active = IsEnabledEffective();
 
     body_ = physicsWorld_->GetWorld()->CreateBody(&bodyDef_);
     body_->SetUserData(this);
@@ -376,6 +377,18 @@ void RigidBody2D::ReleaseBody()
         if (collisionShapes_[i])
             collisionShapes_[i]->ReleaseFixture();
     }
+
+    // The next body starts with the current settings and motion
+    bodyDef_.type = body_->GetType();
+    bodyDef_.linearDamping = body_->GetLinearDamping();
+    bodyDef_.angularDamping = body_->GetAngularDamping();
+    bodyDef_.allowSleep = body_->IsSleepingAllowed();
+    bodyDef_.fixedRotation = body_->IsFixedRotation();
+    bodyDef_.bullet = body_->IsBullet();
+    bodyDef_.gravityScale = body_->GetGravityScale();
+    bodyDef_.awake = body_->IsAwake();
+    bodyDef_.linearVelocity = body_->GetLinearVelocity();
+    bodyDef_.angularVelocity = body_->GetAngularVelocity();
 
     b2World* world = physicsWorld_->GetWorld();
     if (world->IsLocked())
