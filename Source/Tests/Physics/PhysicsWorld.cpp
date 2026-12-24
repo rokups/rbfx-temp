@@ -230,3 +230,17 @@ TEST_CASE("Physics FPS attribute is clamped")
     world->SetAttribute("Physics FPS", 0);
     CHECK(world->GetFps() == 1);
 }
+
+TEST_CASE("Collision events of a body that falls through a trigger")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = CreatePhysicsScene(context);
+    CreateBox(scene, {0.0f, 3.0f, 0.0f}, 0.0f)->SetTrigger(true);
+    CreateBox(scene, {0.0f, 6.0f, 0.0f});
+    EventCounter events(scene);
+
+    Step(scene, 120);
+    // The body enters and leaves the trigger, then rests on the floor. The same counts as before the changes.
+    CHECK(events.start_ == 3);
+    CHECK(events.end_ == 2);
+}
