@@ -31,13 +31,18 @@ bool TestNetworkServer::Listen(const URL& url)
 {
     (void)url;
     listening_ = true;
+    DispatchListenStart();
     return true;
 }
 
 void TestNetworkServer::Stop()
 {
     NotifyStopping();
+    const auto connections = GetConnections();
+    for (NetworkConnection* connection : connections)
+        connection->Disconnect();
     listening_ = false;
+    DispatchListenStop();
 }
 
 bool TestNetworkServer::IsListening() const
@@ -61,8 +66,12 @@ void InMemoryConnection::Disconnect()
     if (state_ == NetworkConnectionState::Disconnected)
         return;
 
-    state_ = NetworkConnectionState::Disconnected;
-    this->HandleDisconnected();
+    const SharedPtr<InMemoryConnection> self(this);
+    DispatchDisconnected();
+    if (auto* server = static_cast<TestNetworkServer*>(GetServer()))
+        server->DispatchDisconnected(self);
+    if (auto* peer = ea::exchange(peer_, nullptr))
+        peer->Disconnect();
 }
 
 bool InMemoryConnection::SendData(ConstByteSpan data, PacketTypeFlags type)
@@ -92,6 +101,8 @@ void InMemoryConnection::SetServerSide(NetworkServer* server)
 void InMemoryConnection::DispatchConnected()
 {
     BaseClassName::DispatchConnected();
+    if (auto* server = static_cast<TestNetworkServer*>(GetServer()))
+        server->DispatchConnected(SharedPtr<NetworkConnection>(this));
 }
 
 unsigned InMemoryConnection::FlushOutgoing()

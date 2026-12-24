@@ -45,6 +45,9 @@ class TestNetworkServer : public NetworkServer
 public:
     explicit TestNetworkServer(Context* context);
 
+    using NetworkServer::DispatchConnected;
+    using NetworkServer::DispatchDisconnected;
+
     bool Listen(const URL& url) override;
     void Stop() override;
     bool IsListening() const override;
