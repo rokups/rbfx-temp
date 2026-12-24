@@ -154,4 +154,56 @@ TEST_CASE("SmoothLocomotionAim starts at zero speed at the dead zone")
     CHECK(rig.Aim({-0.6f, 0.0f}).Equals({-0.5f, 0.0f, 0.0f}));
 }
 
+TEST_CASE("VR button and d-pad helpers")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto position = MakeShared<TestBinding>(context, VAR_VECTOR2);
+    auto click = MakeShared<TestBinding>(context, VAR_BOOL);
+    click->Set(true);
+
+    // Codes are clockwise from the top: up, right, down, left, center.
+    const ea::pair<Vector2, int> directions[]{
+        {{0.0f, 1.0f}, 1}, {{1.0f, 0.0f}, 2}, {{0.0f, -1.0f}, 3}, {{-1.0f, 0.0f}, 4}};
+    for (const auto& [stick, code] : directions)
+    {
+        position->Set(stick);
+        CHECK(JoystickAsDPad(position, 0.2f) == code);
+        CHECK(TrackpadAsDPad(position, click, 0.2f) == code);
+    }
+    position->Set(Vector2{0.1f, 0.1f});
+    CHECK(JoystickAsDPad(position, 0.2f) == 0);
+    CHECK(TrackpadAsDPad(position, click, 0.2f) == 5);
+
+    // Up is 1. The side toward the body is 2.
+    position->Set(Vector2{0.0f, 1.0f});
+    CHECK(TrackpadAsTwoButton(position, click, 0.2f, VRHand::Left) == 1);
+    position->Set(Vector2{1.0f, 0.0f});
+    CHECK(TrackpadAsTwoButton(position, click, 0.2f, VRHand::Left) == 2);
+    CHECK(TrackpadAsTwoButton(position, click, 0.2f, VRHand::Right) == 0);
+    position->Set(Vector2{0.0f, -1.0f});
+    CHECK(TrackpadAsTwoButton(position, click, 0.2f, VRHand::Left, true) == 2);
+
+    int code = 0;
+    CHECK_FALSE(ButtonClicked(1, &code, 1));
+    CHECK(ButtonClicked(1, &code, 0));
+
+    float time = 0.0f;
+    bool done = false;
+    const auto hold = [&] { return ButtonLongPress(1, &code, &time, &done, 1, 0.6f, 1.0f); };
+    CHECK_FALSE(hold());
+    CHECK_FALSE(hold());
+    CHECK(hold());
+    CHECK_FALSE(hold());
+
+    code = 0;
+    time = 0.0f;
+    const auto tap = [&](int next) { return ButtonTapOrHold(1, &code, &time, next, 0.6f, 1.0f); };
+    CHECK(tap(1) == 0);
+    CHECK(tap(0) == 1);
+    CHECK(tap(1) == 0);
+    CHECK(tap(1) == 0);
+    CHECK(tap(1) == 0);
+    CHECK(tap(1) == 2);
+}
+
 #endif
