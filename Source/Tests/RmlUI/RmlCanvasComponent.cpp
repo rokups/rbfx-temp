@@ -56,3 +56,15 @@ TEST_CASE("RmlCanvasComponent loads binary data without the enabled state")
     CHECK_FALSE(canvas->GetRemapMousePos());
     CHECK(canvas->GetClearColor() == Color::RED);
 }
+
+TEST_CASE("RmlCanvasComponent stops when its node is disabled")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    auto canvas = node->CreateComponent<RmlCanvasComponent>();
+    node->SetEnabled(false);
+
+    CHECK(canvas->GetUI()->GetBlockEvents());
+}

@@ -66,10 +66,11 @@ void RmlCanvasComponent::OnNodeSet(Node* previousNode, Node* currentNode)
 
 void RmlCanvasComponent::OnSetEnabled()
 {
-    if (!enabled_)
+    const bool enabled = IsEnabledEffective();
+    if (!enabled)
         ClearTexture();
-    offScreenUI_->SetRendering(enabled_);
-    offScreenUI_->SetBlockEvents(!enabled_);
+    offScreenUI_->SetRendering(enabled);
+    offScreenUI_->SetBlockEvents(!enabled);
 }
 
 void RmlCanvasComponent::SetUISize(IntVector2 size)
