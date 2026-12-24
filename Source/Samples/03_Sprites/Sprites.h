@@ -39,8 +39,6 @@ private:
     void CreateSprites();
     /// Move the sprites using the delta time step given.
     void MoveSprites(float timeStep);
-    /// Subscribe to application-wide logic update events.
-    void SubscribeToEvents();
     /// Handle the logic update event.
     void Update(float timeStep) override;
 

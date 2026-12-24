@@ -45,8 +45,6 @@ private:
     void SetupViewport();
 
     PointerAdapter pointerAdapter_;
-    /// Octree.
-    SharedPtr<Octree> octree_;
     /// Outline group.
     SharedPtr<OutlineGroup> outlineGroup_;
 };

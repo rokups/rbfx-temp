@@ -91,7 +91,7 @@ void PointerAdapterSample::CreateScene()
     auto* cache = GetSubsystem<ResourceCache>();
 
     scene_ = new Scene(context_);
-    octree_ = scene_->CreateComponent<Octree>();
+    scene_->CreateComponent<Octree>();
     scene_->CreateComponent<PhysicsWorld>();
 
     outlineGroup_ = scene_->CreateComponent<OutlineGroup>();

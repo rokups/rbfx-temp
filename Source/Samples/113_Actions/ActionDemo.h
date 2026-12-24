@@ -38,8 +38,5 @@ private:
 
     void HandleMouseClick(StringHash eventType, VariantMap& eventData);
    
-    /// Handle the logic update event.
-    void Update(float timestep) override;
-
     ea::vector<DemoElement> markers_;
 };

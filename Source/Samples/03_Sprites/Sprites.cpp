@@ -34,9 +34,6 @@ void Sprites::Start()
     // Create the sprites to the user interface
     CreateSprites();
 
-    // Hook up to the frame update events
-    SubscribeToEvents();
-
     // Set the mouse mode to use in the sample
     SetMouseMode(MM_FREE);
     SetMouseVisible(true);
@@ -114,10 +111,6 @@ void Sprites::MoveSprites(float timeStep)
             newPos.y_ -= height;
         sprite->SetPosition(newPos);
     }
-}
-
-void Sprites::SubscribeToEvents()
-{
 }
 
 void Sprites::Update(float timeStep)

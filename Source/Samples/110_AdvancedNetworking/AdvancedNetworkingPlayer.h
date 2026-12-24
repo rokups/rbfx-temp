@@ -13,7 +13,6 @@ namespace Urho3D
 
 class KinematicCharacterController;
 class PredictedKinematicController;
-class ReplicatedTransform;
 
 }
 
@@ -59,22 +58,14 @@ private:
     ea::vector<Animation*> animations_;
 
     /// Animation parameters.
-    const float moveThreshold_{0.1f};
     const float jumpThreshold_{5.0f};
     const float fadeTime_{0.1f};
 
     /// Dependencies of this behaviors.
     WeakPtr<AnimationController> animationController_;
-    WeakPtr<ReplicatedTransform> replicatedTransform_;
     WeakPtr<PredictedKinematicController> networkController_;
     WeakPtr<KinematicCharacterController> kinematicController_;
 
     /// Index of current animation tracked on server for simplicity.
     unsigned currentAnimation_{};
-
-    /// Client-side containers that keep aggregated data from the server for the future sampling.
-    //float networkFrameDuration_{};
-    //NetworkValue<ea::pair<unsigned, float>> animationTrace_;
-    //NetworkValue<Quaternion> rotationTrace_;
-    //NetworkValueSampler<Quaternion> rotationSampler_;
 };

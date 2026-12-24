@@ -121,7 +121,6 @@ void ActionDemo::CreateUI()
 
 void ActionDemo::SubscribeToEvents()
 {
-    auto* input = context_->GetSubsystem<Input>();
     SubscribeToEvent(E_UIMOUSECLICK, URHO3D_HANDLER(ActionDemo, HandleMouseClick));
 }
 
@@ -137,13 +136,4 @@ void ActionDemo::HandleMouseClick(StringHash eventType, VariantMap& eventData)
             am->AddAction(element.action_, clicked);
         }
     }
-}
-
-void ActionDemo::Update(float timeStep)
-{
-    const auto uiRoot = GetUIRoot();
-    const auto screenSize = uiRoot->GetSize();
-
-    const auto widthQuater = screenSize.x_ / 4;
-    const auto unit = Min(widthQuater / 1.5f, screenSize.y_ / 2);
 }

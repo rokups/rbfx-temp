@@ -380,7 +380,6 @@ void Navigation::ToggleStreaming(bool enabled)
     auto* navMesh = scene_->GetComponent<NavigationMesh>();
     if (enabled)
     {
-        int maxTiles = (2 * streamingDistance_ + 1) * (2 * streamingDistance_ + 1);
         SaveNavigationData();
         navMesh->Allocate();
     }

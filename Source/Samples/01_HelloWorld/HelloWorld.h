@@ -36,8 +36,6 @@ protected:
 private:
     /// Construct a new Text instance, containing the 'Hello World' String, and add it to the UI root element.
     void CreateText();
-    /// Subscribe to application-wide logic update events.
-    void SubscribeToEvents();
     /// Handle the logic update event.
     void Update(float timestep) override;
 };
