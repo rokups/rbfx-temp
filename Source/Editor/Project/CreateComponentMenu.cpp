@@ -33,6 +33,13 @@ struct CategoryGroup
 
     bool IsEmpty() const { return types_.empty() && children_.empty(); }
 
+    bool HasExpiredTypes() const
+    {
+        return ea::any_of(types_.begin(), types_.end(), [](const auto& item) { return item.second.Expired(); })
+            || ea::any_of(children_.begin(), children_.end(),
+                [](const auto& item) { return item.second.HasExpiredTypes(); });
+    }
+
     void Finalize()
     {
         ea::sort(types_.begin(), types_.end());
@@ -140,7 +147,11 @@ const ea::vector<CategoryGroup>& GetOrCreateCategoryGroups(
     const auto& typesByCategory = context->GetObjectCategories();
     const unsigned currentHash = ea::max(1u, MakeHash(typesByCategory));
 
-    if (currentHash != cache.hash_)
+    // A plugin reload registers the same types again, so the hash is the same
+    const bool hasExpiredTypes = ea::any_of(cache.groups_.begin(), cache.groups_.end(),
+        [](const CategoryGroup& group) { return group.HasExpiredTypes(); });
+
+    if (currentHash != cache.hash_ || hasExpiredTypes)
     {
         cache.hash_ = currentHash;
         cache.groups_ = CreateCategoryGroups(context, prefix, specialCategories);
