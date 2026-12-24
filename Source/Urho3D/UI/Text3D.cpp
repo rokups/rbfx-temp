@@ -702,8 +702,6 @@ void Text3D::UpdateTextMaterials(bool forceUpdate)
             }
             else
                 batches_[i].material_ = material_->Clone();
-
-            usingSDFShader_ = isSDFFont;
         }
 
         Material* material = batches_[i].material_;
@@ -775,6 +773,9 @@ void Text3D::UpdateTextMaterials(bool forceUpdate)
             }
         }
     }
+
+    // Set after the loop, so that all batches get a new material
+    usingSDFShader_ = isSDFFont;
 }
 
 void Text3D::CalculateFixedScreenSize(const FrameInfo& frame)
