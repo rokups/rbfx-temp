@@ -156,8 +156,10 @@ void TriggerAnimator::UpdateSubscriptions()
         }
         else
         {
-            UnsubscribeFromEvent(E_PHYSICSCOLLISIONSTART);
-            UnsubscribeFromEvent(E_PHYSICSCOLLISIONEND);
+            UnsubscribeFromEvent(E_NODECOLLISIONSTART);
+            UnsubscribeFromEvent(E_NODECOLLISIONEND);
+            // No end events arrive from now on, so the set would keep nodes that leave
+            activeCollisions_.clear();
         }
     }
 }
