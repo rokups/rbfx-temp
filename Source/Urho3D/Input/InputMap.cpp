@@ -533,7 +533,7 @@ float ActionMapping::Evaluate(Input* input, UI* ui, float deadZone, int ignoreJo
             return 1.0f;
         }
     }
-    if (controllerAxes_.empty() && controllerButtons_.empty() && controllerHats_.empty())
+    if (controllerAxes_.empty() && controllerButtons_.empty() && controllerHats_.empty() && screenButtons_.empty())
     {
         return 0.0f;
     }
