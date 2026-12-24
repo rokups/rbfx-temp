@@ -474,7 +474,7 @@ void EditorApplication::Render()
                                                                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_Popup))
             {
                 ui::TextUnformatted("Some tasks are in progress and are being completed. Please wait.");
-                ui::ProgressBar(100.f * numProcessedTasks / *numIncompleteTasks_);
+                ui::ProgressBar(static_cast<float>(numProcessedTasks) / *numIncompleteTasks_);
                 ui::EndPopup();
             }
         }
