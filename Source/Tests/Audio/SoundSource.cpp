@@ -66,3 +66,11 @@ TEST_CASE("Mono low frequency source ends without a low frequency channel")
     test.Mix(1000);
     CHECK_FALSE(test.source_->IsPlaying());
 }
+
+TEST_CASE("Time position is zero after a sound ends")
+{
+    auto context = Tests::CreateAudioContext();
+    TestSource test(context, false, true, false);
+    test.Mix(1000);
+    CHECK(test.source_->GetTimePosition() == 0.0f);
+}

@@ -487,7 +487,9 @@ void SoundSource::Mix(int dest[], unsigned samples, int mixRate, SpeakerMode mod
         }
     }
     else if (sound_)
-        timePosition_ = ((float)(int)(size_t)(position_ - sound_->GetStart())) / (sound_->GetSampleSize() * sound_->GetFrequency());
+        timePosition_ = position_
+            ? ((float)(int)(size_t)(position_ - sound_->GetStart())) / (sound_->GetSampleSize() * sound_->GetFrequency())
+            : 0.0f;
 }
 
 void SoundSource::UpdateMasterGain()
