@@ -544,7 +544,10 @@ void EditorApplication::RenderMenuBar()
                 }
                 ui::Separator();
                 if (ui::MenuItem("Clear All"))
+                {
                     recents.clear();
+                    SaveTempJson();
+                }
                 ui::EndMenu();
             }
 
