@@ -509,6 +509,7 @@ void DynamicNavigationMesh::SetNavigationDataAttr(const ea::vector<unsigned char
     }
 
     ReadTiles(buffer, true);
+    AddSceneObstacles();
 }
 
 ea::vector<unsigned char> DynamicNavigationMesh::GetNavigationDataAttr() const
@@ -783,6 +784,18 @@ void DynamicNavigationMesh::ReleaseTileCache()
     dtFreeTileCache(tileCache_);
     tileCache_ = nullptr;
     obstacleQueue_.clear();
+
+    // The obstacle IDs belong to the freed tile cache. A new one gives the same IDs to other obstacles
+    if (Scene* scene = GetScene())
+    {
+        ea::vector<Obstacle*> obstacles;
+        scene->FindComponents<Obstacle>(obstacles);
+        for (Obstacle* obstacle : obstacles)
+        {
+            if (obstacle->ownerMesh_ == this)
+                obstacle->obstacleId_ = 0;
+        }
+    }
 }
 
 void DynamicNavigationMesh::UpdateTileCache()

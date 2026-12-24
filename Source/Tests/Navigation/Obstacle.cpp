@@ -88,4 +88,30 @@ TEST_CASE("A queued obstacle can be removed from the scene")
     CHECK(Tests::IsWalkable(mesh, Vector3::ZERO));
 }
 
+TEST_CASE("Obstacles stay after a load of navigation data")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<DynamicNavigationMesh>(scene);
+    REQUIRE(mesh->Rebuild());
+    Node* first = mesh->GetNode()->CreateChild("First");
+    first->SetPosition({-4.0f, 0.0f, 0.0f});
+    first->CreateComponent<Obstacle>()->SetRadius(2.0f);
+    Node* second = mesh->GetNode()->CreateChild("Second");
+    second->SetPosition({4.0f, 0.0f, 0.0f});
+    second->CreateComponent<Obstacle>()->SetRadius(2.0f);
+    Tests::RunFrame(context, 0.1f);
+
+    const Variant data = mesh->GetAttribute("Navigation Data");
+    mesh->SetAttribute("Navigation Data", data);
+    Tests::RunFrame(context, 0.1f);
+    CHECK_FALSE(Tests::IsWalkable(mesh, {-4.0f, 0.0f, 0.0f}));
+    CHECK_FALSE(Tests::IsWalkable(mesh, {4.0f, 0.0f, 0.0f}));
+
+    second->Remove();
+    Tests::RunFrame(context, 0.1f);
+    CHECK_FALSE(Tests::IsWalkable(mesh, {-4.0f, 0.0f, 0.0f}));
+    CHECK(Tests::IsWalkable(mesh, {4.0f, 0.0f, 0.0f}));
+}
+
 #endif
