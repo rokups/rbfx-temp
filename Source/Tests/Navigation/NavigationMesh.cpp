@@ -107,4 +107,58 @@ TEST_CASE("Navigation mesh allocates with any tile and layer count")
     CHECK(mesh->Allocate());
 }
 
+TEST_CASE("Old binary data of navigation components loads")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+
+    // Old data has no "Is Enabled" value at the end
+    const auto loadOldData = [](Serializable* source, Serializable* dest)
+    {
+        VectorBuffer data;
+        for (const AttributeInfo& attr : *source->GetAttributes())
+        {
+            if (attr.ShouldSave() && attr.name_ != "Is Enabled")
+                data.WriteVariantData(source->GetAttribute(attr.name_));
+        }
+        data.Seek(0);
+        // Load reports the end of the stream at the new attribute
+        dest->Load(data);
+        CHECK(data.IsEof());
+    };
+
+    auto* obstacle = scene->CreateChild()->CreateComponent<Obstacle>();
+    obstacle->SetRadius(3.0f);
+    obstacle->SetHeight(4.0f);
+    auto* loadedObstacle = scene->CreateChild()->CreateComponent<Obstacle>();
+    loadOldData(obstacle, loadedObstacle);
+    CHECK(loadedObstacle->GetRadius() == 3.0f);
+    CHECK(loadedObstacle->GetHeight() == 4.0f);
+    CHECK(loadedObstacle->IsEnabled());
+
+    auto* mesh = scene->CreateChild()->CreateComponent<DynamicNavigationMesh>();
+    mesh->SetTileSize(48);
+    mesh->SetMaxLayers(5);
+    mesh->SetDrawObstacles(true);
+    auto* loadedMesh = scene->CreateChild()->CreateComponent<DynamicNavigationMesh>();
+    loadOldData(mesh, loadedMesh);
+    CHECK(loadedMesh->GetTileSize() == 48);
+    CHECK(loadedMesh->GetMaxLayers() == 5);
+    CHECK(loadedMesh->GetDrawObstacles());
+    CHECK(loadedMesh->IsEnabled());
+}
+
+TEST_CASE("Navigation components save the enabled flag")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    for (const StringHash type : {NavigationMesh::GetTypeStatic(), DynamicNavigationMesh::GetTypeStatic(),
+             Obstacle::GetTypeStatic(), NavArea::GetTypeStatic(), CrowdManager::GetTypeStatic()})
+    {
+        Component* component = scene->CreateChild()->CreateComponent(type);
+        component->SetEnabled(false);
+        CHECK(component->GetAttribute("Is Enabled") == Variant(false));
+    }
+}
+
 #endif
