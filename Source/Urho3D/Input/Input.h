@@ -532,6 +532,8 @@ private:
     bool enabled_ = true;
     /// Explicitly specified window rectangle.
     ea::optional<IntRect> explicitWindowRect_;
+    /// Result of SetMousePosition(). SDL can report it only after the next event update.
+    ea::optional<IntVector2> pendingMousePosition_;
 
 #ifdef __EMSCRIPTEN__
     /// Emscripten Input glue instance.

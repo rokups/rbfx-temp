@@ -498,6 +498,7 @@ void Input::Update()
         mouseMoved = true;
 
     ResetInputAccumulation();
+    pendingMousePosition_ = ea::nullopt;
 
     SDL_Event evt;
     while (SDL_PollEvent(&evt))
@@ -1518,6 +1519,8 @@ IntVector2 Input::GetMousePosition() const
         SDL_GetGlobalMouseState(&globalPosition.x_, &globalPosition.y_);
         return SystemToBackbuffer(VectorFloorToInt(globalPosition) - explicitWindowRect_->Min());
     }
+    else if (pendingMousePosition_)
+        return *pendingMousePosition_;
     else
     {
         Vector2 localPosition;
@@ -2009,7 +2012,12 @@ void Input::SetMousePosition(const IntVector2& position)
         SDL_WarpMouseGlobal(globalPosition.x_, globalPosition.y_);
     }
     else
+    {
         SDL_WarpMouseInWindow(graphics_->GetWindow(), localPosition.x_, localPosition.y_);
+#ifndef __EMSCRIPTEN__
+        pendingMousePosition_ = position;
+#endif
+    }
 }
 
 void Input::CenterMousePosition()
