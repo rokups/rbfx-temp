@@ -34,7 +34,7 @@ public:
     static void RegisterObject(Context* context)
     {
         context->AddFactoryReflection<RotateObject>(Category_User);
-        URHO3D_ATTRIBUTE("Animate", bool, animate_, true, AM_EDIT);
+        URHO3D_ATTRIBUTE("Animate", bool, animate_, true, AM_DEFAULT);
     }
 
     bool animate_ = true;
