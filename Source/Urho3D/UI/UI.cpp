@@ -266,9 +266,14 @@ bool UI::SetModalElement(UIElement* modalElement, bool enable)
         if (currParent != rootModalElement_)
             return false;
 
-        // Revert back to original parent
-        modalElement->SetParent(static_cast<UIElement*>(modalElement->GetVar(VAR_ORIGINAL_PARENT).GetPtr()),
-            modalElement->GetVar(VAR_ORIGINAL_CHILD_INDEX).GetUInt());
+        // The removal from the modal root can drop the last reference
+        const SharedPtr<UIElement> keepAlive{modalElement};
+
+        // Revert back to original parent. Without one, the element must still leave the modal root.
+        if (auto* originalParent = static_cast<UIElement*>(modalElement->GetVar(VAR_ORIGINAL_PARENT).GetPtr()))
+            modalElement->SetParent(originalParent, modalElement->GetVar(VAR_ORIGINAL_CHILD_INDEX).GetUInt());
+        else
+            modalElement->Remove();
         auto& vars = const_cast<StringVariantMap&>(modalElement->GetVars());
         vars.erase(VAR_ORIGINAL_PARENT);
         vars.erase(VAR_ORIGINAL_CHILD_INDEX);

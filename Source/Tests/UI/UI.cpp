@@ -146,3 +146,16 @@ TEST_CASE("UI reports all dragged elements")
     ui->GetRoot()->RemoveChildAtIndex(0);
     CHECK(ui->GetDragElements().size() == 1);
 }
+
+TEST_CASE("UI removes a closed modal window without a parent")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto ui = MakeShared<UI>(context);
+    auto window = MakeShared<Window>(context);
+
+    ui->SetModalElement(window, true);
+    ui->SetModalElement(window, false);
+
+    CHECK_FALSE(ui->HasModalElement());
+    CHECK(window->GetParent() == nullptr);
+}

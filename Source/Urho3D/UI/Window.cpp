@@ -265,6 +265,8 @@ void Window::SetModal(bool modal)
     if (!ui)
         return;
 
+    // SetModalElement can remove this window from its last parent
+    const SharedPtr<Window> keepAlive{GetParent() ? this : nullptr};
     if (ui->SetModalElement(this, modal))
     {
         modal_ = modal;
