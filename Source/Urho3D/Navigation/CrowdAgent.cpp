@@ -176,7 +176,10 @@ void CrowdAgent::UpdateParameters(unsigned scope)
     dtCrowdAgent* agent = GetEditableDetourCrowdAgent();
     if (agent)
     {
-        dtVcopy(agent->vel, actualVelocity_.Data());
+        const Matrix3x4 inverse = crowdManager_->GetMeshTransform().Inverse();
+        const float scale = crowdManager_->GetMeshTransform().Scale().x_;
+        const Vector3 localVelocity = inverse.ToMatrix3() * actualVelocity_;
+        dtVcopy(agent->vel, localVelocity.Data());
 
         dtCrowdAgentParams params = agent->params;
 
@@ -214,17 +217,17 @@ void CrowdAgent::UpdateParameters(unsigned scope)
 
         if (scope & SCOPE_NAVIGATION_PUSHINESS_PARAMS)
         {
-            params.separationWeight = separationWeight_;
-            params.collisionQueryRange = collisionQueryRange_;
+            params.separationWeight = separationWeight_ / scale;
+            params.collisionQueryRange = collisionQueryRange_ / scale;
         }
 
         if (scope & SCOPE_BASE_PARAMS)
         {
-            params.radius = radius_;
-            params.height = height_;
-            params.maxAcceleration = maxAccel_;
-            params.maxSpeed = maxSpeed_;
-            params.pathOptimizationRange = radius_ * 30.0f;
+            params.radius = radius_ / scale;
+            params.height = height_ / scale;
+            params.maxAcceleration = maxAccel_ / scale;
+            params.maxSpeed = maxSpeed_ / scale;
+            params.pathOptimizationRange = params.radius * 30.0f;
             params.queryFilterType = (unsigned char)queryFilterType_;
             params.obstacleAvoidanceType = (unsigned char)obstacleAvoidanceType_;
             params.layer = collisionLayer_;
@@ -303,7 +306,8 @@ void CrowdAgent::SetTargetPosition(const Vector3& position)
         if (IsInCrowd())   // Make sure the previous method call is successful
         {
             dtPolyRef nearestRef;
-            Vector3 nearestPos = crowdManager_->FindNearestPoint(position, queryFilterType_, &nearestRef);
+            const Vector3 nearestPos = crowdManager_->GetMeshTransform().Inverse()
+                * crowdManager_->FindNearestPoint(position, queryFilterType_, &nearestRef);
             crowdManager_->GetCrowd()->requestMoveTarget(agentCrowdId_, nearestRef, nearestPos.Data());
         }
     }
@@ -317,7 +321,10 @@ void CrowdAgent::SetTargetVelocity(const Vector3& velocity)
         requestedTargetType_ = CA_REQUESTEDTARGET_VELOCITY;
 
         if (IsInCrowd())
-            crowdManager_->GetCrowd()->requestMoveVelocity(agentCrowdId_, velocity.Data());
+        {
+            const Vector3 localVelocity = crowdManager_->GetMeshTransform().Inverse().ToMatrix3() * velocity;
+            crowdManager_->GetCrowd()->requestMoveVelocity(agentCrowdId_, localVelocity.Data());
+        }
     }
 }
 
@@ -325,7 +332,10 @@ void CrowdAgent::SetActualVelocity(const Vector3& velocity)
 {
     actualVelocity_ = velocity;
     if (auto agent = GetEditableDetourCrowdAgent())
-        dtVcopy(agent->vel, velocity.Data());
+    {
+        const Vector3 localVelocity = crowdManager_->GetMeshTransform().Inverse().ToMatrix3() * velocity;
+        dtVcopy(agent->vel, localVelocity.Data());
+    }
 }
 
 void CrowdAgent::ResetTarget()
@@ -463,19 +473,19 @@ void CrowdAgent::SetCollisionMask(unsigned mask)
 Vector3 CrowdAgent::GetPosition() const
 {
     const dtCrowdAgent* agent = GetDetourCrowdAgent();
-    return agent ? Vector3(agent->npos) : node_->GetWorldPosition();
+    return agent ? crowdManager_->GetMeshTransform() * Vector3(agent->npos) : node_->GetWorldPosition();
 }
 
 Vector3 CrowdAgent::GetDesiredVelocity() const
 {
     const dtCrowdAgent* agent = GetDetourCrowdAgent();
-    return agent ? Vector3(agent->dvel) : Vector3::ZERO;
+    return agent ? crowdManager_->GetMeshTransform().ToMatrix3() * Vector3(agent->dvel) : Vector3::ZERO;
 }
 
 Vector3 CrowdAgent::GetActualVelocity() const
 {
     const dtCrowdAgent* agent = GetDetourCrowdAgent();
-    return agent ? Vector3(agent->vel) : Vector3::ZERO;
+    return agent ? crowdManager_->GetMeshTransform().ToMatrix3() * Vector3(agent->vel) : Vector3::ZERO;
 }
 
 CrowdAgentState CrowdAgent::GetAgentState() const
@@ -516,8 +526,13 @@ void CrowdAgent::OnCrowdVelocityUpdate(dtCrowdAgent* ag, float* pos, float dt)
     if (node_)
     {
         // Yes, pos actually stores desired velocity in this callback
-        Vector3 desiredVelocity{ pos };
-        crowdManager_->UpdateAgentVelocity(this, dt, desiredVelocity, ag->desiredSpeed);
+        const Matrix3x4 transform = crowdManager_->GetMeshTransform();
+        Vector3 desiredVelocity = transform.ToMatrix3() * Vector3{pos};
+        const float scale = transform.Scale().x_;
+        float desiredSpeed = ag->desiredSpeed * scale;
+        crowdManager_->UpdateAgentVelocity(this, dt, desiredVelocity, desiredSpeed);
+        ag->desiredSpeed = desiredSpeed / scale;
+        desiredVelocity = transform.Inverse().ToMatrix3() * desiredVelocity;
 
         pos[0] = desiredVelocity.x_;
         pos[1] = desiredVelocity.y_;
@@ -533,9 +548,10 @@ void CrowdAgent::OnCrowdPositionUpdate(dtCrowdAgent* ag, float* /*pos*/, float d
         // Use pointer to self to check for destruction after sending events
         WeakPtr<CrowdAgent> self(this);
 
-        Vector3 newPos(ag->npos);
+        const Matrix3x4 transform = crowdManager_->GetMeshTransform();
+        Vector3 newPos = transform * Vector3(ag->npos);
 
-        actualVelocity_ = Vector3{ag->vel};
+        actualVelocity_ = transform.ToMatrix3() * Vector3{ag->vel};
 
         ignoreTransformChanges_ = true;
         crowdManager_->UpdateAgentPosition(this, dt, newPos);
@@ -646,9 +662,10 @@ void CrowdAgent::OnMarkedDirty(Node* node)
             Vector3 nodePos = node->GetWorldPosition();
 
             // Only reset position / state if actually changed
-            if (nodePos != agentPos)
+            const Matrix3x4 transform = crowdManager_->GetMeshTransform();
+            if (nodePos != transform * agentPos)
             {
-                agentPos = nodePos;
+                agentPos = transform.Inverse() * nodePos;
 
                 // If the node has been externally altered, provide the opportunity for DetourCrowd to reevaluate the crowd agent
                 // It's not possible to place agent on off-mesh connection, reset to "walking" too.

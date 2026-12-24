@@ -183,6 +183,8 @@ protected:
     dtCrowd* GetCrowd() const { return crowd_; }
 
 private:
+    /// Return transform from the space of the navigation mesh, which dtCrowd uses, to world space.
+    Matrix3x4 GetMeshTransform() const;
     /// Handle the scene subsystem update event.
     void HandleSceneSubsystemUpdate(StringHash eventType, VariantMap& eventData);
     /// Handle world origin post update.

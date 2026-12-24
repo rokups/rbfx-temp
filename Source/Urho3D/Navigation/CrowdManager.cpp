@@ -111,8 +111,14 @@ void CrowdManager::ApplyAttributes()
     navigationMeshId_ = navigationMesh_ ? navigationMesh_->GetID() : 0;
 
     // If the Detour crowd initialization parameters have changed then recreate it
-    if (!crowd_ || crowd_->getAgentCount() != maxAgents_ || crowd_->getMaxAgentRadius() != maxAgentRadius_)
+    if (!crowd_ || crowd_->getAgentCount() != maxAgents_ || crowd_->getMaxAgentRadius() != maxAgentRadius_ / GetMeshTransform().Scale().x_)
         CreateCrowd();
+}
+
+Matrix3x4 CrowdManager::GetMeshTransform() const
+{
+    const Node* meshNode = navigationMesh_ ? navigationMesh_->GetNode() : nullptr;
+    return meshNode ? meshNode->GetWorldTransform() : Matrix3x4::IDENTITY;
 }
 
 void CrowdManager::DrawDebugGeometry(DebugRenderer* debug, bool depthTest)
@@ -137,19 +143,22 @@ void CrowdManager::DrawDebugGeometry(DebugRenderer* debug, bool depthTest)
             Color color(0.6f, 0.2f, 0.2f, 1.0f);
 
             // Draw line to target
-            Vector3 pos1(ag->npos[0], ag->npos[1], ag->npos[2]);
+            const Matrix3x4 transform = GetMeshTransform();
+            Vector3 pos1 = transform * Vector3(ag->npos);
             Vector3 pos2;
             for (int i = 0; i < ag->ncorners; ++i)
             {
                 pos2.x_ = ag->cornerVerts[i * 3];
                 pos2.y_ = ag->cornerVerts[i * 3 + 1];
                 pos2.z_ = ag->cornerVerts[i * 3 + 2];
+                pos2 = transform * pos2;
                 debug->AddLine(pos1, pos2, color, depthTest);
                 pos1 = pos2;
             }
             pos2.x_ = ag->targetPos[0];
             pos2.y_ = ag->targetPos[1];
             pos2.z_ = ag->targetPos[2];
+            pos2 = transform * pos2;
             debug->AddLine(pos1, pos2, color, depthTest);
 
             // Draw target circle
@@ -577,8 +586,8 @@ bool CrowdManager::CreateCrowd()
 
     // Initialize the crowd
     if (maxAgentRadius_ == 0.f)
-        maxAgentRadius_ = navigationMesh_->GetAgentRadius();
-    if (!crowd_->init(maxAgents_, maxAgentRadius_, navigationMesh_->navMesh_, CrowdAgentUpdateCallback))
+        maxAgentRadius_ = navigationMesh_->GetAgentRadius() * GetMeshTransform().Scale().x_;
+    if (!crowd_->init(maxAgents_, maxAgentRadius_ / GetMeshTransform().Scale().x_, navigationMesh_->navMesh_, CrowdAgentUpdateCallback))
     {
         URHO3D_LOGERROR("Could not initialize DetourCrowd");
         return false;
@@ -610,12 +619,13 @@ int CrowdManager::AddAgent(CrowdAgent* agent, const Vector3& pos)
     dtCrowdAgentParams params{};
     params.userData = agent;
     if (agent->radius_ == 0.f)
-        agent->radius_ = navigationMesh_->GetAgentRadius();
+        agent->radius_ = navigationMesh_->GetAgentRadius() * GetMeshTransform().Scale().x_;
     if (agent->height_ == 0.f)
-        agent->height_ = navigationMesh_->GetAgentHeight();
+        agent->height_ = navigationMesh_->GetAgentHeight() * GetMeshTransform().Scale().x_;
     // dtCrowd::addAgent() requires the query filter type to find the nearest position on navmesh as the initial agent's position
     params.queryFilterType = (unsigned char)agent->GetQueryFilterType();
-    return crowd_->addAgent(pos.Data(), &params);
+    const Vector3 localPos = GetMeshTransform().Inverse() * pos;
+    return crowd_->addAgent(localPos.Data(), &params);
 }
 
 void CrowdManager::RemoveAgent(CrowdAgent* agent)

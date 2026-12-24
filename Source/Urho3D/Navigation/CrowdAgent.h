@@ -84,13 +84,13 @@ public:
     /// Return current height callback.
     const CrowdAgentPositionCallback& GetPositionCallback() const { return positionCallback_; }
 
-    /// Submit a new target position request for this agent.
+    /// Submit a new world space target position request for this agent.
     /// @property
     void SetTargetPosition(const Vector3& position);
-    /// Submit a new target velocity request for this agent.
+    /// Submit a new world space target velocity request for this agent.
     /// @property
     void SetTargetVelocity(const Vector3& velocity);
-    /// Set actual immediate velocity. Target is not affected.
+    /// Set actual immediate world space velocity. Target is not affected.
     void SetActualVelocity(const Vector3& velocity);
     /// Reset any target request for the specified agent. Note that the agent will continue to move into the current direction; set a zero target velocity to actually stop.
     void ResetTarget();
@@ -123,13 +123,13 @@ public:
     void SetCollisionLayer(unsigned layer);
     void SetCollisionMask(unsigned mask);
 
-    /// Return the agent's position.
+    /// Return the agent's world space position.
     /// @property
     Vector3 GetPosition() const;
-    /// Return the agent's desired velocity.
+    /// Return the agent's world space desired velocity.
     /// @property
     Vector3 GetDesiredVelocity() const;
-    /// Return the agent's actual velocity.
+    /// Return the agent's world space actual velocity.
     /// @property
     Vector3 GetActualVelocity() const;
 
