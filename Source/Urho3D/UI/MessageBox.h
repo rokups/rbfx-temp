@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Urho3D/Core/Object.h"
+#include "Urho3D/UI/UIElement.h"
 #undef MessageBox
 #undef GetMessage
 
@@ -14,7 +15,6 @@ namespace Urho3D
 
 class Button;
 class Text;
-class UIElement;
 class XMLFile;
 
 /// Message box dialog. Manages its lifetime automatically, so the application does not need to hold a reference to it, and shouldn't attempt to destroy it manually.
@@ -48,14 +48,14 @@ public:
 
     /// Return dialog window.
     /// @property
-    UIElement* GetWindow() const { return window_; }
+    UIElement* GetWindow() const { return window_.Get(); }
 
 private:
     /// Handle events that dismiss the message box.
     void HandleMessageAcknowledged(StringHash eventType, VariantMap& eventData);
 
     /// UI element containing the whole UI layout. Typically it is a Window element type.
-    UIElement* window_;
+    WeakPtr<UIElement> window_;
     /// Title text element.
     Text* titleText_;
     /// Message text element.

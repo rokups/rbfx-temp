@@ -55,7 +55,7 @@ MessageBox::MessageBox(Context* context, const ea::string& messageString, const 
         messageText_->SetText(messageString);
 
     // Center window after the message is set
-    auto* window = dynamic_cast<Window*>(window_);
+    auto* window = dynamic_cast<Window*>(window_.Get());
     if (window)
     {
         const IntVector2& size = window->GetSize();
@@ -96,24 +96,24 @@ void MessageBox::RegisterObject(Context* context)
 
 void MessageBox::SetTitle(const ea::string& text)
 {
-    if (titleText_)
+    if (window_ && titleText_)
         titleText_->SetText(text);
 }
 
 void MessageBox::SetMessage(const ea::string& text)
 {
-    if (messageText_)
+    if (window_ && messageText_)
         messageText_->SetText(text);
 }
 
 const ea::string& MessageBox::GetTitle() const
 {
-    return titleText_ ? titleText_->GetText() : EMPTY_STRING;
+    return window_ && titleText_ ? titleText_->GetText() : EMPTY_STRING;
 }
 
 const ea::string& MessageBox::GetMessage() const
 {
-    return messageText_ ? messageText_->GetText() : EMPTY_STRING;
+    return window_ && messageText_ ? messageText_->GetText() : EMPTY_STRING;
 }
 
 void MessageBox::HandleMessageAcknowledged(StringHash eventType, VariantMap& eventData)
@@ -125,7 +125,9 @@ void MessageBox::HandleMessageAcknowledged(StringHash eventType, VariantMap& eve
     SendEvent(E_MESSAGEACK, newEventData);
 
     // Explicitly remove from UI. Releasing reference will not destroy object immediately if it is used from C#.
-    window_->Remove();
+    // An event handler can destroy the window before this point.
+    if (window_)
+        window_->Remove();
 
     // Self destruct
     ReleaseRef();
