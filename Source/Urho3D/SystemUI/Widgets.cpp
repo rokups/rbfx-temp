@@ -1011,6 +1011,8 @@ bool EditVariantResourceRefList(Variant& var, const EditVariantOptions& options)
             options.sizedStructVectorElements_))
     {
         var = value;
+        if (effectiveLines > 1)
+            ui::Unindent();
         return true;
     }
     if (effectiveLines > 1)
