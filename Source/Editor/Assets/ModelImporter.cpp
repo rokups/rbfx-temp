@@ -501,19 +501,21 @@ ModelImporter::GLTFFileHandle ModelImporter::LoadDataFromBlend(
 
     const ea::string tempGltfFile = Format("{}{}.glb", tempPath, GenerateUUID());
 
-    // This script is passed as command line argument, so it must be a single line and use single quotes
+    // This script is passed as command line argument, so it must be a single line and use single quotes.
+    // The path can have any characters, so it is a separate argument.
     const ea::string script = Format(
-        "import bpy;"
+        "import bpy, sys;"
         "bpy.ops.export_scene.gltf("
-        "  filepath='{}', "
+        "  filepath=sys.argv[-1], "
         "  export_format='GLB', "
         "  export_apply={}, "
         "  export_def_bones={}"
         ");",
-        tempGltfFile, params.blenderApplyModifiers_ ? "True" : "False",
+        params.blenderApplyModifiers_ ? "True" : "False",
         params.blenderDeformingBonesOnly_ ? "True" : "False");
 
-    const StringVector arguments{"-b", fileName, "--python-exit-code", "1", "--python-expr", script};
+    const StringVector arguments{
+        "-b", fileName, "--python-exit-code", "1", "--python-expr", script, "--", tempGltfFile};
 
     ea::string commandOutput;
     if (fs->SystemRun(toolManager->GetBlender(), arguments, commandOutput) != 0)
