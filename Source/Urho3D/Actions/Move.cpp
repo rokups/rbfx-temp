@@ -438,7 +438,7 @@ SharedPtr<FiniteTimeAction> MoveByQuadratic::Reverse() const
     result->SetDuration(GetDuration());
     result->SetAttributeName(GetAttributeName());
     result->SetPositionDelta(-GetPositionDelta());
-    result->SetControlDelta(-GetControlDelta());
+    result->SetControlDelta(GetControlDelta() - GetPositionDelta());
     return result;
 }
 

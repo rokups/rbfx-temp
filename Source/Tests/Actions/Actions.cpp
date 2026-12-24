@@ -1027,3 +1027,30 @@ TEST_CASE("Reversed Sequence runs CallFunc and SendEvent")
     CHECK(arg == "B");
     CHECK(node->GetPosition().Equals(Vector3(-10, 0, 0)));
 }
+
+TEST_CASE("Reversed MoveByQuadratic goes back on the same path")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto node = MakeShared<Node>(context);
+
+    const auto action = ActionBuilder(context).MoveByQuadratic(1.0f, Vector3(8, 0, 0), Vector3(8, 16, 0)).Build();
+    const auto run = [&](const SharedPtr<Actions::FiniteTimeAction>& action)
+    {
+        ea::vector<Vector3> positions;
+        actionManager->AddAction(action, node);
+        for (int i = 0; i <= 4; ++i)
+        {
+            actionManager->Update(0.25f);
+            positions.push_back(node->GetPosition());
+        }
+        return positions;
+    };
+
+    const auto forward = run(action);
+    const auto backward = run(action->Reverse());
+    CHECK(forward[2].Equals(Vector3(6, 4, 0)));
+    CHECK(forward[4].Equals(Vector3(8, 16, 0)));
+    for (int i = 0; i <= 4; ++i)
+        CHECK(forward[i].Equals(backward[4 - i], 0.0001f));
+}
