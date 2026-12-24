@@ -335,7 +335,7 @@ FreeFlyController::Movement FreeFlyController::HandleKeyboard(float timeStep) co
     Movement movement{};
     const auto* input = GetSubsystem<Input>();
 
-    const float speed = input->GetKeyDown(KEY_SHIFT) ? acceleratedSpeed_ : speed_;
+    const float speed = (input->GetKeyDown(KEY_SHIFT) || input->GetKeyDown(KEY_RSHIFT)) ? acceleratedSpeed_ : speed_;
     if (input->GetScancodeDown(SCANCODE_W))
         movement.translation_.z_ += speed * timeStep;
     if (input->GetScancodeDown(SCANCODE_S))
