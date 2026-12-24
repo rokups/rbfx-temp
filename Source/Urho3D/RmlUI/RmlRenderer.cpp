@@ -224,13 +224,14 @@ void RmlRenderer::RenderGeometry(Rml::Vertex* vertices, int num_vertices, int* i
     if (!pipelineState || !pipelineState->IsValid())
         return;
 
-    IntRect scissor;
-    if (!scissorEnabled_)
-        scissor = IntRect{IntVector2::ZERO, viewportSize_};
-    else if (transformEnabled_)
-        scissor = TransformScissorRect(scissor_, transform_);
-    else
-        scissor = scissor_;
+    IntRect scissor{IntVector2::ZERO, viewportSize_};
+    if (scissorEnabled_)
+    {
+        scissor = transformEnabled_ ? TransformScissorRect(scissor_, transform_) : scissor_;
+        // The rect is in UI coordinates, so flip it after the UI transform
+        if (flipRect_)
+            scissor = {scissor.left_, viewportSize_.y_ - scissor.bottom_, scissor.right_, viewportSize_.y_ - scissor.top_};
+    }
 
     drawQueue_->SetScissorRect(scissor);
     drawQueue_->SetPipelineState(pipelineState);
@@ -274,14 +275,6 @@ void RmlRenderer::SetScissorRegion(int x, int y, int width, int height)
     scissor_.top_ = y;
     scissor_.bottom_ = y + height;
     scissor_.right_ = x + width;
-
-    if (flipRect_)
-    {
-        int top = scissor_.top_;
-        int bottom = scissor_.bottom_;
-        scissor_.top_ = viewportSize_.y_ - bottom;
-        scissor_.bottom_ = viewportSize_.y_ - top;
-    }
 
     // TODO: Support transformed scissors by doing scissor test on CPU
 }
