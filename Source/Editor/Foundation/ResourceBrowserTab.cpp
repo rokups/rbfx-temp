@@ -1217,7 +1217,7 @@ ea::pair<bool, ea::string> ResourceBrowserTab::IsFileNameAvailable(
 ea::vector<const FileSystemEntry*> ResourceBrowserTab::GetEntries(const ea::vector<EntryReference>& refs) const
 {
     ea::vector<const FileSystemEntry*> result;
-    for (const EntryReference& entryRef : delete_.entryRefs_)
+    for (const EntryReference& entryRef : refs)
     {
         const FileSystemEntry* entry = GetEntry(entryRef);
         if (entry)
