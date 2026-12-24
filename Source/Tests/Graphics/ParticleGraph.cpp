@@ -14,7 +14,8 @@
 #include <Urho3D/Particles/ParticleGraphEffect.h>
 #include <Urho3D/Particles/All.h>
 #include <Urho3D/Particles/Emitter.h>
-#include <Urho3D/Particles/Nodes/EmitterScale.h>
+#include <Urho3D/Particles/ParticleGraphSystem.h>
+#include <Urho3D/Resource/Graph.h>
 #include <Urho3D/Scene/Scene.h>
 #include <EASTL/variant.h>
 
@@ -785,4 +786,29 @@ TEST_CASE("EmitterScale returns the scale of the emitter node")
     emitter->GetNode()->SetScale({1.0f, 2.0f, 3.0f});
     emitter->EmitNewParticle(0);
     CHECK(emitter->GetLayer(0)->GetAttributeValues<Vector3>(0)[0].Equals({1.0f, 2.0f, 3.0f}));
+}
+
+TEST_CASE("Particle nodes are registered, saved and loaded")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const ea::string name =
+        GENERATE("Clamp", "EmitterPosition", "EmitterRotation", "EmitterScale", "LocalToWorld", "WorldToLocal");
+    CHECK(context->GetSubsystem<ParticleGraphSystem>()->CreateObject(StringHash(name)));
+
+    const auto effect = LoadEffect(context, "",
+        Format(R"(<node id="1" name="{}">{}<out><pin name="out" /></out></node><node id="2" name="Print"><in>
+            <pin name="value" node="1" pin="out" /></in></node>)", name,
+            name == "Clamp" ? R"(<in><pin name="x" type="Vector2" value="2 0.5" /></in>)" : ""), "");
+    auto& graph = effect->GetLayer(0)->GetInitGraph();
+    const unsigned numNodes = name == "Clamp" ? 3 : 2;
+    REQUIRE(graph.GetNumNodes() == numNodes);
+    CHECK(effect->GetLayer(0)->Commit());
+
+    const auto savedGraph = MakeShared<Graph>(context);
+    REQUIRE(graph.SaveGraph(*savedGraph));
+    const auto loadedGraph = MakeShared<ParticleGraph>(context);
+    REQUIRE(loadedGraph->LoadGraph(*savedGraph));
+    REQUIRE(loadedGraph->GetNumNodes() == numNodes);
+    CHECK(loadedGraph->GetNode(numNodes - 2)->GetTypeName() == name);
 }

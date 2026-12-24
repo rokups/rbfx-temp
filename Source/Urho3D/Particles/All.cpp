@@ -57,6 +57,12 @@ void RegisterGraphNodes(ParticleGraphSystem* system)
     Cast::RegisterObject(system);
     Noise3D::RegisterObject(system);
     CurlNoise3D::RegisterObject(system);
+    Clamp::RegisterObject(system);
+    EmitterPosition::RegisterObject(system);
+    EmitterRotation::RegisterObject(system);
+    EmitterScale::RegisterObject(system);
+    LocalToWorld::RegisterObject(system);
+    WorldToLocal::RegisterObject(system);
 }
 
 }

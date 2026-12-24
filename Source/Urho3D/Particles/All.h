@@ -47,6 +47,12 @@
 #include "Urho3D/Particles/Nodes/Cast.h"
 #include "Urho3D/Particles/Nodes/CurlNoise3D.h"
 #include "Urho3D/Particles/Nodes/Noise3D.h"
+#include "Urho3D/Particles/Nodes/Clamp.h"
+#include "Urho3D/Particles/Nodes/EmitterPosition.h"
+#include "Urho3D/Particles/Nodes/EmitterRotation.h"
+#include "Urho3D/Particles/Nodes/EmitterScale.h"
+#include "Urho3D/Particles/Nodes/LocalToWorld.h"
+#include "Urho3D/Particles/Nodes/WorldToLocal.h"
 
 namespace Urho3D
 {
