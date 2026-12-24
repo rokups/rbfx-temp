@@ -5,6 +5,7 @@
 #include "../CommonUtils.h"
 
 #include <Urho3D/Resource/ResourceCache.h>
+#include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/Urho2D/SpriteSheet2D.h>
 #include <Urho3D/Urho2D/Sprite2D.h>
@@ -68,4 +69,45 @@ TEST_CASE("Hotspot evaluation SpriteSheet2D")
         CHECK(sprite->GetOffset() == spriteKV.second->GetOffset());
         CHECK(sprite->GetHotSpot().Equals(spriteKV.second->GetHotSpot()));
     }
+}
+
+namespace
+{
+
+/// Load a plist sprite sheet with one frame. The frame is 40x20 pixels.
+SharedPtr<SpriteSheet2D> LoadPList(Context* context, const char* sourceColorRect, const char* sourceSize)
+{
+    const ea::string data = Format("<plist><dict>"
+        "<key>frames</key><dict><key>frame.png</key><dict>"
+        "<key>frame</key><string>{{{{0,0}},{{40,20}}}}</string>"
+        "<key>sourceColorRect</key><string>{}</string>"
+        "<key>sourceSize</key><string>{}</string>"
+        "</dict></dict>"
+        "<key>metadata</key><dict><key>realTextureFileName</key><string>Aster.png</string></dict>"
+        "</dict></plist>", sourceColorRect, sourceSize);
+
+    auto spriteSheet = MakeShared<SpriteSheet2D>(context);
+    spriteSheet->SetName("Urho2D/Test.plist");
+    MemoryBuffer buffer(data.data(), data.size());
+    buffer.SetName(spriteSheet->GetName());
+    return spriteSheet->Load(buffer) ? spriteSheet : nullptr;
+}
+
+} // namespace
+
+TEST_CASE("Load plist SpriteSheet2D")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto spriteSheet = LoadPList(context, "{{0,0},{40,20}}", "{40,20}");
+    REQUIRE(spriteSheet);
+    Sprite2D* sprite = spriteSheet->GetSprite("frame");
+    REQUIRE(sprite);
+    CHECK(sprite->GetRectangle() == IntRect(0, 0, 40, 20));
+    CHECK(sprite->GetHotSpot().Equals(Vector2(0.5f, 0.5f)));
+
+    const ea::string noMetadata = "<plist><dict></dict></plist>";
+    MemoryBuffer buffer(noMetadata.data(), noMetadata.size());
+    buffer.SetName("Urho2D/Test.plist");
+    CHECK_FALSE(MakeShared<SpriteSheet2D>(context)->Load(buffer));
 }

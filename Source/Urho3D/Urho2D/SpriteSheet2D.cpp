@@ -176,7 +176,7 @@ bool SpriteSheet2D::BeginLoadFromPListFile(Deserializer& source)
     const PListValueMap& root = loadPListFile_->GetRoot();
 
     auto rootIt = root.find("metadata");
-    if (rootIt != root.end())
+    if (rootIt == root.end())
     {
         URHO3D_LOGERROR("Sprite sheet does not have metadata");
         return false;
@@ -184,7 +184,7 @@ bool SpriteSheet2D::BeginLoadFromPListFile(Deserializer& source)
 
     const PListValueMap& metadata = rootIt->second.GetValueMap();
     auto metadataIt = metadata.find("realTextureFileName");
-    if (metadataIt != metadata.end())
+    if (metadataIt == metadata.end())
     {
         URHO3D_LOGERROR("Sprite sheet does not have realTextureFileName");
         return false;
