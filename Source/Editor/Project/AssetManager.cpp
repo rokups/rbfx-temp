@@ -535,22 +535,13 @@ StringVector AssetManager::GetUpdatedPaths(bool updateAll)
         if (!change.oldFileName_.empty())
             allPathUpdates.push_back(change.oldFileName_);
     }
-    ea::sort(allPathUpdates.begin(), allPathUpdates.end());
-
-    StringVector compressedPathUpdates;
     if (updateAll)
-        compressedPathUpdates.push_back("");
-    else
-    {
-        for (const ea::string& path : allPathUpdates)
-        {
-            if (!compressedPathUpdates.empty() && path.starts_with(compressedPathUpdates.back()))
-                continue;
-            compressedPathUpdates.push_back(path);
-        }
-    }
+        return {""};
 
-    return compressedPathUpdates;
+    // Keep files in changed directories, because the dependencies are compared by the full name
+    ea::sort(allPathUpdates.begin(), allPathUpdates.end());
+    allPathUpdates.erase(ea::unique(allPathUpdates.begin(), allPathUpdates.end()), allPathUpdates.end());
+    return allPathUpdates;
 }
 
 void AssetManager::InitializeAssetPipelines()

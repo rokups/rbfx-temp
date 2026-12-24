@@ -352,6 +352,14 @@ TEST_CASE("Project imports only new and changed assets while it is open")
     REQUIRE(test.RenderUntil([&] { return !names.empty(); }));
     CHECK(names == StringVector{"Other.src"});
 
+    // A changed dependency. The name of another changed file is the start of its name.
+    names.clear();
+    test.Write("Data/Old.src.txt", "new");
+    REQUIRE(test.fs_->SetLastModifiedTime(test.path_ + "Data/Old.src.txt2", 1000));
+    Time::Sleep(1500); // Get both changes at the same time
+    REQUIRE(test.RenderUntil([&] { return !names.empty(); }));
+    CHECK(names == StringVector{"Old.src"});
+
     // A changed pipeline
     names.clear();
     REQUIRE(test.fs_->SetLastModifiedTime(test.path_ + "Data/Default.assetpipeline", 1000));
