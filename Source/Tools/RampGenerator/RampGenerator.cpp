@@ -73,9 +73,6 @@ void Run(const ea::vector<ea::string>& arguments)
             dim = ToInt(arguments[3]);
         if (width < 2)
             ErrorExit("Width must be at least 2");
-        int blurLevel = 0;
-        if (arguments.size() > 4)
-            blurLevel = ToInt(arguments[4]);
 
         const int height = dim == 2 ? width : 1;
 
@@ -94,7 +91,8 @@ void Run(const ea::vector<ea::string>& arguments)
         // Apply a blur, simpler than interpolating through the 2 dimensions of coarse samples
         Blur(data.get(), width, height, sigma3Kernel9x9, 9);
 
-        stbi_write_png(arguments[1].c_str(), width, height, 1, data.get(), 0);
+        if (!stbi_write_png(arguments[1].c_str(), width, height, 1, data.get(), 0))
+            ErrorExit("Could not write file " + arguments[1]);
     }
     else // Generate a regular power based ramp
     {
@@ -126,7 +124,8 @@ void Run(const ea::vector<ea::string>& arguments)
             data[0] = 255;
             data[width - 1] = 0;
 
-            stbi_write_png(arguments[0].c_str(), width, 1, 1, data.get(), 0);
+            if (!stbi_write_png(arguments[0].c_str(), width, 1, 1, data.get(), 0))
+                ErrorExit("Could not write file " + arguments[0]);
         }
 
         if (dimensions == 2)
@@ -159,7 +158,8 @@ void Run(const ea::vector<ea::string>& arguments)
                 data[x * width + (width - 1)] = 0;
             }
 
-            stbi_write_png(arguments[0].c_str(), width, width, 1, data.get(), 0);
+            if (!stbi_write_png(arguments[0].c_str(), width, width, 1, data.get(), 0))
+                ErrorExit("Could not write file " + arguments[0]);
         }
     }
 }
