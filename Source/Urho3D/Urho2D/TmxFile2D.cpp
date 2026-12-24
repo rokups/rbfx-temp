@@ -24,6 +24,17 @@ namespace Urho3D
 
 extern const float PIXEL_SIZE;
 
+/// Return the image path relative to the file that contains it. Old maps can have TSX image paths relative to the TMX file.
+static ea::string GetTileSetImagePath(
+    ResourceCache* cache, const ea::string& basePath, const ea::string& tmxPath, const ea::string& source)
+{
+    if (basePath == tmxPath || cache->Exists(basePath + source) || !cache->Exists(tmxPath + source))
+        return basePath + source;
+
+    URHO3D_LOGWARNING("Image path " + source + " is relative to the TMX file, it must be relative to the TSX file");
+    return tmxPath + source;
+}
+
 TmxLayer2D::TmxLayer2D(TmxFile2D* tmxFile, TileMapLayerType2D type) :
     tmxFile_(tmxFile),
     type_(type)
@@ -409,8 +420,11 @@ bool TmxFile2D::BeginLoad(Deserializer& source)
 
                 tsxXMLFiles_[source] = tsxXMLFile;
 
-                ea::string textureFilePath =
-                    GetParentPath(GetName()) + tsxXMLFile->GetRoot("tileset").GetChild("image").GetAttribute("source");
+                // Image paths in a TSX file are relative to this file.
+                const ea::string tmxPath = GetParentPath(GetName());
+                ea::string textureFilePath = GetTileSetImagePath(GetSubsystem<ResourceCache>(),
+                    GetParentPath(tmxPath + source), tmxPath,
+                    tsxXMLFile->GetRoot("tileset").GetChild("image").GetAttribute("source"));
                 GetSubsystem<ResourceCache>()->BackgroundLoadResource<Texture2D>(textureFilePath, true, this);
             }
             else
@@ -609,10 +623,14 @@ bool TmxFile2D::LoadTileSet(const XMLElement& element)
 {
     unsigned firstgid = element.GetUInt("firstgid");
 
+    // Image paths are relative to the file that contains them.
+    ea::string basePath = GetParentPath(GetName());
+
     XMLElement tileSetElem;
     if (element.HasAttribute("source"))
     {
         ea::string source = element.GetAttribute("source");
+        basePath = GetParentPath(basePath + source);
         auto i = tsxXMLFiles_.find(source);
         if (i == tsxXMLFiles_.end())
         {
@@ -645,7 +663,8 @@ bool TmxFile2D::LoadTileSet(const XMLElement& element)
         // Tileset based on single tileset image
         if (imageElem.NotNull()) {
             isSingleTileSet = true;
-            ea::string textureFilePath = GetParentPath(GetName()) + imageElem.GetAttribute("source");
+            ea::string textureFilePath =
+                GetTileSetImagePath(cache, basePath, GetParentPath(GetName()), imageElem.GetAttribute("source"));
             SharedPtr<Texture2D> texture(cache->GetResource<Texture2D>(textureFilePath));
             if (!texture)
             {
@@ -690,7 +709,8 @@ bool TmxFile2D::LoadTileSet(const XMLElement& element)
         {
             XMLElement imageElem = tileElem.GetChild("image");
             if (imageElem.NotNull()) {
-                ea::string textureFilePath = GetParentPath(GetName()) + imageElem.GetAttribute("source");
+                ea::string textureFilePath =
+                    GetTileSetImagePath(cache, basePath, GetParentPath(GetName()), imageElem.GetAttribute("source"));
                 SharedPtr<Image> image(cache->GetResource<Image>(textureFilePath));
                 if (!image)
                 {

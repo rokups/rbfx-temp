@@ -5,7 +5,12 @@
 #include "../CommonUtils.h"
 
 #include <Urho3D/Graphics/DebugRenderer.h>
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/IO/VirtualFileSystem.h>
+#include <Urho3D/Resource/Image.h>
+#include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Resource/ResourceEvents.h>
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Urho2D/StaticSprite2D.h>
@@ -142,4 +147,40 @@ TEST_CASE("Tile object without size has the size of its sprite")
 
     const auto group = static_cast<const TmxObjectGroup2D*>(tmxFile->GetLayer(0));
     CHECK(group->GetObject(0)->GetSize().Equals(Vector2(0.32f, 0.32f)));
+}
+
+TEST_CASE("Image path of a TSX file is relative to the TSX file")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto fileSystem = context->GetSubsystem<FileSystem>();
+
+    const TemporaryDir dir(context, fileSystem->GetTemporaryDir() + "TsxPathTest");
+    REQUIRE(fileSystem->CreateDir(dir.GetPath() + "Sets"));
+    Image image(context);
+    image.SetSize(32, 32, 4);
+    REQUIRE(image.SavePNG(dir.GetPath() + "Sets/TsxTiles.png"));
+    File tsx(context, dir.GetPath() + "Sets/Set.tsx", FILE_WRITE);
+    tsx.WriteLine("<tileset tilewidth='32' tileheight='32'>"
+        "<image source='TsxTiles.png' width='32' height='32'/></tileset>");
+    tsx.Close();
+    auto vfs = context->GetSubsystem<VirtualFileSystem>();
+    MountPoint* mountPoint = vfs->MountDir(dir.GetPath());
+
+    const ea::string data = "<map version='1.0' orientation='orthogonal' width='1' height='1' tilewidth='32' "
+        "tileheight='32'><tileset firstgid='1' source='Sets/Set.tsx'/></map>";
+    MemoryBuffer buffer(data.data(), data.size());
+    buffer.SetName("TsxTest.tmx");
+    CHECK(MakeShared<TmxFile2D>(context)->Load(buffer));
+
+    // A path relative to the TMX file still works.
+    File oldTsx(context, dir.GetPath() + "Sets/Old.tsx", FILE_WRITE);
+    oldTsx.WriteLine("<tileset tilewidth='32' tileheight='32'>"
+        "<image source='Sets/TsxTiles.png' width='32' height='32'/></tileset>");
+    oldTsx.Close();
+    const ea::string oldData = data.replaced("Set.tsx", "Old.tsx");
+    MemoryBuffer oldBuffer(oldData.data(), oldData.size());
+    oldBuffer.SetName("TsxTest.tmx");
+    CHECK(MakeShared<TmxFile2D>(context)->Load(oldBuffer));
+
+    vfs->Unmount(mountPoint);
 }
