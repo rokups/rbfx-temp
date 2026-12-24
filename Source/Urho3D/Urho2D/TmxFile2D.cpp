@@ -124,6 +124,14 @@ bool TmxTileLayer2D::Load(const XMLElement& element, const TileMapInfo2D& info)
     else
         encoding = XML;
 
+    // The limit keeps a damaged size from an allocation of gigabytes.
+    constexpr long long maxTiles = 1 << 24;
+    if (width_ < 0 || height_ < 0 || static_cast<long long>(width_) * height_ > maxTiles)
+    {
+        URHO3D_LOGERROR("Invalid layer size");
+        return false;
+    }
+
     tiles_.resize((unsigned) (width_ * height_));
     if (encoding == XML)
     {
@@ -154,6 +162,11 @@ bool TmxTileLayer2D::Load(const XMLElement& element, const TileMapInfo2D& info)
     {
         ea::string dataValue = dataElem.GetValue();
         ea::vector<ea::string> gidVector = dataValue.split(',');
+        if (gidVector.size() < tiles_.size())
+        {
+            URHO3D_LOGERROR("Layer data is too short");
+            return false;
+        }
         int currentIndex = 0;
         for (int y = 0; y < height_; ++y)
         {
@@ -176,11 +189,16 @@ bool TmxTileLayer2D::Load(const XMLElement& element, const TileMapInfo2D& info)
     else if (encoding == Base64)
     {
         ea::string dataValue = dataElem.GetValue();
-        int startPosition = 0;
-        while (!IsAlpha(dataValue[startPosition]) && !IsDigit(dataValue[startPosition])
+        unsigned startPosition = 0;
+        while (startPosition < dataValue.size() && !IsAlpha(dataValue[startPosition]) && !IsDigit(dataValue[startPosition])
               && dataValue[startPosition] != '+' && dataValue[startPosition] != '/') ++startPosition;
         dataValue = dataValue.substr(startPosition);
         ea::vector<unsigned char> buffer = DecodeBase64(dataValue);
+        if (buffer.size() < tiles_.size() * 4)
+        {
+            URHO3D_LOGERROR("Layer data is too short");
+            return false;
+        }
         int currentIndex = 0;
         for (int y = 0; y < height_; ++y)
         {
@@ -684,6 +702,15 @@ bool TmxFile2D::LoadTileSet(const XMLElement& element)
             imageWidth = imageElem.GetInt("width");
             imageHeight = imageElem.GetInt("height");
 
+            // A step of zero does not end the loops below.
+            constexpr int maxImageSize = 32768;
+            if (tileWidth <= 0 || tileHeight <= 0 || spacing < 0 || margin < 0 || imageWidth > maxImageSize
+                || imageHeight > maxImageSize)
+            {
+                URHO3D_LOGERROR("Invalid tile set size");
+                return false;
+            }
+
             unsigned gid = firstgid;
             for (int y = margin; y + tileHeight <= imageHeight - margin; y += tileHeight + spacing)
             {
@@ -717,8 +744,9 @@ bool TmxFile2D::LoadTileSet(const XMLElement& element)
                     URHO3D_LOGERROR("Could not load image " + textureFilePath);
                     return false;
                 }
-                tileWidth = imageWidth = imageElem.GetInt("width");
-                tileHeight = imageHeight = imageElem.GetInt("height");
+                // Take the size from the image, the copy below must not leave the atlas.
+                tileWidth = imageWidth = image->GetWidth();
+                tileHeight = imageHeight = image->GetHeight();
                 TileImageInfo info = {image, gid, imageWidth, imageHeight, 0, 0};
                 tileImageInfos.push_back(info);
             }
@@ -778,6 +806,11 @@ bool TmxFile2D::LoadTileSet(const XMLElement& element)
         {
             TileImageInfo& info = tileImageInfos[i];
             SharedPtr<Image> image = info.image->ConvertToRGBA();
+            if (!image)
+            {
+                URHO3D_LOGERROR("Could not convert image to RGBA");
+                return false;
+            }
 
             for (int y = 0; y < image->GetHeight(); ++y)
             {

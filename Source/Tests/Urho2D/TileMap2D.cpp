@@ -184,3 +184,17 @@ TEST_CASE("Image path of a TSX file is relative to the TSX file")
 
     vfs->Unmount(mountPoint);
 }
+
+TEST_CASE("Damaged TMX data fails to load")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto load = [&](const ea::string& layers) { return LoadTmx(MakeShared<TmxFile2D>(context), layers); };
+
+    CHECK(load(tileLayer));
+    CHECK_FALSE(load("<layer width='2' height='2'><data encoding='csv'>1,1,1</data></layer>"));
+    CHECK_FALSE(load("<layer width='2' height='2'><data encoding='base64'>AQAAAA==</data></layer>"));
+    CHECK_FALSE(load("<layer width='2' height='2'><data encoding='base64'></data></layer>"));
+    CHECK_FALSE(load("<layer width='-1' height='2'><data encoding='csv'>1</data></layer>"));
+    CHECK_FALSE(load("<tileset firstgid='2' tilewidth='0' tileheight='32'>"
+        "<image source='Aster.png' width='32' height='32'/></tileset>"));
+}
