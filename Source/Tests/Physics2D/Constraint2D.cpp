@@ -181,3 +181,25 @@ TEST_CASE("2D joint attribute defaults are the initial values")
             CHECK(serializable->GetAttribute(info.name_) == serializable->GetAttributeDefault(info.name_));
     }
 }
+
+TEST_CASE("2D joint limits can be set in any order")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* body = CreateBox(scene, Vector2::ZERO);
+    RigidBody2D* other = CreateBox(scene, Vector2(3.0f, 0.0f));
+    auto revolute = body->GetNode()->CreateComponent<ConstraintRevolute2D>();
+    revolute->SetOtherBody(other);
+    auto prismatic = body->GetNode()->CreateComponent<ConstraintPrismatic2D>();
+    prismatic->SetOtherBody(other);
+
+    revolute->SetLowerAngle(1.0f);
+    revolute->SetUpperAngle(2.0f);
+    prismatic->SetLowerTranslation(1.0f);
+    prismatic->SetUpperTranslation(2.0f);
+
+    const auto joint = static_cast<b2RevoluteJoint*>(revolute->GetJoint());
+    CHECK(joint->GetLowerLimit() == 1.0f);
+    CHECK(joint->GetUpperLimit() == 2.0f);
+    CHECK(static_cast<b2PrismaticJoint*>(prismatic->GetJoint())->GetUpperLimit() == 2.0f);
+}

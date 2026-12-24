@@ -81,7 +81,7 @@ void ConstraintPrismatic2D::SetLowerTranslation(float lowerTranslation)
     jointDef_.lowerTranslation = lowerTranslation;
 
     if (joint_)
-        static_cast<b2PrismaticJoint*>(joint_)->SetLimits(lowerTranslation, jointDef_.upperTranslation);
+        static_cast<b2PrismaticJoint*>(joint_)->SetLimits(Min(lowerTranslation, jointDef_.upperTranslation), Max(lowerTranslation, jointDef_.upperTranslation));
     else
         RecreateJoint();
 }
@@ -94,7 +94,7 @@ void ConstraintPrismatic2D::SetUpperTranslation(float upperTranslation)
     jointDef_.upperTranslation = upperTranslation;
 
     if (joint_)
-        static_cast<b2PrismaticJoint*>(joint_)->SetLimits(jointDef_.lowerTranslation, upperTranslation);
+        static_cast<b2PrismaticJoint*>(joint_)->SetLimits(Min(jointDef_.lowerTranslation, upperTranslation), Max(jointDef_.lowerTranslation, upperTranslation));
     else
         RecreateJoint();
 }

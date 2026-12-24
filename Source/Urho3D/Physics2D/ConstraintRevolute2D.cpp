@@ -69,7 +69,7 @@ void ConstraintRevolute2D::SetLowerAngle(float lowerAngle)
     jointDef_.lowerAngle = lowerAngle;
 
     if (joint_)
-        static_cast<b2RevoluteJoint*>(joint_)->SetLimits(lowerAngle, jointDef_.upperAngle);
+        static_cast<b2RevoluteJoint*>(joint_)->SetLimits(Min(lowerAngle, jointDef_.upperAngle), Max(lowerAngle, jointDef_.upperAngle));
     else
         RecreateJoint();
 }
@@ -82,7 +82,7 @@ void ConstraintRevolute2D::SetUpperAngle(float upperAngle)
     jointDef_.upperAngle = upperAngle;
 
     if (joint_)
-        static_cast<b2RevoluteJoint*>(joint_)->SetLimits(jointDef_.lowerAngle, upperAngle);
+        static_cast<b2RevoluteJoint*>(joint_)->SetLimits(Min(jointDef_.lowerAngle, upperAngle), Max(jointDef_.lowerAngle, upperAngle));
     else
         RecreateJoint();
 }
