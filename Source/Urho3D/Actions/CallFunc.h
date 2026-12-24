@@ -20,6 +20,7 @@ public:
     explicit ActionCallHandler(Object* receiver, void* userData = nullptr)
         : receiver_(receiver)
         , userData_(userData)
+        , weakReceiver_(receiver)
     {
     }
 
@@ -30,16 +31,21 @@ public:
     virtual void Invoke(Object* target) = 0;
 
     /// Return event receiver.
-    Object* GetReceiver() const { return receiver_; }
+    Object* GetReceiver() const { return weakReceiver_; }
+    /// Return whether the receiver was destroyed. A handler without a receiver never expires.
+    bool IsExpired() const { return receiver_ && weakReceiver_.Expired(); }
 
     /// Return userdata.
     void* GetUserData() const { return userData_; }
 
 protected:
-    /// Event receiver.
+    /// Event receiver. Check IsExpired() before use.
     Object* receiver_;
     /// Userdata.
     void* userData_;
+
+private:
+    WeakPtr<Object> weakReceiver_;
 };
 
 /// Template implementation of the action handler invoke helper (stores a function pointer of specific class).
@@ -60,6 +66,8 @@ public:
     /// Invoke event handler function.
     void Invoke(Object* target) override
     {
+        if (IsExpired())
+            return;
         auto* receiver = static_cast<T*>(receiver_);
         (receiver->*function_)(target);
     }

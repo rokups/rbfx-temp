@@ -1253,3 +1253,43 @@ TEST_CASE("An interrupted blink restores the value")
     deadNode = nullptr;
     actionManager->CancelAllActions();
 }
+
+TEST_CASE("CallFunc skips a dead receiver")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto node = MakeShared<Node>(context);
+
+    unsigned calls = 0;
+    auto callback = MakeShared<ActionCallback>(context);
+    callback->function_ = [&calls](Object*) { ++calls; };
+    const auto action = ActionBuilder(context).DelayTime(1.0f).Then(callback->MakeAction()).Build();
+    actionManager->AddAction(action, node);
+    actionManager->Update(0.0f);
+    actionManager->Update(2.0f);
+    CHECK(calls == 1);
+
+    actionManager->AddAction(action, node);
+    actionManager->Update(0.0f);
+    callback = nullptr;
+    actionManager->Update(2.0f);
+    CHECK(calls == 1);
+    CHECK(actionManager->GetNumActions(node) == 0);
+
+    // A custom handler can have no receiver.
+    struct CustomHandler : public Actions::ActionCallHandler
+    {
+        explicit CustomHandler(unsigned& calls)
+            : ActionCallHandler(nullptr)
+            , calls_(calls)
+        {
+        }
+        void Invoke(Object* target) override { ++calls_; }
+        unsigned& calls_;
+    };
+    const auto handler = MakeShared<CustomHandler>(calls);
+    CHECK(handler->GetReceiver() == nullptr);
+    ActionBuilder(context).CallFunc(handler).Run(actionManager, node);
+    actionManager->Update(0.0f);
+    CHECK(calls == 2);
+}

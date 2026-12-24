@@ -31,7 +31,7 @@ public:
         if (triggered_)
             return;
         triggered_ = true;
-        if (callHandler_)
+        if (callHandler_ && !callHandler_->IsExpired())
             callHandler_->Invoke(GetTarget());
     }
 
