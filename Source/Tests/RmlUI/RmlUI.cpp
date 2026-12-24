@@ -43,3 +43,22 @@ TEST_CASE("RmlUI removes the hover when the mouse position is negative")
     SendMouseMove(context, {-1, -1});
     CHECK_FALSE(ui->IsHovered());
 }
+
+TEST_CASE("RmlUI remaps the position of a touch release")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    auto ui = MakeShared<RmlUI>(context, "TouchTest");
+    ea::vector<IntVector2> remapped;
+    ui->OnMouseMoveEvent.Subscribe(ui.Get(), [&](IntVector2& position) { remapped.push_back(position); });
+
+    using namespace TouchEnd;
+    auto input = context->GetSubsystem<Input>();
+    VariantMap& eventData = input->GetEventDataMap();
+    eventData[P_TOUCHID] = 0;
+    eventData[P_X] = 10;
+    eventData[P_Y] = 20;
+    input->SendEvent(E_TOUCHEND, eventData);
+
+    CHECK(remapped == ea::vector<IntVector2>{{10, 20}});
+}
