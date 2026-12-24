@@ -114,3 +114,19 @@ TEST_CASE("2D shape saves zero filter bits")
     CHECK(shape2->GetCategoryBits() == 0);
     CHECK(shape2->GetMaskBits() == 0);
 }
+
+TEST_CASE("2D chain with too few vertices has no fixture")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    node->CreateComponent<RigidBody2D>();
+    auto chain = node->CreateComponent<CollisionChain2D>();
+
+    chain->SetLoop(true);
+    CHECK(!chain->GetFixture());
+    chain->SetVertices({Vector2::ZERO, Vector2::RIGHT, Vector2::UP});
+    CHECK(chain->GetFixture());
+    chain->SetVerticesAttr({});
+    CHECK(!chain->GetFixture());
+}

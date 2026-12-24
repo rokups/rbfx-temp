@@ -72,9 +72,6 @@ void CollisionChain2D::SetVertices(const ea::vector<Vector2>& vertices)
 
 void CollisionChain2D::SetVerticesAttr(const ea::vector<unsigned char>& value)
 {
-    if (value.empty())
-        return;
-
     ea::vector<Vector2> vertices;
 
     MemoryBuffer buffer(value);
@@ -102,6 +99,11 @@ void CollisionChain2D::ApplyNodeWorldScale()
 void CollisionChain2D::RecreateFixture()
 {
     ReleaseFixture();
+    chainShape_.Clear();
+
+    // Box2D asserts on fewer vertices
+    if (vertices_.size() < (loop_ ? 3u : 2u))
+        return;
 
     ea::vector<b2Vec2> b2Vertices;
     unsigned count = vertices_.size();
@@ -111,7 +113,6 @@ void CollisionChain2D::RecreateFixture()
     for (unsigned i = 0; i < count; ++i)
         b2Vertices[i] = ToB2Vec2(vertices_[i] * worldScale);
 
-    chainShape_.Clear();
     if (loop_)
         chainShape_.CreateLoop(&b2Vertices[0], count);
     else
