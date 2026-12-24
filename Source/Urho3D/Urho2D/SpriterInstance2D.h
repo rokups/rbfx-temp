@@ -7,6 +7,8 @@
 
 #include "Urho3D/Urho2D/SpriterData2D.h"
 
+#include <EASTL/unique_ptr.h>
+
 namespace Urho3D
 {
 
@@ -66,7 +68,7 @@ private:
     /// Update timeline keys.
     void UpdateTimelineKeys();
     /// Get timeline key by ref.
-    TimelineKey* GetTimelineKey(Ref* ref) const;
+    SpatialTimelineKey* GetTimelineKey(Ref* ref);
     /// Clear mainline key and timeline keys.
     void Clear();
 
@@ -88,6 +90,11 @@ private:
     MainlineKey* mainlineKey_{};
     /// Current timeline keys.
     ea::vector<SpatialTimelineKey*> timelineKeys_;
+    /// Storage of the timeline keys, reused by each update.
+    ea::vector<ea::unique_ptr<BoneTimelineKey>> boneKeys_;
+    ea::vector<ea::unique_ptr<SpriteTimelineKey>> spriteKeys_;
+    unsigned numBoneKeys_{};
+    unsigned numSpriteKeys_{};
 };
 
 }

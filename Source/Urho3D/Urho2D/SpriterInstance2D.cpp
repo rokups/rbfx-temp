@@ -178,7 +178,7 @@ void SpriterInstance::UpdateTimelineKeys()
     for (unsigned i = 0; i < mainlineKey_->boneRefs_.size(); ++i)
     {
         Ref* ref = mainlineKey_->boneRefs_[i];
-        auto* timelineKey = (BoneTimelineKey*)GetTimelineKey(ref);
+        auto* timelineKey = static_cast<BoneTimelineKey*>(GetTimelineKey(ref));
         if (ref->parent_ >= 0)
         {
             timelineKey->info_ = timelineKey->info_.UnmapFromParent(timelineKeys_[ref->parent_]->info_);
@@ -193,7 +193,7 @@ void SpriterInstance::UpdateTimelineKeys()
     for (unsigned i = 0; i < mainlineKey_->objectRefs_.size(); ++i)
     {
         Ref* ref = mainlineKey_->objectRefs_[i];
-        auto* timelineKey = (SpriteTimelineKey*)GetTimelineKey(ref);
+        auto* timelineKey = static_cast<SpriteTimelineKey*>(GetTimelineKey(ref));
 
         if (ref->parent_ >= 0)
         {
@@ -232,10 +232,26 @@ void SpriterInstance::UpdateMainlineKey()
     }
 }
 
-TimelineKey* SpriterInstance::GetTimelineKey(Ref* ref) const
+// Copy the source into the next free key of the pool.
+template <class T>
+static T* CopyToPool(ea::vector<ea::unique_ptr<T>>& pool, unsigned& size, const SpatialTimelineKey& source)
+{
+    if (size == pool.size())
+        pool.push_back(ea::make_unique<T>(source.timeline_));
+
+    T* key = pool[size++].get();
+    *key = static_cast<const T&>(source);
+    key->timeline_ = source.timeline_;
+    return key;
+}
+
+SpatialTimelineKey* SpriterInstance::GetTimelineKey(Ref* ref)
 {
     Timeline* timeline = animation_->timelines_[ref->timeline_];
-    TimelineKey* timelineKey = timeline->keys_[ref->key_]->Clone();
+    const SpatialTimelineKey& source = *timeline->keys_[ref->key_];
+    SpatialTimelineKey* timelineKey = source.GetObjectType() == BONE
+        ? static_cast<SpatialTimelineKey*>(CopyToPool(boneKeys_, numBoneKeys_, source))
+        : CopyToPool(spriteKeys_, numSpriteKeys_, source);
     if (timeline->keys_.size() == 1 || timelineKey->curveType_ == INSTANT)
     {
         return timelineKey;
@@ -271,15 +287,9 @@ TimelineKey* SpriterInstance::GetTimelineKey(Ref* ref) const
 void SpriterInstance::Clear()
 {
     mainlineKey_ = nullptr;
-
-    if (!timelineKeys_.empty())
-    {
-        for (unsigned i = 0; i < timelineKeys_.size(); ++i)
-        {
-            delete timelineKeys_[i];
-        }
-        timelineKeys_.clear();
-    }
+    timelineKeys_.clear();
+    numBoneKeys_ = 0;
+    numSpriteKeys_ = 0;
 }
 
 }
