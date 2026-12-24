@@ -71,6 +71,8 @@ void Run(const ea::vector<ea::string>& arguments)
         int dim = 1;
         if (arguments.size() > 3)
             dim = ToInt(arguments[3]);
+        if (width < 2)
+            ErrorExit("Width must be at least 2");
         int blurLevel = 0;
         if (arguments.size() > 4)
             blurLevel = ToInt(arguments[4]);
@@ -173,7 +175,7 @@ unsigned GetSample(float position, ea::vector<float>& inputs)
 
     // Find best candidate
     float closestVal = M_INFINITY;
-    unsigned samplePos = -1;
+    unsigned samplePos = 0;
     for (unsigned i = 0; i < inputs.size(); ++i)
     {
         float val = inputs[i];
@@ -271,15 +273,24 @@ bool ReadIES(File* data, ea::vector<float>& vertical, ea::vector<float>& horizon
     PopFirstFloat(words); // Junk, called 'reserved' spot in spec
     PopFirstFloat(words); // Watts, unused
 
+    if (verticalCount < 1 || horizontalCount < 1)
+        ErrorExit("Invalid IES file: no angles");
+    if (words.size() < static_cast<unsigned long long>(horizontalCount) + (horizontalCount + 1ull) * verticalCount)
+        ErrorExit("Invalid IES file: values are missing");
+
     for (int i = 0; i < verticalCount; ++i)
     {
         float value = PopFirstFloat(words);
+        if (!(Abs(value) <= 360.0f))
+            ErrorExit("Invalid IES file: an angle is out of range");
         vertical.push_back(value);
     }
 
     for (int i = 0; i < horizontalCount; ++i)
     {
         float value = PopFirstFloat(words);
+        if (!(Abs(value) <= 360.0f))
+            ErrorExit("Invalid IES file: an angle is out of range");
         horizontal.push_back(value);
     }
 
@@ -335,8 +346,6 @@ void WriteIES(unsigned char* data, unsigned width, unsigned height, ea::vector<f
             const float weight = height > 1 ? Abs(1.0f - Cos(dirVec.Length() * fraction)) : x * inverseWidth;
 
             unsigned vert = GetSample(weight * angularFactor, horizontal);
-            if (vert == -1)
-                continue;
 
             float value = 0.0f;
             if (weight > 0.0f)
