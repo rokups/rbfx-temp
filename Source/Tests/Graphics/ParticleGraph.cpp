@@ -1024,3 +1024,21 @@ TEST_CASE("Bounding box of mesh particles contains all particles")
     emitter->Tick(0.1f);
     CHECK(drawable->GetWorldBoundingBox().Defined());
 }
+
+TEST_CASE("Particle effect is applied again after a change")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", "", R"(<node id="1" name="RenderBillboard" />)");
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    emitter->ApplyEffect();
+    CHECK(GetDrawables(scene).size() == 1);
+
+    effect->SetNumLayers(20);
+    emitter->ApplyEffect();
+    CHECK(GetDrawables(scene).size() == 1);
+    emitter->EmitNewParticle(0);
+    emitter->Tick(0.1f);
+    CHECK(emitter->GetLayer(0)->GetNumActiveParticles() == 1);
+}

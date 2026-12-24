@@ -63,6 +63,9 @@ void ParticleGraphEmitter::Reset()
 
 void ParticleGraphEmitter::ApplyEffect()
 {
+    // The instances cannot move in memory, because their nodes refer to them.
+    layers_.clear();
+
     if (!effect_)
         return;
 
