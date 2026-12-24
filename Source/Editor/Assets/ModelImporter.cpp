@@ -499,7 +499,7 @@ ModelImporter::GLTFFileHandle ModelImporter::LoadDataFromBlend(
         return nullptr;
     }
 
-    const ea::string tempGltfFile = tempPath + "model.glb";
+    const ea::string tempGltfFile = Format("{}{}.glb", tempPath, GenerateUUID());
 
     // This script is passed as command line argument, so it must be a single line and use single quotes
     const ea::string script = Format(
@@ -513,7 +513,7 @@ ModelImporter::GLTFFileHandle ModelImporter::LoadDataFromBlend(
         tempGltfFile, params.blenderApplyModifiers_ ? "True" : "False",
         params.blenderDeformingBonesOnly_ ? "True" : "False");
 
-    const StringVector arguments{"-b", fileName, "--python-expr", script};
+    const StringVector arguments{"-b", fileName, "--python-exit-code", "1", "--python-expr", script};
 
     ea::string commandOutput;
     if (fs->SystemRun(toolManager->GetBlender(), arguments, commandOutput) != 0)
