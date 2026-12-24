@@ -300,6 +300,8 @@ private:
     UIElement* GetWheelHandlerElement(UIElement* element);
     /// Return cursor position and visibility either from the cursor element, or the Input subsystem.
     void GetCursorPositionAndVisible(IntVector2& pos, bool& visible);
+    /// Convert a system position to a UI position of the root element. A 3D UI does a ray cast here.
+    IntVector2 SystemToRootPosition(const IntVector2& systemPos) const;
     /// Set active cursor's shape.
     void SetCursorShape(CursorShape shape);
     /// Force release of font faces when global font properties change.

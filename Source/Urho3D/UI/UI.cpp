@@ -375,8 +375,7 @@ void UI::Update(float timeStep)
     for (unsigned i = 0; i < numTouches; ++i)
     {
         TouchState* touch = input->GetTouch(i);
-        IntVector2 touchPos = touch->position_;
-        touchPos = ConvertSystemToUI(touchPos);
+        const IntVector2 touchPos = SystemToRootPosition(touch->position_);
         ProcessHover(touchPos, MakeTouchIDMask(touch->touchID_), QUAL_NONE, nullptr);
     }
 
@@ -1202,6 +1201,11 @@ UIElement* UI::GetWheelHandlerElement(UIElement* element)
     return element;
 }
 
+IntVector2 UI::SystemToRootPosition(const IntVector2& systemPos) const
+{
+    return ConvertSystemToUI(rootElement_->ScreenToElement(systemPos));
+}
+
 void UI::GetCursorPositionAndVisible(IntVector2& pos, bool& visible)
 {
     // Prefer software cursor then OS-specific cursor
@@ -1223,8 +1227,7 @@ void UI::GetCursorPositionAndVisible(IntVector2& pos, bool& visible)
         }
         else
         {
-            pos = rootElement_->ScreenToElement(input->GetMousePosition());
-            pos = ConvertSystemToUI(pos);
+            pos = SystemToRootPosition(input->GetMousePosition());
         }
     }
 }
@@ -1716,7 +1719,7 @@ void UI::HandleMouseMove(StringHash eventType, VariantMap& eventData)
         if (!input->IsMouseVisible())
         {
             if (!input->IsMouseLocked())
-                cursor_->SetPosition(rootElement_->ScreenToElement(ConvertSystemToUI(mousePos)));
+                cursor_->SetPosition(SystemToRootPosition(mousePos));
             else if (cursor_->IsVisible())
             {
                 // Relative mouse motion: move cursor only when visible
@@ -1730,7 +1733,7 @@ void UI::HandleMouseMove(StringHash eventType, VariantMap& eventData)
         else
         {
             // Absolute mouse motion: move always
-            cursor_->SetPosition(rootElement_->ScreenToElement(ConvertSystemToUI(mousePos)));
+            cursor_->SetPosition(SystemToRootPosition(mousePos));
         }
     }
 
@@ -1787,8 +1790,7 @@ void UI::HandleTouchBegin(StringHash eventType, VariantMap& eventData)
 
     using namespace TouchBegin;
 
-    IntVector2 pos(eventData[P_X].GetInt(), eventData[P_Y].GetInt());
-    pos = ConvertSystemToUI(pos);
+    const IntVector2 pos = SystemToRootPosition({eventData[P_X].GetInt(), eventData[P_Y].GetInt()});
     usingTouchInput_ = true;
 
     const MouseButton touchId = MakeTouchIDMask(eventData[P_TOUCHID].GetInt());
@@ -1807,8 +1809,7 @@ void UI::HandleTouchEnd(StringHash eventType, VariantMap& eventData)
 {
     using namespace TouchEnd;
 
-    IntVector2 pos(eventData[P_X].GetInt(), eventData[P_Y].GetInt());
-    pos = ConvertSystemToUI(pos);
+    const IntVector2 pos = SystemToRootPosition({eventData[P_X].GetInt(), eventData[P_Y].GetInt()});
 
     // Get the touch index
     const MouseButton touchId = MakeTouchIDMask(eventData[P_TOUCHID].GetInt());
@@ -1836,10 +1837,11 @@ void UI::HandleTouchMove(StringHash eventType, VariantMap& eventData)
 {
     using namespace TouchMove;
 
-    IntVector2 pos(eventData[P_X].GetInt(), eventData[P_Y].GetInt());
-    IntVector2 deltaPos(eventData[P_DX].GetInt(), eventData[P_DY].GetInt());
-    pos = ConvertSystemToUI(pos);
-    deltaPos = ConvertSystemToUI(deltaPos);
+    const IntVector2 systemPos(eventData[P_X].GetInt(), eventData[P_Y].GetInt());
+    const IntVector2 systemDelta(eventData[P_DX].GetInt(), eventData[P_DY].GetInt());
+    const IntVector2 pos = SystemToRootPosition(systemPos);
+    // A ray cast does not keep distances, so convert both ends of the motion
+    const IntVector2 deltaPos = pos - SystemToRootPosition(systemPos - systemDelta);
     usingTouchInput_ = true;
 
     const MouseButton touchId = MakeTouchIDMask(eventData[P_TOUCHID].GetInt());
@@ -1958,8 +1960,7 @@ void UI::HandleDropFile(StringHash eventType, VariantMap& eventData)
     // Sending the UI variant of the event only makes sense if the OS cursor is visible (not locked to window center)
     if (input->IsMouseVisible())
     {
-        IntVector2 screenPos = input->GetMousePosition();
-        screenPos = ConvertSystemToUI(screenPos);
+        const IntVector2 screenPos = SystemToRootPosition(input->GetMousePosition());
 
         UIElement* element = GetElementAt(screenPos);
 
