@@ -74,3 +74,30 @@ TEST_CASE("Time position is zero after a sound ends")
     test.Mix(1000);
     CHECK(test.source_->GetTimePosition() == 0.0f);
 }
+
+TEST_CASE("Looped source fills each speaker mode")
+{
+    for (const SpeakerMode mode : {SPK_MONO, SPK_STEREO, SPK_QUADROPHONIC, SPK_SURROUND_5_1})
+    {
+        for (const bool interpolation : {false, true})
+        {
+            auto context = Tests::CreateAudioContext(mode, interpolation);
+            for (const bool stereo : {false, true})
+            {
+                for (const bool sixteenBit : {false, true})
+                {
+                    CAPTURE(mode, interpolation, stereo, sixteenBit);
+                    TestSource test(context, stereo, sixteenBit, true);
+                    const auto output = test.Mix(3000);
+
+                    // Each frame of a constant signal is equal, also across the loop and the fragments
+                    const unsigned channels = output.size() / 3000;
+                    CHECK(output[0] != 0);
+                    CHECK(ea::equal(output.begin() + channels, output.end(), output.begin()));
+                    CHECK(test.source_->IsPlaying());
+                }
+            }
+            context->GetSubsystem<Audio>()->Close();
+        }
+    }
+}
