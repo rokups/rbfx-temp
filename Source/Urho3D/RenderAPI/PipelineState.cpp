@@ -649,8 +649,6 @@ void PipelineState::CreateGPU(const GraphicsPipelineStateDesc& desc)
     ci.GraphicsPipeline.RasterizerDesc.ScissorEnable = desc.scissorTestEnabled_;
     ci.GraphicsPipeline.RasterizerDesc.AntialiasedLineEnable = !isOpenGL && desc.lineAntiAlias_;
 
-    ci.GraphicsPipeline.RasterizerDesc.ScissorEnable = desc.scissorTestEnabled_;
-
     ci.PSODesc.ResourceLayout.DefaultVariableType = Diligent::SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
 
     PipelineStateCache* psoCache = GetSubsystem<PipelineStateCache>();
