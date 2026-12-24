@@ -1033,7 +1033,7 @@ void SceneViewTab::OnResourceLoaded(const ea::string& resourceName)
 
     if (!sceneResource)
     {
-        URHO3D_LOGERROR("Cannot load scene file '%s'", resourceName);
+        URHO3D_LOGERROR("Cannot load scene file '{}'", resourceName);
         return;
     }
 
