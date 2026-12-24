@@ -121,21 +121,23 @@ void Run(ea::vector<ea::string>& arguments)
 
         if (arg.starts_with("-"))
         {
-            if (arg == "-px")      { padX = ToUInt(arguments[0]);
-                arguments.pop_front(); }
-            else if (arg == "-py") { padY = ToUInt(arguments[0]);
-                arguments.pop_front(); }
-            else if (arg == "-ox") { offsetX = ToUInt(arguments[0]);
-                arguments.pop_front(); }
-            else if (arg == "-oy") { offsetY = ToUInt(arguments[0]);
-                arguments.pop_front(); }
-            else if (arg == "-frameWidth") { frameWidth = ToUInt(arguments[0]);
-                arguments.pop_front(); }
-            else if (arg == "-frameHeight") { frameHeight = ToUInt(arguments[0]);
-                arguments.pop_front(); }
+            const auto popValue = [&]
+            {
+                if (arguments.empty())
+                    ErrorExit("Option " + arg + " needs a value.");
+                const ea::string value = arguments[0];
+                arguments.pop_front();
+                return value;
+            };
+
+            if (arg == "-px")      { padX = ToUInt(popValue()); }
+            else if (arg == "-py") { padY = ToUInt(popValue()); }
+            else if (arg == "-ox") { offsetX = ToUInt(popValue()); }
+            else if (arg == "-oy") { offsetY = ToUInt(popValue()); }
+            else if (arg == "-frameWidth") { frameWidth = ToUInt(popValue()); }
+            else if (arg == "-frameHeight") { frameHeight = ToUInt(popValue()); }
             else if (arg == "-trim") { trim = true; }
-            else if (arg == "-xml")  { spriteSheetFileName = arguments[0];
-                arguments.pop_front(); }
+            else if (arg == "-xml")  { spriteSheetFileName = popValue(); }
             else if (arg == "-h")  { help = true; break; }
             else if (arg == "-debug")  { debug = true; }
         }
