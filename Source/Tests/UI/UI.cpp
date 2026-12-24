@@ -122,3 +122,27 @@ TEST_CASE("UI ends the drag of a hidden element once")
 
     CHECK(numDragEnds == 1);
 }
+
+TEST_CASE("UI reports all dragged elements")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto ui = MakeShared<UI>(context);
+    ui->GetRoot()->SetSize(1024, 768);
+    for (int x : {0, 200})
+    {
+        UIElement* element = ui->GetRoot()->CreateChild<UIElement>();
+        element->SetPosition(x, 0);
+        element->SetSize(100, 100);
+        element->SetEnabled(true);
+    }
+
+    SendTouch(context, E_TOUCHBEGIN, 0, {10, 10});
+    SendTouch(context, E_TOUCHBEGIN, 1, {210, 10});
+    SendTouch(context, E_TOUCHMOVE, 0, {60, 60}, {50, 50});
+    CHECK(ui->GetDragElements().size() == 1);
+    SendTouch(context, E_TOUCHMOVE, 1, {260, 60}, {50, 50});
+    CHECK(ui->GetDragElements().size() == 2);
+
+    ui->GetRoot()->RemoveChildAtIndex(0);
+    CHECK(ui->GetDragElements().size() == 1);
+}

@@ -787,8 +787,7 @@ UIElement* UI::GetFrontElement() const
 const ea::vector<UIElement*>& UI::GetDragElements()
 {
     // Do not return the element until drag begin event has actually been posted
-    if (!dragElementsConfirmed_.empty())
-        return dragElementsConfirmed_;
+    dragElementsConfirmed_.clear();
 
     for (auto i = dragElements_.begin(); i !=
         dragElements_.end();)
@@ -2019,8 +2018,6 @@ ea::unordered_map<WeakPtr<UIElement>, UI::DragData*>::iterator UI::DragElementEr
     // If running the engine frame in response to an event (re-entering UI frame logic) the dragElements_ may already be empty
     if (dragElements_.empty())
         return dragElements_.end();
-
-    dragElementsConfirmed_.clear();
 
     DragData* dragData = i->second;
 
