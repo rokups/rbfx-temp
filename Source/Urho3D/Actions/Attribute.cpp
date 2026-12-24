@@ -128,11 +128,12 @@ void AttributeBlink::SetTo(const Variant& variant) { to_ = variant; }
 /// Create reversed action.
 SharedPtr<FiniteTimeAction> AttributeBlink::Reverse() const
 {
-    auto result = MakeShared<AttributeFromTo>(context_);
+    auto result = MakeShared<AttributeBlink>(context_);
     result->SetDuration(GetDuration());
     result->SetAttributeName(GetAttributeName());
     result->SetFrom(to_);
     result->SetTo(from_);
+    result->SetNumOfBlinks(times_);
     return result;
 }
 

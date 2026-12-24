@@ -1054,3 +1054,23 @@ TEST_CASE("Reversed MoveByQuadratic goes back on the same path")
     for (int i = 0; i <= 4; ++i)
         CHECK(forward[i].Equals(backward[4 - i], 0.0001f));
 }
+
+TEST_CASE("Reversed AttributeBlink blinks")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto action = MakeShared<Actions::AttributeBlink>(context);
+    action->SetDuration(2.0f);
+    action->SetAttributeName("Name");
+    action->SetFrom("A");
+    action->SetTo("B");
+    action->SetNumOfBlinks(5);
+
+    const auto reversed = action->Reverse();
+    const auto blink = dynamic_cast<Actions::AttributeBlink*>(reversed.Get());
+    REQUIRE(blink);
+    CHECK(blink->GetNumOfBlinks() == 5);
+    CHECK(blink->GetDuration() == 2.0f);
+    CHECK(blink->GetAttributeName() == "Name");
+    CHECK(blink->GetFrom() == Variant("B"));
+    CHECK(blink->GetTo() == Variant("A"));
+}
