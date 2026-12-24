@@ -240,7 +240,7 @@ void CrowdAgent::UpdateParameters(unsigned scope)
 
 int CrowdAgent::AddAgentToCrowd(bool force)
 {
-    if (!node_ || !crowdManager_ || !crowdManager_->crowd_)
+    if (!node_ || !crowdManager_ || !crowdManager_->crowd_ || !IsEnabledEffective())
         return -1;
 
     if (force || !IsInCrowd())

@@ -623,7 +623,7 @@ bool CrowdManager::CreateCrowd()
     for (unsigned i = 0; i < agents.size(); ++i)
     {
         // Keep adding until the crowd cannot take it anymore
-        if (agents[i] && agents[i]->AddAgentToCrowd(true) == -1)
+        if (agents[i] && agents[i]->IsEnabledEffective() && agents[i]->AddAgentToCrowd(true) == -1)
         {
             // A failure event handler can remove or disable the agent, this is not a full crowd
             if (!agents[i] || !agents[i]->GetNode() || !agents[i]->IsEnabledEffective())

@@ -125,4 +125,20 @@ TEST_CASE("Event handlers can remove agents, the crowd and the navigation mesh d
     CHECK(numEvents > 0);
 }
 
+TEST_CASE("Disabled agents stay out of a new crowd")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    REQUIRE(Tests::CreateNavMesh<NavigationMesh>(scene)->Rebuild());
+    auto* manager = scene->CreateComponent<CrowdManager>();
+    auto* disabled = scene->CreateChild("Disabled")->CreateComponent<CrowdAgent>();
+    auto* enabled = scene->CreateChild("Enabled")->CreateComponent<CrowdAgent>();
+    disabled->SetEnabled(false);
+
+    manager->SetMaxAgents(10);
+    disabled->SetTargetPosition({1.0f, 0.0f, 1.0f});
+    CHECK_FALSE(disabled->IsInCrowd());
+    CHECK(enabled->IsInCrowd());
+}
+
 #endif
