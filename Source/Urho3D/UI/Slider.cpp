@@ -167,7 +167,10 @@ void Slider::SetRange(float range)
     if (range != range_)
     {
         range_ = range;
-        UpdateSlider();
+        if (value_ > range_)
+            SetValue(range_);
+        else
+            UpdateSlider();
     }
 }
 

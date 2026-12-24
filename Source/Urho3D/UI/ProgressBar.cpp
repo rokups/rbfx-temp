@@ -67,7 +67,10 @@ void ProgressBar::SetRange(float range)
     if (range != range_)
     {
         range_ = range;
-        UpdateProgressBar();
+        if (value_ > range_)
+            SetValue(range_);
+        else
+            UpdateProgressBar();
     }
 }
 

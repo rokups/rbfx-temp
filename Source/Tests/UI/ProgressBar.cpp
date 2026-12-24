@@ -45,3 +45,15 @@ TEST_CASE("ProgressBar applies the text style only when the style changes")
     bar->SetValue(0.7f);
     CHECK(text->GetColor(C_TOPLEFT) == Color::GREEN);
 }
+
+TEST_CASE("ProgressBar clamps the value to a smaller range")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto bar = MakeShared<ProgressBar>(context);
+    bar->SetValue(1.0f);
+
+    bar->SetRange(0.5f);
+
+    CHECK(bar->GetValue() == 0.5f);
+    CHECK(GetPercentText(bar) == "100 %");
+}

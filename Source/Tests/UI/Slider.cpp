@@ -35,3 +35,14 @@ TEST_CASE("Slider releases the knob when the drag is canceled")
     CHECK_FALSE(slider->IsSelected());
     CHECK_FALSE(slider->IsHovering());
 }
+
+TEST_CASE("Slider clamps the value to a smaller range")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto slider = MakeShared<Slider>(context);
+    slider->SetValue(1.0f);
+
+    slider->SetRange(0.5f);
+
+    CHECK(slider->GetValue() == 0.5f);
+}
