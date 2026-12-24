@@ -117,11 +117,18 @@ unsigned GetUniformSize(const Diligent::ShaderCodeVariableDesc& uniformDesc)
 
 ea::optional<ea::string_view> SanitizeUniformName(ea::string_view name)
 {
-    const auto pos = name.find('c');
-    if (pos == ea::string_view::npos || pos + 1 == name.length())
+    // HLSL from SPIRV-Cross names a member `_<block id>_<name>` or `<block instance name>_<name>`
+    if (!name.empty() && name[0] != 'c')
+    {
+        const auto prefixEnd = name.find("_c");
+        if (prefixEnd != ea::string_view::npos)
+            name = name.substr(prefixEnd + 1);
+    }
+
+    if (name.length() < 2 || name[0] != 'c')
         return ea::nullopt;
 
-    return name.substr(pos + 1);
+    return name.substr(1);
 }
 
 ea::optional<ea::string_view> SanitizeSRVName(ea::string_view name)
