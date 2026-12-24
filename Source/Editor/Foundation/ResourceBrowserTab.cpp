@@ -825,7 +825,10 @@ void ResourceBrowserTab::RenderDeleteDialog()
 {
     const auto entries = GetEntries(delete_.entryRefs_);
     if (entries.empty())
+    {
+        delete_.openPending_ = false;
         return;
+    }
 
     if (!ui::BeginPopupModal(delete_.popupTitle_.c_str(), NULL, ImGuiWindowFlags_AlwaysAutoResize))
         return;
@@ -1287,6 +1290,9 @@ void ResourceBrowserTab::BeginRightSelectionDelete()
         if (entry && IsEntryEditable(*entry))
             delete_.entryRefs_.push_back(entryRef);
     }
+    if (delete_.entryRefs_.empty())
+        return;
+
     ea::sort(delete_.entryRefs_.begin(), delete_.entryRefs_.end());
 
     delete_.popupTitle_ = Format("Delete {} items?##DeleteDialog", delete_.entryRefs_.size());
