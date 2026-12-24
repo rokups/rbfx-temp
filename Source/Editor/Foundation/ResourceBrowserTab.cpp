@@ -796,7 +796,7 @@ void ResourceBrowserTab::RenderRenameDialog()
 
     const auto [isEnabled, extraLine] = IsFileNameAvailable(
         *entry->parent_, entry->localName_, rename_.inputBuffer_);
-    const char* formatString = "Would you like to rename '%s'?\n";
+    const char* formatString = "Would you like to rename '%s'?\n%s";
     ui::Text(formatString, entry->absolutePath_.c_str(), extraLine.c_str());
 
     if (justOpened)
