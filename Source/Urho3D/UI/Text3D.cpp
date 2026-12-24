@@ -277,16 +277,25 @@ void Text3D::SetTextEffect(TextEffect textEffect)
 void Text3D::SetEffectShadowOffset(const IntVector2& offset)
 {
     text_.SetEffectShadowOffset(offset);
+
+    MarkTextDirty();
+    UpdateTextMaterials();
 }
 
 void Text3D::SetEffectStrokeThickness(int thickness)
 {
     text_.SetEffectStrokeThickness(thickness);
+
+    MarkTextDirty();
+    UpdateTextMaterials();
 }
 
 void Text3D::SetEffectRoundStroke(bool roundStroke)
 {
     text_.SetEffectRoundStroke(roundStroke);
+
+    MarkTextDirty();
+    UpdateTextMaterials();
 }
 
 void Text3D::SetEffectColor(const Color& effectColor)
