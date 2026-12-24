@@ -592,10 +592,10 @@ ea::vector<CrowdAgent*> CrowdManager::GetAgents(Node* node, bool inCrowdFilter) 
 
 bool CrowdManager::CreateCrowd()
 {
+    FreeCrowd();
     if (!navigationMesh_ || !navigationMesh_->InitializeQuery())
         return false;
 
-    FreeCrowd();
     crowd_ = dtAllocCrowd();
 
     // Initialize the crowd

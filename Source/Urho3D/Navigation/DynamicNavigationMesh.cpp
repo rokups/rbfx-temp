@@ -23,6 +23,7 @@
 #include "Urho3D/Scene/Scene.h"
 #include "Urho3D/Scene/SceneEvents.h"
 
+#include <EASTL/finally.h>
 #include <Detour/DetourNavMesh.h>
 #include <Detour/DetourNavMeshBuilder.h>
 #include <DetourTileCache/DetourTileCache.h>
@@ -435,6 +436,8 @@ void DynamicNavigationMesh::DrawDebugGeometry(bool depthTest)
 void DynamicNavigationMesh::SetNavigationDataAttr(const ea::vector<unsigned char>& value)
 {
     ReleaseNavigationMesh();
+    // Report the new data on each return path, the crowd must not use the old data
+    const auto eventGuard = ea::make_finally([this] { SendRebuildEvent(); });
 
     if (value.empty())
         return;
@@ -487,7 +490,6 @@ void DynamicNavigationMesh::SetNavigationDataAttr(const ea::vector<unsigned char
     }
 
     ReadTiles(buffer, true);
-    // \todo Shall we send E_NAVIGATION_MESH_REBUILT here?
 }
 
 ea::vector<unsigned char> DynamicNavigationMesh::GetNavigationDataAttr() const

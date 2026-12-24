@@ -31,6 +31,7 @@
 #include "Urho3D/Scene/Scene.h"
 #include "Urho3D/Scene/SceneEvents.h"
 
+#include <EASTL/finally.h>
 #include <cfloat>
 #include <Detour/DetourCommon.h>
 #include <Detour/DetourNavMesh.h>
@@ -392,6 +393,7 @@ bool NavigationMesh::AllocateMesh(unsigned maxTiles)
 void NavigationMesh::Clear()
 {
     ReleaseNavigationMesh();
+    SendRebuildEvent();
 }
 
 bool NavigationMesh::Allocate()
@@ -399,7 +401,10 @@ bool NavigationMesh::Allocate()
     URHO3D_PROFILE("AllocateNavigationMesh");
 
     if (!AllocateMesh(maxTiles_))
+    {
+        SendRebuildEvent();
         return false;
+    }
 
     URHO3D_LOGDEBUG("Allocated empty navigation mesh with max {} tiles", maxTiles_);
     SendRebuildEvent();
@@ -445,7 +450,11 @@ bool NavigationMesh::Rebuild()
     URHO3D_PROFILE("BuildNavigationMesh");
 
     if (!RebuildMesh())
+    {
+        // The old data is gone, the crowd must not use it
+        SendRebuildEvent();
         return false;
+    }
 
     URHO3D_LOGDEBUG("Built navigation mesh with max {} tiles", maxTiles_);
     SendRebuildEvent();
@@ -991,6 +1000,8 @@ float NavigationMesh::GetAreaCost(unsigned areaID) const
 void NavigationMesh::SetNavigationDataAttr(const ea::vector<unsigned char>& value)
 {
     ReleaseNavigationMesh();
+    // Report the new data on each return path, the crowd must not use the old data
+    const auto eventGuard = ea::make_finally([this] { SendRebuildEvent(); });
 
     if (value.empty())
         return;
@@ -1047,7 +1058,6 @@ void NavigationMesh::SetNavigationDataAttr(const ea::vector<unsigned char>& valu
     }
 
     URHO3D_LOGDEBUG("Created navigation mesh with {} tiles from serialized data", numTiles);
-    // \todo Shall we send E_NAVIGATION_MESH_REBUILT here?
 }
 
 ea::vector<unsigned char> NavigationMesh::GetNavigationDataAttr() const

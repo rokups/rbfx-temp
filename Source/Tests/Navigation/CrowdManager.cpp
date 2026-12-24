@@ -66,4 +66,27 @@ TEST_CASE("Agents which do not fit into a new crowd leave the crowd")
     CHECK_FALSE(agents[2]->IsInCrowd());
 }
 
+TEST_CASE("The crowd does not use a cleared navigation mesh")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<NavigationMesh>(scene);
+    REQUIRE(mesh->Rebuild());
+    const ea::vector<unsigned char> data = mesh->GetAttribute("Navigation Data").GetBuffer();
+    auto* manager = scene->CreateComponent<CrowdManager>();
+    manager->SetAreaCost(0, 1, 5.0f);
+    auto* agent = scene->CreateChild("Agent")->CreateComponent<CrowdAgent>();
+    agent->SetMaxSpeed(1.0f);
+
+    mesh->Clear();
+    CHECK_FALSE(agent->IsInCrowd());
+    agent->SetTargetPosition({5.0f, 0.0f, 0.0f});
+    Tests::RunFrame(context, 0.2f, 0.1f);
+
+    mesh->SetAttribute("Navigation Data", data);
+    CHECK(agent->IsInCrowd());
+    CHECK(manager->GetAreaCost(0, 1) == 5.0f);
+    Tests::RunFrame(context, 0.2f, 0.1f);
+}
+
 #endif
