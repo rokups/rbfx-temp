@@ -295,22 +295,31 @@ void TranslateSpirVShader(TargetShader& output, const SpirVShader& shader, Targe
 {
 #ifdef URHO3D_SHADER_TRANSLATOR
     output.language_ = targetLanguage;
-    switch (targetLanguage)
+    // SPIRV-Cross throws if the target language does not support a construct of the shader
+    try
     {
-    case TargetShaderLanguage::HLSL_5_0:
-        ConvertToHLSL5(output, shader);
-        break;
+        switch (targetLanguage)
+        {
+        case TargetShaderLanguage::HLSL_5_0:
+            ConvertToHLSL5(output, shader);
+            break;
 
-    case TargetShaderLanguage::GLSL_4_1:
-        ConvertToGLSL(output, shader, 410, false);
-        break;
+        case TargetShaderLanguage::GLSL_4_1:
+            ConvertToGLSL(output, shader, 410, false);
+            break;
 
-    case TargetShaderLanguage::GLSL_ES_3_0:
-        ConvertToGLSL(output, shader, 300, true);
-        break;
+        case TargetShaderLanguage::GLSL_ES_3_0:
+            ConvertToGLSL(output, shader, 300, true);
+            break;
 
-    default:
-        URHO3D_ASSERTLOG(0, "TODO: Implement");
+        default:
+            URHO3D_ASSERTLOG(0, "TODO: Implement");
+        }
+    }
+    catch (const spirv_cross::CompilerError& error)
+    {
+        output.sourceCode_.clear();
+        output.compilerOutput_ = error.what();
     }
 #else
     URHO3D_ASSERTLOG(0, "URHO3D_SHADER_TRANSLATOR should be enabled to use TranslateSpirVShader");
