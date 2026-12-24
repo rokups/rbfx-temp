@@ -70,6 +70,8 @@ void Microphone::SetEnabled(bool state)
 {
     if (enabled_ != state)
     {
+        // An event handler can release the last reference. Keep the lock alive until it unlocks.
+        SharedPtr<Microphone> self(this);
         MutexLock lockHandle(lock_);
 
         if (state == true)
@@ -85,18 +87,15 @@ void Microphone::SetEnabled(bool state)
 
         if (!state)
         {
-            if (state)
-            {
-                auto& eventData = GetEventDataMap();
-                eventData[RecordingEnded::P_MICROPHONE] = this;
-                eventData[RecordingEnded::P_DATALENGTH] = (int)buffer_.size();
-                eventData[RecordingEnded::P_CLEARDATA] = false;
+            auto& eventData = GetEventDataMap();
+            eventData[RecordingEnded::P_MICROPHONE] = this;
+            eventData[RecordingEnded::P_DATALENGTH] = (int)buffer_.size();
+            eventData[RecordingEnded::P_CLEARDATA] = false;
 
-                SendEvent(E_RECORDINGENDED, eventData);
+            SendEvent(E_RECORDINGENDED, eventData);
 
-                if (eventData[RecordingEnded::P_CLEARDATA].GetBool())
-                    buffer_.clear();
-            }
+            if (eventData[RecordingEnded::P_CLEARDATA].GetBool())
+                buffer_.clear();
         }
     }
 }

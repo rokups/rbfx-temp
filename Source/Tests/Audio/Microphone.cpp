@@ -25,3 +25,38 @@ TEST_CASE("Audio closes the microphone of the removed device")
     audio->CloseMicrophoneForLoss(2);
     CHECK_FALSE(mic->IsEnabled());
 }
+
+TEST_CASE("Microphone can be released by the handler of the recording end")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto mic = MakeShared<Microphone>(context);
+    WeakPtr<Microphone> weakMic(mic);
+    auto receiver = MakeShared<Microphone>(context);
+    bool aliveInHandler = false;
+    receiver->SubscribeToEvent(mic, E_RECORDINGENDED,
+        [&](VariantMap&)
+    {
+        mic.Reset();
+        aliveInHandler = !weakMic.Expired();
+    });
+
+    weakMic->SetEnabled(true);
+    weakMic->SetEnabled(false);
+    CHECK(aliveInHandler);
+    CHECK(weakMic.Expired());
+}
+
+TEST_CASE("Microphone sends the end of a recording")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto mic = MakeShared<Microphone>(context);
+    int length = -1;
+    mic->SubscribeToEvent(mic, E_RECORDINGENDED,
+        [&](VariantMap& eventData) { length = eventData[RecordingEnded::P_DATALENGTH].GetInt(); });
+
+    short data[16]{};
+    mic->SetEnabled(true);
+    mic->Update(reinterpret_cast<unsigned char*>(data), sizeof(data));
+    mic->SetEnabled(false);
+    CHECK(length == 16);
+}
