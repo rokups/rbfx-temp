@@ -2047,8 +2047,18 @@ bool UIElement::FilterUIStyleAttributes(XMLElement& dest, const XMLElement& styl
     return true;
 }
 
+bool UIElement::SaveDefaultAttributes(const AttributeInfo& attr) const
+{
+    // A style can set "Color", so a gradient must also save its white corners
+    return colorGradient_ && (attr.name_.ends_with("Left Color") || attr.name_.ends_with("Right Color"));
+}
+
 bool UIElement::FilterImplicitAttributes(XMLElement& dest) const
 {
+    // "Color" sets all corners on load, and the style filter can remove a corner that is equal to the style
+    if (colorGradient_ && !RemoveChildXML(dest, "Color"))
+        return false;
+
     // Remove positioning and sizing attributes when they are under the influence of layout mode
     if (layoutMode_ != LM_FREE && !IsFixedWidth() && !IsFixedHeight())
     {

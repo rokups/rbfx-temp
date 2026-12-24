@@ -552,6 +552,8 @@ public:
     /// @property
     bool GetBringToBack() const { return bringToBack_; }
 
+    /// Return whether to save an attribute that has the default value.
+    bool SaveDefaultAttributes(const AttributeInfo& attr) const override;
     /// Return whether should clip child elements.
     /// @property
     bool GetClipChildren() const { return clipChildren_; }
