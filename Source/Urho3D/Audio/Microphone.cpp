@@ -54,14 +54,16 @@ void Microphone::ClearData()
 
 void Microphone::Init(const ea::string& name, SDL_AudioDeviceID id, int bufferSize, unsigned frequency)
 {
-    MutexLock lockHandle(lock_);
-
     name_ = name;
     micID_ = id;
     frequency_ = frequency;
     buffer_.reserve(bufferSize);
 
     SetEnabled(true);
+
+    // The device runs until it closes, and Update() drops the data of a disabled microphone.
+    // SDL_PauseAudioDevice waits for the capture callback, which waits for lock_.
+    SDL_PauseAudioDevice(micID_, SDL_FALSE);
 }
 
 void Microphone::SetEnabled(bool state)
@@ -80,8 +82,6 @@ void Microphone::SetEnabled(bool state)
             eventData[RecordingStarted::P_MICROPHONE] = this;
             SendEvent(E_RECORDINGSTARTED, eventData);
         }
-
-        SDL_PauseAudioDevice(micID_, state ? SDL_FALSE : SDL_TRUE);
 
         if (!state)
         {
@@ -103,6 +103,8 @@ void Microphone::SetEnabled(bool state)
 
 void Microphone::Update(unsigned char* rawData, int rawDataLen)
 {
+    MutexLock lockHandle(lock_);
+
     if (!enabled_)
         return;
 
@@ -122,8 +124,6 @@ void Microphone::Update(unsigned char* rawData, int rawDataLen)
         }
         isSleeping_ = false;
     }
-
-    MutexLock lockHandle(lock_);
 
     unsigned sz = buffer_.size();
     buffer_.resize(sz + rawDataLen / sizeof(int16_t));
