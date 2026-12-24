@@ -87,7 +87,8 @@ void CloseDialog::Render()
     }
     else if (isOpen_)
     {
-        CloseDialogDiscard();
+        // Another popup replaced the dialog. Only the user can discard the changes.
+        ui::OpenPopup(popupName_.c_str());
     }
 }
 
