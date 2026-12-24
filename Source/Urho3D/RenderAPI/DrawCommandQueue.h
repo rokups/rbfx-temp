@@ -123,7 +123,7 @@ public:
             if (constantBuffers_.currentGroup_ != paramInfo->group_)
             {
                 URHO3D_LOGERROR("Shader parameter #{} '{}' shall be stored in group {} instead of group {}",
-                    name.Value(), name.Reverse(), constantBuffers_.currentGroup_, paramInfo->group_);
+                    name.Value(), name.Reverse(), paramInfo->group_, constantBuffers_.currentGroup_);
                 return;
             }
 
