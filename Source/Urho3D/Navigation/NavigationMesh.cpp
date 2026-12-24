@@ -1606,11 +1606,11 @@ unsigned NavigationMesh::BuildTilesFromGeometry(
         CancelTileBuild(tileIndex);
 
         const auto build = CreateTileBuildData(geometryList, tileIndex);
-        if (build->IsEmpty())
+        if (build->IsEmpty() || !builder(*build))
+        {
+            RemoveTile(tileIndex);
             continue;
-
-        if (!builder(*build))
-            continue;
+        }
 
         if (!ReplaceTileData(*build))
             continue;
@@ -1632,6 +1632,7 @@ void NavigationMesh::BuildTilesFromGeometryAsync(const NavigationGeometryInfoVec
         const auto build = CreateTileBuildData(geometryList, tileIndex);
         if (build->IsEmpty())
         {
+            RemoveTile(tileIndex);
             callback(tileIndex, true);
             continue;
         }
@@ -1645,10 +1646,17 @@ void NavigationMesh::BuildTilesFromGeometryAsync(const NavigationGeometryInfoVec
 
             queue->PostDelayedTaskForMainThread([weakSelf, build, success, callback]()
             {
-                if (success)
+                if (const auto self = weakSelf.Lock())
                 {
-                    if (const auto self = weakSelf.Lock())
+                    if (success)
                         self->CompleteAsyncTileBuild(build);
+                    else
+                    {
+                        // Remove the old tile, unless a newer build or a cancel replaced this one
+                        const auto iter = self->asyncTileBuilds_.find(build->tileIndex_);
+                        if (iter != self->asyncTileBuilds_.end() && iter->second == build)
+                            self->RemoveTile(build->tileIndex_ + build->pendingTileOffset_);
+                    }
                 }
 
                 callback(build->tileIndex_, success);

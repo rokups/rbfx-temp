@@ -9,6 +9,10 @@
 #include <Urho3D/Navigation/DynamicNavigationMesh.h>
 #include <Urho3D/Navigation/NavArea.h>
 #include <Urho3D/Navigation/Obstacle.h>
+#include <Urho3D/Navigation/CrowdManager.h>
+#include <Urho3D/Core/WorkQueue.h>
+#include <Urho3D/Navigation/NavigationEvents.h>
+#include <Urho3D/Scene/SceneEvents.h>
 
 TEST_CASE("Obstacles, nav areas and tiles follow the transform of the navigation mesh node")
 {
@@ -51,6 +55,28 @@ TEST_CASE("Obstacles, nav areas and tiles follow the transform of the navigation
     CHECK(mesh->GetTileIndex(transform * Vector3(1.0f, 0.0f, 7.0f)) == IntVector2(0, 1));
     CHECK(mesh->IsObstacleInTile(obstacle, {0, 0}));
     CHECK_FALSE(mesh->IsObstacleInTile(obstacle, {1, 1}));
+}
+
+TEMPLATE_TEST_CASE("A rebuild removes tiles which lost all geometry", "", NavigationMesh, DynamicNavigationMesh)
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<TestType>(scene);
+    REQUIRE(mesh->Rebuild());
+    REQUIRE(mesh->HasTile({0, 0}));
+
+    mesh->GetNode()->GetChild("Box")->Remove();
+    const bool async = GENERATE(false, true);
+    if (async)
+    {
+        mesh->BuildTilesAsync({0, 0}, {0, 0}, nullptr, [](const IntVector2&, bool) {});
+        context->GetSubsystem<WorkQueue>()->CompleteAll();
+    }
+    else
+        mesh->BuildTiles({0, 0}, {0, 0});
+
+    CHECK_FALSE(mesh->HasTile({0, 0}));
+    CHECK(mesh->HasTile({-1, 0}));
 }
 
 #endif
