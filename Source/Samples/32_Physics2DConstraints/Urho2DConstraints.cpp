@@ -472,6 +472,10 @@ void Urho2DConstraints::HandlePostRenderUpdate(StringHash eventType, VariantMap&
 
 void Urho2DConstraints::HandleMouseButtonDown(StringHash eventType, VariantMap& eventData)
 {
+    // Ignore a second button while the user drags a node
+    if (pickedNode_)
+        return;
+
     auto* input = GetSubsystem<Input>();
     auto* physicsWorld = scene_->GetComponent<PhysicsWorld2D>();
     RigidBody2D* rigidBody = physicsWorld->GetRigidBody(input->GetMousePosition().x_, input->GetMousePosition().y_); // Raycast for RigidBody2Ds to pick
@@ -527,6 +531,10 @@ void Urho2DConstraints::HandleMouseMove(StringHash eventType, VariantMap& eventD
 
 void Urho2DConstraints::HandleTouchBegin3(StringHash eventType, VariantMap& eventData)
 {
+    // Ignore a second finger while the user drags a node
+    if (pickedNode_)
+        return;
+
     auto* graphics = GetSubsystem<Graphics>();
     auto* physicsWorld = scene_->GetComponent<PhysicsWorld2D>();
     using namespace TouchBegin;
