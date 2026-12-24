@@ -419,6 +419,8 @@ void PhysicsWorld::Raycast(ea::vector<PhysicsRaycastResult>& result, const Ray& 
 {
     URHO3D_PROFILE("PhysicsRaycast");
 
+    result.clear();
+
     if (maxDistance >= M_INFINITY)
         URHO3D_LOGWARNING("Infinite maxDistance in physics raycast is not supported");
 
@@ -436,7 +438,7 @@ void PhysicsWorld::Raycast(ea::vector<PhysicsRaycastResult>& result, const Ray& 
         newResult.position_ = ToVector3(rayCallback.m_hitPointWorld[i]);
         newResult.normal_ = ToVector3(rayCallback.m_hitNormalWorld[i]);
         newResult.distance_ = (newResult.position_ - ray.origin_).Length();
-        newResult.hitFraction_ = rayCallback.m_closestHitFraction;
+        newResult.hitFraction_ = rayCallback.m_hitFractions[i];
         result.push_back(newResult);
     }
 

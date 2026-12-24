@@ -1,0 +1,63 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/Physics/CollisionShape.h>
+#include <Urho3D/Physics/PhysicsEvents.h>
+#include <Urho3D/Physics/PhysicsWorld.h>
+#include <Urho3D/Physics/RigidBody.h>
+#include <Urho3D/Scene/Scene.h>
+
+namespace
+{
+
+constexpr float TimeStep = 1.0f / 60.0f;
+
+/// Scene with a static floor whose top is at Y=0.
+SharedPtr<Scene> CreatePhysicsScene(Context* context)
+{
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<PhysicsWorld>();
+
+    Node* floorNode = scene->CreateChild("Floor");
+    floorNode->CreateComponent<RigidBody>();
+    floorNode->CreateComponent<CollisionShape>()->SetStaticPlane();
+    return scene;
+}
+
+RigidBody* CreateBox(Scene* scene, const Vector3& position, float mass = 1.0f)
+{
+    Node* node = scene->CreateChild("Box");
+    node->SetPosition(position);
+    auto body = node->CreateComponent<RigidBody>();
+    body->SetMass(mass);
+    node->CreateComponent<CollisionShape>()->SetBox(Vector3::ONE);
+    return body;
+}
+
+void Step(Scene* scene, unsigned count = 1)
+{
+    for (unsigned i = 0; i < count; ++i)
+        scene->GetComponent<PhysicsWorld>()->Update(TimeStep);
+}
+
+} // namespace
+
+TEST_CASE("Raycast for all hits replaces the result and gives the fraction of each hit")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    // No floor, Bullet reports two hits for a vertical ray on a plane
+    auto scene = MakeShared<Scene>(context);
+    CreateBox(scene, {0.0f, 2.0f, 0.0f}, 0.0f);
+    CreateBox(scene, {0.0f, 6.0f, 0.0f}, 0.0f);
+    auto world = scene->GetComponent<PhysicsWorld>();
+
+    ea::vector<PhysicsRaycastResult> result(5);
+    world->Raycast(result, Ray{{0.0f, 10.0f, 0.0f}, Vector3::DOWN}, 20.0f);
+
+    REQUIRE(result.size() == 2);
+    for (const PhysicsRaycastResult& hit : result)
+        CHECK(hit.hitFraction_ == Catch::Approx(hit.distance_ / 20.0f).margin(0.01));
+}
