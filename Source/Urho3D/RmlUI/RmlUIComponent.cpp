@@ -302,7 +302,9 @@ void RmlUIComponent::OpenInternal()
         return;
     }
 
-    SetPosition(position_);
+    // The default position must not override the position from the style sheet
+    if (position_ != Vector2::ZERO)
+        SetPosition(position_);
     SetSize(size_);
     document_->Show(modal_ ? Rml::ModalFlag::Modal : Rml::ModalFlag::None, Rml::FocusFlag::None);
     OnDocumentPostLoad();
@@ -379,7 +381,9 @@ void RmlUIComponent::SetPosition(Vector2 pos)
         return;
     }
 
-    if (pos == Vector2::ZERO)
+    // Zero is the default of the attribute. Ignore it if the document has no position to replace.
+    if (pos == Vector2::ZERO && document_->GetProperty(Rml::PropertyId::Left)->unit == Rml::Unit::KEYWORD
+        && document_->GetProperty(Rml::PropertyId::Top)->unit == Rml::Unit::KEYWORD)
         return;
 
     if (useNormalized_)

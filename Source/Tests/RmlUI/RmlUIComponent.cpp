@@ -129,3 +129,20 @@ TEST_CASE("RmlUIComponent removes the data model of a document that closed itsel
 
     CHECK_FALSE(HasDataModel(rmlContext));
 }
+
+TEST_CASE("RmlUIComponent moves the document to the zero position")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedRmlFiles files(context);
+
+    auto scene = MakeShared<Scene>(context);
+    auto component = scene->CreateChild()->CreateComponent<RmlUIComponent>();
+    component->SetResource("rmltest://moved.rml");
+    REQUIRE(component->GetDocument());
+    component->GetUI()->GetRmlContext()->Update();
+    REQUIRE(component->GetPosition() == Vector2(100.0f, 100.0f));
+
+    component->SetPosition(Vector2::ZERO);
+
+    CHECK(component->GetPosition() == Vector2::ZERO);
+}

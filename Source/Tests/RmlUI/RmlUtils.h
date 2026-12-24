@@ -21,6 +21,8 @@ struct ScopedRmlFiles
     {
         files_->LinkMemory("test.rml", "<rml><head><style>body { display: block; width: 50px; height: 50px; }"
             "</style></head><body></body></rml>");
+        files_->LinkMemory("moved.rml", "<rml><head><style>body { display: block; position: absolute; left: 100px;"
+            "top: 100px; width: 50px; height: 50px; }</style></head><body></body></rml>");
         context->GetSubsystem<VirtualFileSystem>()->Mount(files_);
     }
     ~ScopedRmlFiles() { context_->GetSubsystem<VirtualFileSystem>()->Unmount(files_); }
