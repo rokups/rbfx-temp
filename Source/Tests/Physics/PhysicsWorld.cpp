@@ -77,3 +77,17 @@ TEST_CASE("Collision layers above 16 bits work")
     world->RaycastSingle(hit, ray, 20.0f, 0x8000);
     CHECK(hit.body_ == nullptr);
 }
+
+TEST_CASE("Segmented raycast tests the whole ray")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto world = scene->CreateComponent<PhysicsWorld>();
+    // The top face is 9.8 units from the origin of the ray
+    RigidBody* body = CreateBox(scene, {0.0f, -0.3f, 0.0f}, 0.0f);
+
+    PhysicsRaycastResult hit;
+    world->RaycastSingleSegmented(hit, Ray{{0.0f, 10.0f, 0.0f}, Vector3::DOWN}, 10.0f, 1.0f, M_MAX_UNSIGNED, 0.1f);
+    CHECK(hit.body_ == body);
+    CHECK(hit.hitFraction_ == Catch::Approx(0.98f).margin(0.01));
+}

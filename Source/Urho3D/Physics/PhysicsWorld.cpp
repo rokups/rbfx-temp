@@ -489,15 +489,13 @@ void PhysicsWorld::RaycastSingleSegmented(PhysicsRaycastResult& result, const Ra
     const btVector3 direction = ToBtVector3(ray.direction_);
     const auto count = CeilToInt(maxDistance / segmentDistance);
 
-    btVector3 start = ToBtVector3(ray.origin_);
-    // overlap a bit with the previous segment for better precision, to avoid missing hits
-    const btVector3 overlap = direction * overlapDistance;
-    float remainingDistance = maxDistance;
+    const btVector3 origin = ToBtVector3(ray.origin_);
 
     for (auto i = 0; i < count; ++i)
     {
-        const float distance = Min(remainingDistance, segmentDistance); // The last segment may be shorter
-        const btVector3 end = start + distance * direction;
+        // Overlap a bit with the previous segment for better precision, to avoid missing hits
+        const btVector3 start = origin + Max(i * segmentDistance - overlapDistance, 0.0f) * direction;
+        const btVector3 end = origin + Min((i + 1) * segmentDistance, maxDistance) * direction;
 
         btCollisionWorld::ClosestRayResultCallback rayCallback(start, end);
         rayCallback.m_collisionFilterGroup = btBroadphaseProxy::AllFilter;
@@ -510,15 +508,11 @@ void PhysicsWorld::RaycastSingleSegmented(PhysicsRaycastResult& result, const Ra
             result.position_ = ToVector3(rayCallback.m_hitPointWorld);
             result.normal_ = ToVector3(rayCallback.m_hitNormalWorld);
             result.distance_ = (result.position_ - ray.origin_).Length();
-            result.hitFraction_ = rayCallback.m_closestHitFraction;
+            result.hitFraction_ = result.distance_ / maxDistance;
             result.body_ = static_cast<RigidBody*>(rayCallback.m_collisionObject->getUserPointer());
             // No need to cast the rest of the segments
             return;
         }
-
-        // Use the end position as the new start position
-        start = end - overlap;
-        remainingDistance -= segmentDistance;
     }
 
     // Didn't hit anything
