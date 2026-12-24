@@ -1079,7 +1079,8 @@ void OpenXRBinding::Update(XrSession session, float scaleCorrection)
             active_ = poseState.isActive;
             storedData_ = ToMatrix3x4(location_.pose, scaleCorrection);
             linearVelocity_ = ToVector3(velocity_.linearVelocity) * scaleCorrection;
-            angularVelocity_ = ToVector3(velocity_.angularVelocity) * scaleCorrection;
+            // The change of handedness mirrors Z. A rotation axis takes the opposite sign of a position.
+            angularVelocity_ = -ToVector3(velocity_.angularVelocity) * scaleCorrection;
         }
         break;
     }
@@ -1685,7 +1686,11 @@ void OpenXR::LocateViewsAndSpaces()
 
                 // Check if we're bound and we're presumed to be a pose type
                 if (xrBind->IsBound() && (expected == VAR_MATRIX3X4 || expected == VAR_VECTOR3))
+                {
+                    // The runtime fills the velocity only when it is in the chain.
+                    xrBind->location_.next = &xrBind->velocity_;
                     xrLocateSpace(xrBind->actionSpace_.Raw(), headSpace_.Raw(), predictedTime_, &xrBind->location_);
+                }
             }
         }
     }
@@ -1990,7 +1995,7 @@ void OpenXR::GetHandVelocity(VRHand hand, Vector3* linear, Vector3* angular) con
     if (linear && handGrips_[hand]->velocity_.velocityFlags & XR_SPACE_VELOCITY_LINEAR_VALID_BIT)
         *linear = ToVector3(handGrips_[hand]->velocity_.linearVelocity);
     if (angular && handGrips_[hand]->velocity_.velocityFlags & XR_SPACE_VELOCITY_ANGULAR_VALID_BIT)
-        *angular = ToVector3(handGrips_[hand]->velocity_.angularVelocity);
+        *angular = -ToVector3(handGrips_[hand]->velocity_.angularVelocity);
 }
 
 void OpenXR::UpdateHands()
