@@ -167,7 +167,7 @@ void IKLegSolver::EnsureInitialized()
     heelWeight_ = Clamp(heelWeight_, 0.0f, 1.0f);
     bendWeight_ = Clamp(bendWeight_, 0.0f, 1.0f);
     minKneeAngle_ = Clamp(minKneeAngle_, 0.0f, 180.0f);
-    maxKneeAngle_ = Clamp(maxKneeAngle_, 0.0f, 180.0f);
+    maxKneeAngle_ = Clamp(maxKneeAngle_, minKneeAngle_, 180.0f);
     tiptoeFactor_ = Clamp(tiptoeFactor_, 0.0f, 1.0f);
 }
 

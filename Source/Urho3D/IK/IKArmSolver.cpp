@@ -109,7 +109,7 @@ void IKArmSolver::EnsureInitialized()
     rotationWeight_ = Clamp(rotationWeight_, 0.0f, 1.0f);
     bendWeight_ = Clamp(bendWeight_, 0.0f, 1.0f);
     minElbowAngle_ = Clamp(minElbowAngle_, 0.0f, 180.0f);
-    maxElbowAngle_ = Clamp(maxElbowAngle_, 0.0f, 180.0f);
+    maxElbowAngle_ = Clamp(maxElbowAngle_, minElbowAngle_, 180.0f);
 }
 
 void IKArmSolver::SolveInternal(const Transform& frameOfReference, const IKSolverSettings& settings, float timeStep)
