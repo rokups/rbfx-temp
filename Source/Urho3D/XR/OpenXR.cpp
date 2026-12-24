@@ -184,6 +184,16 @@ XrBool32 XRAPI_PTR DebugMessageLoggerXR(XrDebugUtilsMessageSeverityFlagsEXT seve
     return false;
 };
 
+/// Copy a name into a fixed buffer. Cut a long name between two UTF-8 characters.
+template <size_t N> void CopyNameXR(char (&dest)[N], const ea::string& name)
+{
+    size_t length = ea::min<size_t>(name.size(), N - 1);
+    while (length > 0 && (name.c_str()[length] & 0xC0) == 0x80)
+        --length;
+    memcpy(dest, name.c_str(), length);
+    dest[length] = '\0';
+}
+
 XrDebugUtilsMessengerEXTPtr CreateDebugMessengerXR(XrInstance instance)
 {
     XrDebugUtilsMessengerCreateInfoEXT debugUtils = {XR_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT};
@@ -880,8 +890,8 @@ ea::pair<SharedPtr<OpenXRBinding>, SharedPtr<OpenXRBinding>> CreateBinding(
     }
 
     const ea::string localizedName = localization->Get(name);
-    strcpy_s(createInfo.actionName, 64, name.c_str());
-    strcpy_s(createInfo.localizedActionName, 128, localizedName.c_str());
+    CopyNameXR(createInfo.actionName, name);
+    CopyNameXR(createInfo.localizedActionName, localizedName);
 
     const auto type = ParseBindingType(typeName);
     if (!type)
@@ -957,8 +967,8 @@ SharedPtr<OpenXRActionGroup> CreateActionGroup(
     const ea::string localizedName = localization->Get(name);
 
     XrActionSetCreateInfo createInfo = {XR_TYPE_ACTION_SET_CREATE_INFO};
-    strncpy(createInfo.actionSetName, name.c_str(), XR_MAX_ACTION_SET_NAME_SIZE);
-    strncpy(createInfo.localizedActionSetName, localizedName.c_str(), XR_MAX_LOCALIZED_ACTION_SET_NAME_SIZE);
+    CopyNameXR(createInfo.actionSetName, name);
+    CopyNameXR(createInfo.localizedActionSetName, localizedName);
 
     XrActionSet actionSet{};
     if (!URHO3D_CHECK_OPENXR(xrCreateActionSet(instance, &createInfo, &actionSet)))
