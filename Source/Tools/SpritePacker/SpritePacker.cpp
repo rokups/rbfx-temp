@@ -43,6 +43,8 @@ public:
     int y{};
     int offsetX{};
     int offsetY{};
+    int trimX{};
+    int trimY{};
     int width{};
     int height{};
     int frameWidth{};
@@ -239,16 +241,20 @@ void Run(ea::vector<ea::string>& arguments)
         {
             packerInfo->frameWidth = imageWidth;
             packerInfo->frameHeight = imageHeight;
+            packerInfo->offsetX = -trimOffsetX;
+            packerInfo->offsetY = -trimOffsetY;
         }
         else if (frameWidth || frameHeight)
         {
             packerInfo->frameWidth = frameWidth;
             packerInfo->frameHeight = frameHeight;
+            packerInfo->offsetX = (imageWidth - packerInfo->frameWidth) / 2;
+            packerInfo->offsetY = (imageHeight - packerInfo->frameHeight) / 2;
         }
         packerInfo->width = adjustedWidth;
         packerInfo->height = adjustedHeight;
-        packerInfo->offsetX -= trimOffsetX;
-        packerInfo->offsetY -= trimOffsetY;
+        packerInfo->trimX = trimOffsetX;
+        packerInfo->trimY = trimOffsetY;
         packerInfos.push_back(packerInfo);
     }
 
@@ -339,6 +345,9 @@ void Run(ea::vector<ea::string>& arguments)
         {
             subTexture.SetInt("frameWidth", packerInfo->frameWidth);
             subTexture.SetInt("frameHeight", packerInfo->frameHeight);
+            // SpriteSheet2D reads the offset from frameX and frameY
+            subTexture.SetInt("frameX", packerInfo->offsetX);
+            subTexture.SetInt("frameY", packerInfo->offsetY);
             subTexture.SetInt("offsetX", packerInfo->offsetX);
             subTexture.SetInt("offsetY", packerInfo->offsetY);
         }
@@ -354,7 +363,7 @@ void Run(ea::vector<ea::string>& arguments)
         {
             for (int x = 0; x < packerInfo->width; ++x)
             {
-                unsigned color = image.GetPixelInt(x - packerInfo->offsetX, y - packerInfo->offsetY);
+                unsigned color = image.GetPixelInt(x + packerInfo->trimX, y + packerInfo->trimY);
                 spriteSheetImage.SetPixelInt(
                     packerInfo->x + offsetX + x,
                     packerInfo->y + offsetY + y, color);
