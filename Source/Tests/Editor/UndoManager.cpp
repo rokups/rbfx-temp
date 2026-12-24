@@ -8,6 +8,7 @@
 #include <Editor/Core/UndoManager.h>
 
 #include <Urho3D/Graphics/AnimatedModel.h>
+#include <Urho3D/Graphics/Light.h>
 #include <Urho3D/Scene/Scene.h>
 
 TEST_CASE("Undo does not merge edits of different attributes")
@@ -220,4 +221,114 @@ TEST_CASE("Undo history drops the oldest actions")
         ++numSteps;
     CHECK(numSteps == 500);
     CHECK(action->numUndo_ == 1);
+}
+
+namespace
+{
+
+/// Return the hierarchy, the transforms and the components of the node as text.
+ea::string Dump(const Node* node)
+{
+    ea::string result = Format("{}:{}:{}[", node->GetID(), node->GetName(), node->GetPosition().ToString());
+    for (const Component* component : node->GetComponents())
+        result += Format("{}:{} ", component->GetID(), component->GetTypeName());
+    for (const Node* child : node->GetChildren())
+        result += Dump(child);
+    return result + "]";
+}
+
+} // namespace
+
+TEST_CASE("Undo and redo restore each state of the scene")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto undoManager = MakeShared<UndoManager>(context);
+    auto scene = MakeShared<Scene>(context);
+    Node* a = scene->CreateChild("A");
+    Node* b = scene->CreateChild("B");
+    a->CreateComponent<StaticModel>();
+
+    StringVector states{Dump(scene)};
+    const auto push = [&](EditorAction* action)
+    {
+        undoManager->NewFrame();
+        undoManager->PushAction(SharedPtr<EditorAction>(action));
+        states.push_back(Dump(scene));
+    };
+
+    Node* c = b->CreateChild("C");
+    push(new CreateRemoveNodeAction(c, false));
+
+    const unsigned oldIndex = a->GetIndexInParent();
+    scene->ReorderChild(a, oldIndex + 1);
+    push(new ReorderNodeAction(a, oldIndex, oldIndex + 1));
+
+    auto* component = a->CreateComponent<AnimatedModel>();
+    push(new CreateRemoveComponentAction(component, false));
+
+    a->ReorderComponent(component, 0);
+    push(new ReorderComponentAction(component, 1, 0));
+
+    auto reparentAction = new ReparentNodeAction(c, a);
+    c->SetParent(a);
+    push(reparentAction);
+
+    const Transform oldTransform = a->GetTransform();
+    a->SetPosition(Vector3::ONE);
+    push(new ChangeNodeTransformAction(a, oldTransform));
+
+    auto removeAction = new CreateRemoveNodeAction(a, true);
+    a->Remove();
+    push(removeAction);
+
+    for (unsigned pass = 0; pass < 2; ++pass)
+    {
+        for (unsigned i = states.size() - 1; i > 0; --i)
+        {
+            REQUIRE(undoManager->Undo());
+            CHECK(Dump(scene) == states[i - 1]);
+        }
+        CHECK_FALSE(undoManager->Undo());
+
+        for (unsigned i = 1; i < states.size(); ++i)
+        {
+            REQUIRE(undoManager->Redo());
+            CHECK(Dump(scene) == states[i]);
+        }
+        CHECK_FALSE(undoManager->Redo());
+    }
+}
+
+TEST_CASE("Undo merges the transforms of one frame")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto undoManager = MakeShared<UndoManager>(context);
+    auto scene = MakeShared<Scene>(context);
+    Node* a = scene->CreateChild("A");
+    Node* b = scene->CreateChild("B");
+
+    const auto move = [&](Node* node, const Vector3& position)
+    {
+        const Transform oldTransform = node->GetTransform();
+        node->SetPosition(position);
+        undoManager->PushAction(MakeShared<ChangeNodeTransformAction>(node, oldTransform));
+    };
+    move(a, Vector3::ONE);
+    move(b, Vector3::ONE);
+    move(a, Vector3::UP);
+
+    REQUIRE(undoManager->Undo());
+    CHECK(a->GetPosition() == Vector3::ZERO);
+    CHECK(b->GetPosition() == Vector3::ZERO);
+    CHECK_FALSE(undoManager->CanUndo());
+
+    REQUIRE(undoManager->Redo());
+    CHECK(a->GetPosition() == Vector3::UP);
+    CHECK(b->GetPosition() == Vector3::ONE);
+
+    // A new action removes the redo history
+    REQUIRE(undoManager->Undo());
+    undoManager->NewFrame();
+    move(b, Vector3::RIGHT);
+    CHECK_FALSE(undoManager->CanRedo());
 }
