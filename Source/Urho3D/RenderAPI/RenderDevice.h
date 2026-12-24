@@ -167,7 +167,8 @@ private:
     void ReleaseDefaultObjects();
 
     void InvalidateGLESContext();
-    bool RestoreGLESContext();
+    /// Adopt the new context, or create one if it is null.
+    bool RestoreGLESContext(void* newContext = nullptr);
 
     void InvalidateVulkanContext();
     bool RestoreVulkanContext();

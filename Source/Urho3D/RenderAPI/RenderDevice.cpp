@@ -1304,10 +1304,14 @@ bool RenderDevice::Restore()
     }
     else if (deviceSettings_.backend_ == RenderBackend::OpenGL)
     {
-        if (!SDL_GL_GetCurrentContext())
+        // If the context is lost, SDL has already created a new one and made it current
+        SDL_GLContext currentContext = SDL_GL_GetCurrentContext();
+        if (!currentContext || currentContext != glContext_.get())
         {
+            // Do not delete the objects of the lost context in the new one
+            SDL_GL_MakeCurrent(window_.get(), nullptr);
             InvalidateGLESContext();
-            return RestoreGLESContext();
+            return RestoreGLESContext(currentContext);
         }
         return true;
     }
@@ -1375,10 +1379,18 @@ void RenderDevice::InvalidateGLESContext()
 #endif
 }
 
-bool RenderDevice::RestoreGLESContext()
+bool RenderDevice::RestoreGLESContext(void* newContext)
 {
 #if URHO3D_PLATFORM_ANDROID && GLES_SUPPORTED
-    glContext_ = CreateGLContext(window_.get());
+    if (newContext)
+    {
+        auto glContext = static_cast<SDL_GLContext>(newContext);
+        glContext_ = ea::shared_ptr<void>(glContext, SDL_GL_DestroyContext);
+        if (!SDL_GL_MakeCurrent(window_.get(), glContext))
+            glContext_ = nullptr;
+    }
+    else
+        glContext_ = CreateGLContext(window_.get());
     if (!glContext_)
     {
         URHO3D_LOGERROR("Could not restore OpenGL context: {}", SDL_GetError());

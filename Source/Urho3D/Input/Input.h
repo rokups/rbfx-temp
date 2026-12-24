@@ -395,8 +395,8 @@ public:
 private:
     /// Initialize when screen mode initially set.
     void Initialize();
-    /// Open a joystick and return its ID. Return -1 if no joystick.
-    SDL_JoystickID OpenJoystick(unsigned index);
+    /// Open a joystick if it is not open and return its ID. Return -1 if no joystick.
+    SDL_JoystickID OpenJoystick(SDL_JoystickID joystickID);
     /// Setup internal joystick structures.
     void ResetJoysticks();
     /// Prepare input state for application gaining input focus.
@@ -488,8 +488,10 @@ private:
     IntVector2 lastMousePosition_;
     /// Last mouse position before being set to not visible.
     IntVector2 lastVisibleMousePosition_;
-    /// Mouse movement since last frame.
+    /// Mouse movement since last frame in backbuffer coordinates.
     IntVector2 mouseMove_;
+    /// Part of the mouse movement that is less than one pixel and is not reported yet.
+    Vector2 mouseMoveFraction_;
     /// Mouse wheel movement since last frame.
     int mouseMoveWheel_;
     /// Input coordinate scaling. Non-unity when window and backbuffer have different sizes (e.g. Retina display).
@@ -524,8 +526,6 @@ private:
     bool focusedThisFrame_;
     /// Next mouse move suppress flag.
     bool suppressNextMouseMove_;
-    /// Whether mouse move is accumulated in backbuffer scale or not (when using events directly).
-    bool mouseMoveScaled_;
     /// Initialized flag.
     bool initialized_;
     /// Flag indicating that input subsystem is reporting events.

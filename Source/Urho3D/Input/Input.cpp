@@ -35,6 +35,7 @@
 
 
 #include <SDL3/SDL.h>
+#include <SDL_gesture/SDL_gesture.h>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/html5.h>
@@ -53,6 +54,12 @@ namespace Urho3D
 {
 
 const int SCREEN_JOYSTICK_START_ID = 0x40000000;
+#if defined(__ANDROID__) || defined(IOS)
+const SDL_JoystickID ACCELEROMETER_JOYSTICK_ID = SCREEN_JOYSTICK_START_ID - 1;
+#endif
+/// SDL does not permit a touch device with ID 0.
+const SDL_TouchID EMULATED_TOUCH_ID = 0x7fffffff;
+const SDL_TouchID ALL_TOUCH_DEVICES = static_cast<SDL_TouchID>(-1);
 const ea::string VAR_BUTTON_KEY_BINDING("VAR_BUTTON_KEY_BINDING");
 const ea::string VAR_BUTTON_MOUSE_BUTTON_BINDING("VAR_BUTTON_MOUSE_BUTTON_BINDING");
 const ea::string VAR_LAST_KEYSYM("VAR_LAST_KEYSYM");
@@ -68,6 +75,58 @@ Key ConvertSDLKeyCode(int keySym, int scanCode)
     else
         return (Key)SDL_tolower(keySym);
 }
+
+static bool HasTouchDevices()
+{
+    int count = 0;
+    SDL_free(SDL_GetTouchDevices(&count));
+    return count > 0;
+}
+
+/// Same rule as in SDL 2: the option is on by default.
+static bool IsAccelerometerJoystickEnabled()
+{
+    const char* hint = SDL_GetHint("SDL_ACCELEROMETER_AS_JOYSTICK");
+    return !hint || ea::string_view("0") != hint;
+}
+
+#if defined(__ANDROID__) || defined(IOS)
+/// Convert accelerometer sensor data to the axes of the SDL 2 accelerometer joystick.
+static Vector3 GetAccelerometerAxes(const float* data, SDL_Window* window)
+{
+    const Vector3 accel = Vector3{data[0], data[1], data[2]} / SDL_STANDARD_GRAVITY;
+#ifdef IOS
+    // SDL 3 inverts the CoreMotion data. SDL 2 maps 5 g to the full axis range.
+    return Vector3{-accel.x_, accel.y_, -accel.z_} / 5.0f;
+#else
+    const auto quarterTurns = [](SDL_DisplayOrientation orientation)
+    {
+        switch (orientation)
+        {
+        case SDL_ORIENTATION_LANDSCAPE: return 1;
+        case SDL_ORIENTATION_PORTRAIT_FLIPPED: return 2;
+        case SDL_ORIENTATION_LANDSCAPE_FLIPPED: return 3;
+        default: return 0;
+        }
+    };
+
+    // The sensor uses the natural orientation of the device
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+    const int rotation = quarterTurns(SDL_GetCurrentDisplayOrientation(display))
+        - quarterTurns(SDL_GetNaturalDisplayOrientation(display));
+
+    Vector2 screen{accel.x_, accel.y_};
+    switch ((rotation + 4) % 4)
+    {
+    case 1: screen = {-accel.y_, accel.x_}; break;
+    case 2: screen = {-accel.x_, -accel.y_}; break;
+    case 3: screen = {accel.y_, -accel.x_}; break;
+    default: break;
+    }
+    return Vector3{-screen.x_, screen.y_, accel.z_};
+#endif
+}
+#endif
 
 UIElement* TouchState::GetTouchedElement()
 {
@@ -104,7 +163,7 @@ public:
     static EM_BOOL HandleMouseJump(int eventType, const EmscriptenMouseEvent * mouseEvent, void* userData);
 
     /// Static callback method to handle SDL events.
-    static int HandleSDLEvents(void* userData, SDL_Event* event);
+    static bool SDLCALL HandleSDLEvents(void* userData, SDL_Event* event);
 
     /// Send request to user to gain pointer lock. This requires a user-browser interaction on the first call.
     void RequestPointerLock(MouseMode mode, bool suppressEvent = false);
@@ -260,32 +319,32 @@ EM_BOOL EmscriptenInput::HandleMouseJump(int eventType, const EmscriptenMouseEve
     return EM_FALSE;
 }
 
-int EmscriptenInput::HandleSDLEvents(void* userData, SDL_Event* event)
+bool SDLCALL EmscriptenInput::HandleSDLEvents(void* userData, SDL_Event* event)
 {
     auto* const inputInst = (Input*)userData;
 
     inputInst->HandleSDLEvent(event);
 
-    return 0;
+    return true;
 }
 
 #endif
 
 #if defined(_WIN32) && defined(DESKTOP)
 // On Windows repaint while the window is actively being resized.
-int Win32_ResizingEventWatcher(void* data, SDL_Event* event)
+bool SDLCALL Win32_ResizingEventWatcher(void* data, SDL_Event* event)
 {
     // In some cases engine may run in a different thread than one which processes windows messages.
     // Screen repainging is not possible in such cases.
     if (!Thread::IsMainThread())
-        return 0;
+        return true;
 
-    if (event->type == SDL_WINDOWEVENT && event->window.event == SDL_EVENT_WINDOW_RESIZED)
+    if (event->type == SDL_EVENT_WINDOW_RESIZED)
     {
         SDL_Window* win = SDL_GetWindowFromID(event->window.windowID);
         if (win == (SDL_Window*)data)
         {
-            if (auto* ctx = (Context*)SDL_GetWindowData(win, "URHO3D_CONTEXT"))
+            if (auto* ctx = (Context*)SDL_GetPointerProperty(SDL_GetWindowProperties(win), "URHO3D_CONTEXT", nullptr))
             {
                 if (auto* graphics = ctx->GetSubsystem<Graphics>())
                 {
@@ -302,7 +361,7 @@ int Win32_ResizingEventWatcher(void* data, SDL_Event* event)
             }
         }
     }
-    return 0;
+    return true;
 }
 #endif
 
@@ -374,13 +433,23 @@ Input::Input(Context* context) :
     minimized_(false),
     focusedThisFrame_(false),
     suppressNextMouseMove_(false),
-    mouseMoveScaled_(false),
     initialized_(false),
     mouseMove_(0,0)
 {
     OnRawInput.Subscribe(this, RawInputPriority::SDLRawInput, &Input::OnSDLRawInput);
 
-    context_->RequireSDL(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD);
+    // These flight sticks are not in the list of SDL
+    SDL_SetHint(SDL_HINT_JOYSTICK_FLIGHTSTICK_DEVICES, "0x044f/0xb108,0x11c0/0x5603");
+
+    unsigned sdlFlags = SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD;
+#if defined(__ANDROID__) || defined(IOS)
+    if (IsAccelerometerJoystickEnabled())
+        sdlFlags |= SDL_INIT_SENSOR;
+#endif
+    context_->RequireSDL(sdlFlags);
+
+    if (Gesture_Init() != 0)
+        URHO3D_LOGERROR("Could not initialize gestures: {}", SDL_GetError());
 
     for (int i = 0; i < TOUCHID_MAX; i++)
         availableTouchIDs_.push_back(i);
@@ -395,6 +464,12 @@ Input::Input(Context* context) :
     // Prevent mouse events from being registered as synthetic touch events and vice versa
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    // SDL 3 makes both mouse and touch events for a pen. Keep only the type that SDL 2 made.
+#if defined(__ANDROID__) || defined(IOS)
+    SDL_SetHint(SDL_HINT_PEN_MOUSE_EVENTS, "0");
+#else
+    SDL_SetHint(SDL_HINT_PEN_TOUCH_EVENTS, "0");
+#endif
 
 #if defined(__EMSCRIPTEN__)
     emscriptenInput_ = ea::make_unique<EmscriptenInput>(this);
@@ -406,6 +481,7 @@ Input::Input(Context* context) :
 
 Input::~Input()
 {
+    Gesture_Quit();
     if (!context_.Expired())
         context_->ReleaseSDL();
 }
@@ -461,12 +537,12 @@ void Input::Update()
     // Handle mouse mode MM_WRAP
     if (mouseVisible_ && mouseMode_ == MM_WRAP)
     {
-        IntVector2 globalPosition;
+        Vector2 globalPosition;
         SDL_GetGlobalMouseState(&globalPosition.x_, &globalPosition.y_);
 
         // SetMousePosition utilizes backbuffer coordinate system, scale now from window coordinates
         const IntVector2 backbufferSize = GetBackbufferSize();
-        IntVector2 backbufferPosition = SystemToBackbuffer(globalPosition - GetGlobalWindowPosition());
+        IntVector2 backbufferPosition = SystemToBackbuffer(VectorFloorToInt(globalPosition) - GetGlobalWindowPosition());
 
         const int buffer = 5;
         const int width = backbufferSize.x_ - buffer * 2;
@@ -516,7 +592,6 @@ void Input::Update()
     {
         const IntVector2 mousePosition = GetMousePosition();
         mouseMove_ = mousePosition - lastMousePosition_;
-        mouseMoveScaled_ = true; // Already in backbuffer scale, since GetMousePosition() operates in that
 
 #ifndef __EMSCRIPTEN__
         if (graphics_->GetExternalWindow())
@@ -605,7 +680,7 @@ void Input::SetMouseVisible(bool enable, bool suppressEvent)
                 if (mouseMode_ == MM_ABSOLUTE && !emscriptenPointerLock_)
                     emscriptenInput_->RequestPointerLock(MM_ABSOLUTE, suppressEvent);
 #endif
-                SDL_ShowCursor(false);
+                SDL_HideCursor();
                 mouseVisible_ = false;
             }
             else if (mouseMode_ != MM_RELATIVE)
@@ -641,7 +716,7 @@ void Input::SetMouseVisible(bool enable, bool suppressEvent)
                 if (mouseMode_ == MM_ABSOLUTE && emscriptenPointerLock_)
                     emscriptenInput_->ExitPointerLock(suppressEvent);
 #endif
-                SDL_ShowCursor(true);
+                SDL_ShowCursor();
                 mouseVisible_ = true;
             }
         }
@@ -687,7 +762,7 @@ void Input::SetMouseVisibleEmscripten(bool enable, bool suppressEvent)
             if (enable)
             {
                 mouseVisible_ = true;
-                SDL_ShowCursor(true);
+                SDL_ShowCursor();
                 emscriptenInput_->ExitPointerLock(suppressEvent);
             }
             else
@@ -695,7 +770,7 @@ void Input::SetMouseVisibleEmscripten(bool enable, bool suppressEvent)
                 if (emscriptenPointerLock_)
                 {
                     mouseVisible_ = false;
-                    SDL_ShowCursor(false);
+                    SDL_HideCursor();
                 }
                 else
                     emscriptenInput_->RequestPointerLock(MM_ABSOLUTE, suppressEvent);
@@ -704,7 +779,10 @@ void Input::SetMouseVisibleEmscripten(bool enable, bool suppressEvent)
         else
         {
             mouseVisible_ = enable;
-            SDL_ShowCursor(enable ? true : false);
+            if (enable)
+                SDL_ShowCursor();
+            else
+                SDL_HideCursor();
         }
     }
 
@@ -837,18 +915,18 @@ void Input::SetMouseModeAbsolute(bool enable)
 {
     SDL_Window* const window = graphics_->GetWindow();
 
-    SDL_SetWindowGrab(window, enable);
+    SDL_SetWindowMouseGrab(window, enable);
 }
 
 void Input::SetMouseModeRelative(bool enable)
 {
     SDL_Window* const window = graphics_->GetWindow();
 
-    int result = SDL_SetRelativeMouseMode(enable);
-    sdlMouseRelative_ = enable && (result == 0);
+    const bool success = SDL_SetWindowRelativeMouseMode(window, enable);
+    sdlMouseRelative_ = enable && success;
 
-    if (result == -1)
-        SDL_SetWindowGrab(window, enable);
+    if (!success)
+        SDL_SetWindowMouseGrab(window, enable);
 }
 #endif
 
@@ -883,7 +961,7 @@ void Input::SetMouseMode(MouseMode mode, bool suppressEvent)
                 ResetMouseVisible();
             }
             else if (previousMode == MM_WRAP)
-                SDL_SetWindowGrab(window, false);
+                SDL_SetWindowMouseGrab(window, false);
 
             // Handle changing to new mode
             if (mode == MM_ABSOLUTE)
@@ -899,7 +977,7 @@ void Input::SetMouseMode(MouseMode mode, bool suppressEvent)
             else if (mode == MM_WRAP)
             {
                 SetMouseGrabbed(true, suppressEvent);
-                SDL_SetWindowGrab(window, true);
+                SDL_SetWindowMouseGrab(window, true);
             }
 
             if (mode != MM_WRAP)
@@ -1186,12 +1264,13 @@ void Input::SetScreenJoystickVisible(SDL_JoystickID id, bool enable)
 
 void Input::SetScreenKeyboardVisible(bool enable)
 {
-    if (enable != !!SDL_TextInputActive())
+    SDL_Window* window = graphics_ ? graphics_->GetWindow() : nullptr;
+    if (window && enable != SDL_TextInputActive(window))
     {
         if (enable)
-            SDL_StartTextInput();
+            SDL_StartTextInput(window);
         else
-            SDL_StopTextInput();
+            SDL_StopTextInput(window);
     }
 }
 
@@ -1207,8 +1286,8 @@ void Input::SetTouchEmulation(bool enable)
                 SetMouseVisible(true);
 
             // Add a virtual touch device the first time we are enabling emulated touch
-            if (!SDL_GetNumTouchDevices())
-                SDL_AddTouch(0, SDL_TOUCH_DEVICE_INDIRECT_RELATIVE, "Emulated Touch");
+            if (!HasTouchDevices())
+                SDL_AddTouch(EMULATED_TOUCH_ID, SDL_TOUCH_DEVICE_INDIRECT_RELATIVE, "Emulated Touch");
         }
         else
             ResetTouches();
@@ -1221,75 +1300,73 @@ void Input::SetTouchEmulation(bool enable)
 bool Input::RecordGesture()
 {
     // If have no touch devices, fail
-    if (!SDL_GetNumTouchDevices())
+    if (!HasTouchDevices())
     {
         URHO3D_LOGERROR("Can not record gesture: no touch devices");
         return false;
     }
 
-    return SDL_RecordGesture(-1) != 0;
+    return Gesture_RecordGesture(ALL_TOUCH_DEVICES) != 0;
 }
 
 bool Input::SaveGestures(Serializer& dest)
 {
     RWOpsWrapper<Serializer> wrapper(dest);
-    return SDL_SaveAllDollarTemplates(wrapper.GetRWOps()) != 0;
+    return Gesture_SaveAllDollarTemplates(wrapper.GetRWOps()) != 0;
 }
 
 bool Input::SaveGesture(Serializer& dest, unsigned gestureID)
 {
     RWOpsWrapper<Serializer> wrapper(dest);
-    return SDL_SaveDollarTemplate(gestureID, wrapper.GetRWOps()) != 0;
+    return Gesture_SaveDollarTemplate(gestureID, wrapper.GetRWOps()) != 0;
 }
 
 unsigned Input::LoadGestures(Deserializer& source)
 {
     // If have no touch devices, fail
-    if (!SDL_GetNumTouchDevices())
+    if (!HasTouchDevices())
     {
         URHO3D_LOGERROR("Can not load gestures: no touch devices");
         return 0;
     }
 
     RWOpsWrapper<Deserializer> wrapper(source);
-    return (unsigned)SDL_LoadDollarTemplates(-1, wrapper.GetRWOps());
+    return (unsigned)Gesture_LoadDollarTemplates(ALL_TOUCH_DEVICES, wrapper.GetRWOps());
 }
 
 
 bool Input::RemoveGesture(unsigned gestureID)
 {
-#ifdef __EMSCRIPTEN__
-    return false;
-#else
-    return SDL_RemoveDollarTemplate(gestureID) != 0;
-#endif
+    return Gesture_RemoveDollarTemplate(gestureID) != 0;
 }
 
 void Input::RemoveAllGestures()
 {
-#ifndef __EMSCRIPTEN__
-    SDL_RemoveAllDollarTemplates();
-#endif
+    Gesture_RemoveAllDollarTemplates();
 }
 
-SDL_JoystickID Input::OpenJoystick(unsigned index)
+SDL_JoystickID Input::OpenJoystick(SDL_JoystickID joystickID)
 {
-    SDL_Joystick* joystick = SDL_OpenJoystick(index);
+    // SDL also sends the "added" event for joysticks that are connected at startup
+    const JoystickState* openedState = GetJoystick(joystickID);
+    if (openedState && openedState->joystick_)
+        return joystickID;
+
+    SDL_Joystick* joystick = SDL_OpenJoystick(joystickID);
     if (!joystick)
     {
-        URHO3D_LOGERRORF("Cannot open joystick #%d", index);
+        URHO3D_LOGERROR("Cannot open joystick #{}: {}", joystickID, SDL_GetError());
         return -1;
     }
 
     // Create joystick state for the new joystick
-    int joystickID = SDL_GetJoystickID(joystick);
     JoystickState& state = joysticks_[joystickID];
     state.joystick_ = joystick;
-    state.type_ = static_cast<JoystickDeviceType>(SDL_JoystickGetDeviceType(index));
+    state.type_ = static_cast<JoystickDeviceType>(SDL_GetJoystickType(joystick));
     state.joystickID_ = joystickID;
     state.name_ = SDL_GetJoystickName(joystick);
-    if (SDL_IsGamepad(index))
-        state.controller_ = SDL_OpenGamepad(index);
+    if (SDL_IsGamepad(joystickID))
+        state.controller_ = SDL_OpenGamepad(joystickID);
 
     auto numButtons = (unsigned)SDL_GetNumJoystickButtons(joystick);
     auto numAxes = (unsigned)SDL_GetNumJoystickAxes(joystick);
@@ -1316,7 +1393,7 @@ Key Input::GetKeyFromName(const ea::string& name)
 
 Key Input::GetKeyFromScancode(Scancode scancode)
 {
-    return (Key)SDL_GetKeyFromScancode((SDL_Scancode)scancode);
+    return (Key)SDL_GetKeyFromScancode((SDL_Scancode)scancode, SDL_KMOD_NONE, false);
 }
 
 ea::string Input::GetKeyName(Key key)
@@ -1326,7 +1403,7 @@ ea::string Input::GetKeyName(Key key)
 
 Scancode Input::GetScancodeFromKey(Key key)
 {
-    return (Scancode)SDL_GetScancodeFromKey(key);
+    return (Scancode)SDL_GetScancodeFromKey(key, nullptr);
 }
 
 Scancode Input::GetScancodeFromName(const ea::string& name)
@@ -1437,15 +1514,15 @@ IntVector2 Input::GetMousePosition() const
 
     if (explicitWindowRect_)
     {
-        IntVector2 globalPosition;
+        Vector2 globalPosition;
         SDL_GetGlobalMouseState(&globalPosition.x_, &globalPosition.y_);
-        return SystemToBackbuffer(globalPosition - explicitWindowRect_->Min());
+        return SystemToBackbuffer(VectorFloorToInt(globalPosition) - explicitWindowRect_->Min());
     }
     else
     {
-        IntVector2 localPosition;
+        Vector2 localPosition;
         SDL_GetMouseState(&localPosition.x_, &localPosition.y_);
-        return SystemToBackbuffer(localPosition);
+        return SystemToBackbuffer(VectorFloorToInt(localPosition));
     }
 }
 
@@ -1459,7 +1536,7 @@ Vector2 Input::GetRelativeMousePosition() const
 IntVector2 Input::GetMouseMove() const
 {
     if (!suppressNextMouseMove_)
-        return mouseMoveScaled_ ? mouseMove_ : SystemToBackbuffer(mouseMove_);
+        return mouseMove_;
     else
         return IntVector2::ZERO;
 }
@@ -1520,8 +1597,7 @@ JoystickState* Input::GetJoystickByName(const ea::string& name)
 SDL_JoystickID Input::FindAccelerometerJoystickId() const
 {
     // Check if "accelerometer as joystick" option enabled in SDL (it is ON by default)
-    const auto accelerometerAsJoystick = SDL_GetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK);
-    if (!accelerometerAsJoystick || ea::string_view("0") != accelerometerAsJoystick)
+    if (IsAccelerometerJoystickEnabled())
     {
         // Find and ignore virtual joystick id.
         // SDL defines a virtual joystick as having 3 axis and no buttons or hats.
@@ -1556,7 +1632,8 @@ bool Input::GetScreenKeyboardSupport() const
 
 bool Input::IsScreenKeyboardVisible() const
 {
-    return SDL_TextInputActive();
+    SDL_Window* window = graphics_ ? graphics_->GetWindow() : nullptr;
+    return window && SDL_TextInputActive(window);
 }
 
 bool Input::IsMouseLocked() const
@@ -1596,6 +1673,10 @@ void Input::Initialize()
     ResetJoysticks();
     ResetState();
 
+    // SDL 3 does not start the text input by default. Keep it off if it opens a screen keyboard.
+    if (!SDL_HasScreenKeyboardSupport())
+        SDL_StartTextInput(graphics_->GetWindow());
+
     SubscribeToEvent(E_BEGINFRAME, URHO3D_HANDLER(Input, HandleBeginFrame));
 #ifdef __EMSCRIPTEN__
     SubscribeToEvent(E_ENDFRAME, URHO3D_HANDLER(Input, HandleEndFrame));
@@ -1605,7 +1686,7 @@ void Input::Initialize()
     // Register callback for resizing in order to repaint.
     if (SDL_Window* window = graphics_->GetWindow())
     {
-        SDL_SetWindowData(window, "URHO3D_CONTEXT", GetContext());
+        SDL_SetPointerProperty(SDL_GetWindowProperties(window), "URHO3D_CONTEXT", GetContext());
         SDL_AddEventWatch(Win32_ResizingEventWatcher, window);
     }
 #endif
@@ -1618,9 +1699,32 @@ void Input::ResetJoysticks()
     joysticks_.clear();
 
     // Open each detected joystick automatically on startup
-    auto size = static_cast<unsigned>(SDL_NumJoysticks());
-    for (unsigned i = 0; i < size; ++i)
-        OpenJoystick(i);
+    int numJoysticks = 0;
+    SDL_JoystickID* joystickIDs = SDL_GetJoysticks(&numJoysticks);
+    for (int i = 0; i < numJoysticks; ++i)
+        OpenJoystick(joystickIDs[i]);
+    SDL_free(joystickIDs);
+
+#if defined(__ANDROID__) || defined(IOS)
+    // SDL 3 does not report the accelerometer as a joystick, so do it here
+    if (IsAccelerometerJoystickEnabled())
+    {
+        int numSensors = 0;
+        SDL_SensorID* sensorIDs = SDL_GetSensors(&numSensors);
+        for (int i = 0; i < numSensors; ++i)
+        {
+            if (SDL_GetSensorTypeForID(sensorIDs[i]) == SDL_SENSOR_ACCEL && SDL_OpenSensor(sensorIDs[i]))
+            {
+                JoystickState& state = joysticks_[ACCELEROMETER_JOYSTICK_ID];
+                state.joystickID_ = ACCELEROMETER_JOYSTICK_ID;
+                state.name_ = "Accelerometer";
+                state.Initialize(0, 3, 0);
+                break;
+            }
+        }
+        SDL_free(sensorIDs);
+    }
+#endif
 }
 
 void Input::ResetInputAccumulation()
@@ -1665,7 +1769,7 @@ void Input::GainFocus()
 
     // Re-establish mouse cursor hiding as necessary
     if (!mouseVisible_)
-        SDL_ShowCursor(false);
+        SDL_HideCursor();
 
     SendInputFocusEvent();
 }
@@ -1678,7 +1782,7 @@ void Input::LoseFocus()
     focusedThisFrame_ = false;
 
     // Show the mouse cursor when inactive
-    SDL_ShowCursor(true);
+    SDL_ShowCursor();
 
     // Change mouse mode -- removing any cursor grabs, etc.
 #ifndef __EMSCRIPTEN__
@@ -1984,10 +2088,11 @@ void Input::HandleSDLEvent(void* sdlEvent)
         case SDL_EVENT_GAMEPAD_REMAPPED:
         case SDL_EVENT_FINGER_DOWN:
         case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
         case SDL_EVENT_FINGER_MOTION:
-        case SDL_DOLLARGESTURE:
-        case SDL_DOLLARRECORD:
-        case SDL_MULTIGESTURE:
+        case GESTURE_DOLLARGESTURE:
+        case GESTURE_DOLLARRECORD:
+        case GESTURE_MULTIGESTURE:
         case SDL_EVENT_CLIPBOARD_UPDATE:
         case SDL_EVENT_DROP_FILE:
         case SDL_EVENT_DROP_TEXT:
@@ -2001,7 +2106,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
     }
 
     // While not having input focus, skip key/mouse/touch/joystick events, except for the "click to focus" mechanism
-    if (!inputFocus_ && evt.type >= SDL_EVENT_KEY_DOWN && evt.type <= SDL_MULTIGESTURE)
+    if (!inputFocus_ && evt.type >= SDL_EVENT_KEY_DOWN && evt.type <= GESTURE_MULTIGESTURE)
     {
 #ifdef REQUIRE_CLICK_TO_FOCUS
         // Require the click to be at least 1 pixel inside the window to disregard clicks in the title bar
@@ -2026,11 +2131,11 @@ void Input::HandleSDLEvent(void* sdlEvent)
     switch (evt.type)
     {
     case SDL_EVENT_KEY_DOWN:
-        SetKey(ConvertSDLKeyCode(evt.key.keysym.sym, evt.key.keysym.scancode), (Scancode)evt.key.keysym.scancode, true);
+        SetKey(ConvertSDLKeyCode(evt.key.key, evt.key.scancode), (Scancode)evt.key.scancode, true);
         break;
 
     case SDL_EVENT_KEY_UP:
-        SetKey(ConvertSDLKeyCode(evt.key.keysym.sym, evt.key.keysym.scancode), (Scancode)evt.key.keysym.scancode, false);
+        SetKey(ConvertSDLKeyCode(evt.key.key, evt.key.scancode), (Scancode)evt.key.scancode, false);
         break;
 
     case SDL_EVENT_TEXT_INPUT:
@@ -2065,10 +2170,10 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             const Vector2 relativePosition = GetRelativeMousePosition();
 
-            SDL_Event event;
+            SDL_Event event{};
             event.type = SDL_EVENT_FINGER_DOWN;
-            event.tfinger.touchId = 0;
-            event.tfinger.fingerId = evt.button.button - 1;
+            event.tfinger.touchID = EMULATED_TOUCH_ID;
+            event.tfinger.fingerID = evt.button.button - 1;
             event.tfinger.pressure = 1.0f;
             event.tfinger.x = relativePosition.x_;
             event.tfinger.y = relativePosition.y_;
@@ -2088,10 +2193,10 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             const Vector2 relativePosition = GetRelativeMousePosition();
 
-            SDL_Event event;
+            SDL_Event event{};
             event.type = SDL_EVENT_FINGER_UP;
-            event.tfinger.touchId = 0;
-            event.tfinger.fingerId = evt.button.button - 1;
+            event.tfinger.touchID = EMULATED_TOUCH_ID;
+            event.tfinger.fingerID = evt.button.button - 1;
             event.tfinger.pressure = 0.0f;
             event.tfinger.x = relativePosition.x_;
             event.tfinger.y = relativePosition.y_;
@@ -2116,10 +2221,11 @@ void Input::HandleSDLEvent(void* sdlEvent)
             }
 #endif
 
-            // Accumulate without scaling for accuracy, needs to be scaled to backbuffer coordinates when asked
-            mouseMove_.x_ += evt.motion.xrel;
-            mouseMove_.y_ += evt.motion.yrel;
-            mouseMoveScaled_ = false;
+            // Report whole backbuffer pixels and keep the fraction, so slow motion is not lost
+            mouseMoveFraction_ += Vector2{evt.motion.xrel, evt.motion.yrel} * systemToBackbufferScale_;
+            const IntVector2 delta{static_cast<int>(mouseMoveFraction_.x_), static_cast<int>(mouseMoveFraction_.y_)};
+            mouseMoveFraction_ -= delta.ToVector2();
+            mouseMove_ += delta;
 
             if (!suppressNextMouseMove_)
             {
@@ -2130,14 +2236,13 @@ void Input::HandleSDLEvent(void* sdlEvent)
                 IntVector2 windowPosition{};
                 if (currentWindow)
                     SDL_GetWindowPosition(currentWindow, &windowPosition.x_, &windowPosition.y_);
-                const IntVector2 localPosition = windowPosition + IntVector2{evt.motion.x, evt.motion.y} - GetGlobalWindowPosition();
+                const Vector2 localPosition = Vector2{evt.motion.x, evt.motion.y} + (windowPosition - GetGlobalWindowPosition()).ToVector2();
 
                 VariantMap& eventData = GetEventDataMap();
                 eventData[P_X] = (int)(localPosition.x_ * systemToBackbufferScale_.x_);
                 eventData[P_Y] = (int)(localPosition.y_ * systemToBackbufferScale_.y_);
-                // The "on-the-fly" motion data needs to be scaled now, though this may reduce accuracy
-                eventData[P_DX] = (int)(evt.motion.xrel * systemToBackbufferScale_.x_);
-                eventData[P_DY] = (int)(evt.motion.yrel * systemToBackbufferScale_.y_);
+                eventData[P_DX] = delta.x_;
+                eventData[P_DY] = delta.y_;
                 eventData[P_BUTTONS] = (unsigned)mouseButtonDown_;
                 eventData[P_QUALIFIERS] = (unsigned)GetQualifiers();
                 SendEvent(E_MOUSEMOVE, eventData);
@@ -2149,10 +2254,10 @@ void Input::HandleSDLEvent(void* sdlEvent)
             const IntVector2 backbufferSize = GetBackbufferSize();
             const Vector2 relativePosition = GetRelativeMousePosition();
 
-            SDL_Event event;
+            SDL_Event event{};
             event.type = SDL_EVENT_FINGER_MOTION;
-            event.tfinger.touchId = 0;
-            event.tfinger.fingerId = 0;
+            event.tfinger.touchID = EMULATED_TOUCH_ID;
+            event.tfinger.fingerID = 0;
             event.tfinger.pressure = 1.0f;
             event.tfinger.x = relativePosition.x_;
             event.tfinger.y = relativePosition.y_;
@@ -2164,13 +2269,13 @@ void Input::HandleSDLEvent(void* sdlEvent)
 
     case SDL_EVENT_MOUSE_WHEEL:
         if (!touchEmulation_)
-            SetMouseWheel(evt.wheel.y);
+            SetMouseWheel(evt.wheel.integer_y);
         break;
 
     case SDL_EVENT_FINGER_DOWN:
-        if (evt.tfinger.touchId != SDL_TOUCH_MOUSEID)
+        if (evt.tfinger.touchID != SDL_TOUCH_MOUSEID)
         {
-            int touchID = GetTouchIndexFromID(evt.tfinger.fingerId & 0x7ffffffu);
+            int touchID = GetTouchIndexFromID(evt.tfinger.fingerID & 0x7ffffffu);
             TouchState& state = touches_[touchID];
             state.touchID_ = touchID;
             state.lastPosition_ = state.position_ = IntVector2((int)(evt.tfinger.x * graphics_->GetWidth()),
@@ -2194,9 +2299,10 @@ void Input::HandleSDLEvent(void* sdlEvent)
         break;
 
     case SDL_EVENT_FINGER_UP:
-        if (evt.tfinger.touchId != SDL_TOUCH_MOUSEID)
+    case SDL_EVENT_FINGER_CANCELED:
+        if (evt.tfinger.touchID != SDL_TOUCH_MOUSEID)
         {
-            int touchID = GetTouchIndexFromID(evt.tfinger.fingerId & 0x7ffffffu);
+            int touchID = GetTouchIndexFromID(evt.tfinger.fingerID & 0x7ffffffu);
             TouchState& state = touches_[touchID];
 
             using namespace TouchEnd;
@@ -2210,16 +2316,16 @@ void Input::HandleSDLEvent(void* sdlEvent)
             SendEvent(E_TOUCHEND, eventData);
 
             // Add touch index back to list of available touch Ids
-            PushTouchIndex(evt.tfinger.fingerId & 0x7ffffffu);
+            PushTouchIndex(evt.tfinger.fingerID & 0x7ffffffu);
 
             touches_.erase(touchID);
         }
         break;
 
     case SDL_EVENT_FINGER_MOTION:
-        if (evt.tfinger.touchId != SDL_TOUCH_MOUSEID)
+        if (evt.tfinger.touchID != SDL_TOUCH_MOUSEID)
         {
-            int touchID = GetTouchIndexFromID(evt.tfinger.fingerId & 0x7ffffffu);
+            int touchID = GetTouchIndexFromID(evt.tfinger.fingerID & 0x7ffffffu);
             // We don't want this event to create a new touches_ event if it doesn't exist (touchEmulation)
             if (touchEmulation_ && !touches_.contains(touchID))
                 break;
@@ -2247,40 +2353,46 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_DOLLARRECORD:
+    case GESTURE_DOLLARRECORD:
         {
             using namespace GestureRecorded;
 
+            const auto& gesture = reinterpret_cast<const Gesture_DollarGestureEvent&>(evt);
+
             VariantMap& eventData = GetEventDataMap();
-            eventData[P_GESTUREID] = (int)evt.dgesture.gestureId;
+            eventData[P_GESTUREID] = (int)gesture.gestureId;
             SendEvent(E_GESTURERECORDED, eventData);
         }
         break;
 
-    case SDL_DOLLARGESTURE:
+    case GESTURE_DOLLARGESTURE:
         {
             using namespace GestureInput;
 
+            const auto& gesture = reinterpret_cast<const Gesture_DollarGestureEvent&>(evt);
+
             VariantMap& eventData = GetEventDataMap();
-            eventData[P_GESTUREID] = (int)evt.dgesture.gestureId;
-            eventData[P_CENTERX] = (int)(evt.dgesture.x * graphics_->GetWidth());
-            eventData[P_CENTERY] = (int)(evt.dgesture.y * graphics_->GetHeight());
-            eventData[P_NUMFINGERS] = (int)evt.dgesture.numFingers;
-            eventData[P_ERROR] = evt.dgesture.error;
+            eventData[P_GESTUREID] = (int)gesture.gestureId;
+            eventData[P_CENTERX] = (int)(gesture.x * graphics_->GetWidth());
+            eventData[P_CENTERY] = (int)(gesture.y * graphics_->GetHeight());
+            eventData[P_NUMFINGERS] = (int)gesture.numFingers;
+            eventData[P_ERROR] = gesture.error;
             SendEvent(E_GESTUREINPUT, eventData);
         }
         break;
 
-    case SDL_MULTIGESTURE:
+    case GESTURE_MULTIGESTURE:
         {
             using namespace MultiGesture;
 
+            const auto& gesture = reinterpret_cast<const Gesture_MultiGestureEvent&>(evt);
+
             VariantMap& eventData = GetEventDataMap();
-            eventData[P_CENTERX] = (int)(evt.mgesture.x * graphics_->GetWidth());
-            eventData[P_CENTERY] = (int)(evt.mgesture.y * graphics_->GetHeight());
-            eventData[P_NUMFINGERS] = (int)evt.mgesture.numFingers;
-            eventData[P_DTHETA] = M_RADTODEG * evt.mgesture.dTheta;
-            eventData[P_DDIST] = evt.mgesture.dDist;
+            eventData[P_CENTERX] = (int)(gesture.x * graphics_->GetWidth());
+            eventData[P_CENTERY] = (int)(gesture.y * graphics_->GetHeight());
+            eventData[P_NUMFINGERS] = (int)gesture.numFingers;
+            eventData[P_DTHETA] = M_RADTODEG * gesture.dTheta;
+            eventData[P_DDIST] = gesture.dDist;
             SendEvent(E_MULTIGESTURE, eventData);
         }
         break;
@@ -2289,7 +2401,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             using namespace JoystickConnected;
 
-            SDL_JoystickID joystickID = OpenJoystick((unsigned)evt.jdevice.which);
+            SDL_JoystickID joystickID = OpenJoystick(evt.jdevice.which);
 
             VariantMap& eventData = GetEventDataMap();
             eventData[P_JOYSTICKID] = joystickID;
@@ -2411,8 +2523,8 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             using namespace JoystickButtonDown;
 
-            unsigned button = evt.cbutton.button;
-            SDL_JoystickID joystickID = evt.cbutton.which;
+            unsigned button = evt.gbutton.button;
+            SDL_JoystickID joystickID = evt.gbutton.which;
             JoystickState& state = joysticks_[joystickID];
 
             VariantMap& eventData = GetEventDataMap();
@@ -2432,8 +2544,8 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             using namespace JoystickButtonUp;
 
-            unsigned button = evt.cbutton.button;
-            SDL_JoystickID joystickID = evt.cbutton.which;
+            unsigned button = evt.gbutton.button;
+            SDL_JoystickID joystickID = evt.gbutton.which;
             JoystickState& state = joysticks_[joystickID];
 
             VariantMap& eventData = GetEventDataMap();
@@ -2452,65 +2564,84 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             using namespace JoystickAxisMove;
 
-            SDL_JoystickID joystickID = evt.caxis.which;
+            SDL_JoystickID joystickID = evt.gaxis.which;
             JoystickState& state = joysticks_[joystickID];
 
             VariantMap& eventData = GetEventDataMap();
             eventData[P_JOYSTICKID] = joystickID;
-            eventData[P_AXIS] = evt.caxis.axis;
-            eventData[P_POSITION] = Clamp(static_cast<float>(evt.caxis.value) / 32767.0f, -1.0f, 1.0f);
+            eventData[P_AXIS] = evt.gaxis.axis;
+            eventData[P_POSITION] = Clamp(static_cast<float>(evt.gaxis.value) / 32767.0f, -1.0f, 1.0f);
 
-            if (evt.caxis.axis < state.axes_.size())
+            if (evt.gaxis.axis < state.axes_.size())
             {
-                state.axes_[evt.caxis.axis] = eventData[P_POSITION].GetFloat();
-                state.validAxis_[evt.caxis.axis] = true;
+                state.axes_[evt.gaxis.axis] = eventData[P_POSITION].GetFloat();
+                state.validAxis_[evt.gaxis.axis] = true;
                 SendEvent(E_JOYSTICKAXISMOVE, eventData);
             }
         }
         break;
 
-    case SDL_WINDOWEVENT:
-        {
-            switch (evt.window.event)
-            {
-            case SDL_EVENT_WINDOW_MINIMIZED:
-                minimized_ = true;
-                SendInputFocusEvent();
-                break;
+    case SDL_EVENT_WINDOW_MINIMIZED:
+        minimized_ = true;
+        SendInputFocusEvent();
+        break;
 
-            case SDL_EVENT_WINDOW_MAXIMIZED:
-            case SDL_EVENT_WINDOW_RESTORED:
+    case SDL_EVENT_WINDOW_MAXIMIZED:
+    case SDL_EVENT_WINDOW_RESTORED:
 #if defined(IOS) || defined(TVOS) || defined (__ANDROID__)
-                // On iOS/tvOS we never lose the GL context, but may have done GPU object changes that could not be applied yet. Apply them now
-                // On Android the old GL context may be lost already, restore GPU objects to the new GL context
-                if (graphics_)
-                    graphics_->Restore();
+        // On iOS/tvOS we never lose the GL context, but may have done GPU object changes that could not be applied yet. Apply them now
+        // On Android the old GL context may be lost already, restore GPU objects to the new GL context
+        if (graphics_)
+            graphics_->Restore();
 #endif
-                minimized_ = false;
-                SendInputFocusEvent();
-                break;
+        minimized_ = false;
+        SendInputFocusEvent();
+        break;
 
-            case SDL_EVENT_WINDOW_RESIZED:
-                if (graphics_)
-                    graphics_->OnWindowResized();
-                break;
-            case SDL_EVENT_WINDOW_MOVED:
-                if (graphics_)
-                    graphics_->OnWindowMoved();
-                break;
+#ifdef __ANDROID__
+    case SDL_EVENT_RENDER_DEVICE_RESET:
+        // SDL replaced the lost GL context with a new one
+        if (graphics_)
+            graphics_->Restore();
+        break;
+#endif
 
-            default: break;
+    case SDL_EVENT_WINDOW_RESIZED:
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        if (graphics_)
+            graphics_->OnWindowResized();
+        break;
+
+    case SDL_EVENT_WINDOW_MOVED:
+        if (graphics_)
+            graphics_->OnWindowMoved();
+        break;
+
+#if defined(__ANDROID__) || defined(IOS)
+    case SDL_EVENT_SENSOR_UPDATE:
+        if (joysticks_.contains(ACCELEROMETER_JOYSTICK_ID)
+            && SDL_GetSensorType(SDL_GetSensorFromID(evt.sensor.which)) == SDL_SENSOR_ACCEL)
+        {
+            const Vector3 axes = GetAccelerometerAxes(evt.sensor.data, graphics_->GetWindow());
+            for (int i = 0; i < 3; ++i)
+            {
+                SDL_Event event{};
+                event.type = SDL_EVENT_JOYSTICK_AXIS_MOTION;
+                event.jaxis.which = ACCELEROMETER_JOYSTICK_ID;
+                event.jaxis.axis = static_cast<Uint8>(i);
+                event.jaxis.value = static_cast<Sint16>(Clamp(axes.Data()[i], -1.0f, 1.0f) * 32767.0f);
+                HandleSDLEvent(&event);
             }
         }
         break;
+#endif
 
     case SDL_EVENT_DROP_FILE:
         {
             using namespace DropFile;
 
             VariantMap& eventData = GetEventDataMap();
-            eventData[P_FILENAME] = GetInternalPath(ea::string(evt.drop.file));
-            SDL_free(evt.drop.file);
+            eventData[P_FILENAME] = GetInternalPath(ea::string(evt.drop.data));
 
             SendEvent(E_DROPFILE, eventData);
         }
@@ -2518,7 +2649,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
 
     case SDL_EVENT_AUDIO_DEVICE_ADDED:
         {
-            if (evt.adevice.iscapture == false)
+            if (!evt.adevice.recording)
             {
                 auto audio = GetSubsystem<Audio>();
                 if (audio && audio->IsInitialized())
@@ -2529,10 +2660,9 @@ void Input::HandleSDLEvent(void* sdlEvent)
 
     case SDL_EVENT_AUDIO_DEVICE_REMOVED:
         {
-            if (evt.adevice.iscapture)
+            // The output uses the default device, and SDL moves it to a different device if necessary
+            if (evt.adevice.recording)
                 GetSubsystem<Audio>()->CloseMicrophoneForLoss(evt.adevice.which);
-            else
-                GetSubsystem<Audio>()->Close();
         }
         break;
 
@@ -2552,7 +2682,10 @@ void Input::HandleScreenMode(StringHash eventType, VariantMap& eventData)
     // Re-enable cursor clipping, and re-center the cursor (if needed) to the new screen size, so that there is no erroneous
     // mouse move event. Also get new window ID if it changed
     SDL_Window* window = graphics_->GetWindow();
+    const unsigned oldWindowID = windowID_;
     windowID_ = SDL_GetWindowID(window);
+    if (windowID_ != oldWindowID && !SDL_HasScreenKeyboardSupport())
+        SDL_StartTextInput(window);
 
     // Resize screen joysticks to new screen size
     for (auto i = joysticks_.begin(); i != joysticks_.end(); ++i)
@@ -2609,7 +2742,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
     Variant variant = element->GetVar(VAR_SCREEN_JOYSTICK_ID);
     if (variant.IsEmpty())
         return;
-    SDL_JoystickID joystickID = variant.GetInt();
+    SDL_JoystickID joystickID = variant.GetUInt();
 
     if (eventType == E_TOUCHEND)
         state.touchedElement_.Reset();
@@ -2617,7 +2750,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
         state.touchedElement_ = element;
 
     // Prepare a fake SDL event
-    SDL_Event evt;
+    SDL_Event evt{};
 
     const ea::string& name = element->GetName();
     if (name.starts_with("Button"))
@@ -2632,6 +2765,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
         {
             evt.type = eventType == E_TOUCHBEGIN ? SDL_EVENT_JOYSTICK_BUTTON_DOWN : SDL_EVENT_JOYSTICK_BUTTON_UP;
             evt.jbutton.which = joystickID;
+            evt.jbutton.down = eventType == E_TOUCHBEGIN;
             evt.jbutton.button = (Uint8)ToUInt(name.substr(6));
         }
         else
@@ -2639,8 +2773,9 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
             if (!keyBindingVar.IsEmpty())
             {
                 evt.type = eventType == E_TOUCHBEGIN ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-                evt.key.keysym.sym = ToLower(keyBindingVar.GetInt());
-                evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
+                evt.key.down = eventType == E_TOUCHBEGIN;
+                evt.key.key = ToLower(keyBindingVar.GetInt());
+                evt.key.scancode = SDL_SCANCODE_UNKNOWN;
             }
             if (!mouseButtonBindingVar.IsEmpty())
             {
@@ -2649,9 +2784,10 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
                 bool oldTouchEmulation = touchEmulation_;
                 touchEmulation_ = false;
 
-                SDL_Event mouseEvent;
+                SDL_Event mouseEvent{};
                 mouseEvent.type = eventType == E_TOUCHBEGIN ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
                 mouseEvent.button.button = (Uint8)mouseButtonBindingVar.GetInt();
+                mouseEvent.button.down = eventType == E_TOUCHBEGIN;
                 HandleSDLEvent(&mouseEvent);
 
                 touchEmulation_ = oldTouchEmulation;
@@ -2664,7 +2800,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
         if (keyBindingVar.IsEmpty())
         {
             evt.type = SDL_EVENT_JOYSTICK_HAT_MOTION;
-            evt.jaxis.which = joystickID;
+            evt.jhat.which = joystickID;
             evt.jhat.hat = (Uint8)ToUInt(name.substr(3));
             evt.jhat.value = HAT_CENTER;
             if (eventType != E_TOUCHEND)
@@ -2688,9 +2824,9 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
             if (eventType == E_TOUCHEND)
             {
                 evt.type = SDL_EVENT_KEY_UP;
-                evt.key.keysym.sym = element->GetVar(VAR_LAST_KEYSYM).GetInt();
-                evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
-                if (!evt.key.keysym.sym)
+                evt.key.key = element->GetVar(VAR_LAST_KEYSYM).GetInt();
+                evt.key.scancode = SDL_SCANCODE_UNKNOWN;
+                if (!evt.key.key)
                     return;
 
                 element->SetVar(VAR_LAST_KEYSYM, 0);
@@ -2698,36 +2834,37 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
             else
             {
                 evt.type = SDL_EVENT_KEY_DOWN;
+                evt.key.down = true;
                 IntVector2 relPosition = position - element->GetScreenPosition() - element->GetSize() / 2;
                 if (relPosition.y_ < 0 && Abs(relPosition.x_ * 3 / 2) < Abs(relPosition.y_))
-                    evt.key.keysym.sym = keyBinding.left_;      // The integers are encoded in WSAD order to l-t-r-b
+                    evt.key.key = keyBinding.left_;      // The integers are encoded in WSAD order to l-t-r-b
                 else if (relPosition.y_ > 0 && Abs(relPosition.x_ * 3 / 2) < Abs(relPosition.y_))
-                    evt.key.keysym.sym = keyBinding.top_;
+                    evt.key.key = keyBinding.top_;
                 else if (relPosition.x_ < 0 && Abs(relPosition.y_ * 3 / 2) < Abs(relPosition.x_))
-                    evt.key.keysym.sym = keyBinding.right_;
+                    evt.key.key = keyBinding.right_;
                 else if (relPosition.x_ > 0 && Abs(relPosition.y_ * 3 / 2) < Abs(relPosition.x_))
-                    evt.key.keysym.sym = keyBinding.bottom_;
+                    evt.key.key = keyBinding.bottom_;
                 else
                     return;
 
-                if (eventType == E_TOUCHMOVE && evt.key.keysym.sym != element->GetVar(VAR_LAST_KEYSYM).GetInt())
+                if (eventType == E_TOUCHMOVE && evt.key.key != element->GetVar(VAR_LAST_KEYSYM).GetInt())
                 {
                     // Dragging past the directional boundary will cause an additional key up event for previous key symbol
-                    SDL_Event keyEvent;
+                    SDL_Event keyEvent{};
                     keyEvent.type = SDL_EVENT_KEY_UP;
-                    keyEvent.key.keysym.sym = element->GetVar(VAR_LAST_KEYSYM).GetInt();
-                    if (keyEvent.key.keysym.sym)
+                    keyEvent.key.key = element->GetVar(VAR_LAST_KEYSYM).GetInt();
+                    if (keyEvent.key.key)
                     {
-                        keyEvent.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
+                        keyEvent.key.scancode = SDL_SCANCODE_UNKNOWN;
                         HandleSDLEvent(&keyEvent);
                     }
 
                     element->SetVar(VAR_LAST_KEYSYM, 0);
                 }
 
-                evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
+                evt.key.scancode = SDL_SCANCODE_UNKNOWN;
 
-                element->SetVar(VAR_LAST_KEYSYM, evt.key.keysym.sym);
+                element->SetVar(VAR_LAST_KEYSYM, evt.key.key);
             }
         }
     }
