@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/UI/Cursor.h>
 #include <Urho3D/UI/UIEvents.h>
 #include <Urho3D/Input/Input.h>
 #include <Urho3D/Input/InputEvents.h>
@@ -72,4 +73,52 @@ TEST_CASE("UI converts touch positions with the root element")
     SendTouch(context, E_TOUCHEND, 0, {510, 10});
 
     CHECK(numClicks == 1);
+}
+
+namespace
+{
+
+/// UI with a software cursor, which gives the position of mouse events in headless mode.
+SharedPtr<UI> CreateMouseUI(Context* context)
+{
+    auto ui = MakeShared<UI>(context);
+    ui->GetRoot()->SetSize(1024, 768);
+    ui->SetCursor(MakeShared<Cursor>(context));
+    return ui;
+}
+
+void SendMouse(UI* ui, StringHash eventType, const IntVector2& pos, MouseButtonFlags buttons)
+{
+    // A locked mouse moves the cursor by the delta only, so place the cursor directly
+    ui->GetCursor()->SetPosition(pos);
+
+    using namespace MouseMove;
+    VariantMap data;
+    data[P_X] = pos.x_;
+    data[P_Y] = pos.y_;
+    data[P_BUTTONS] = static_cast<unsigned>(buttons);
+    data[MouseButtonDown::P_BUTTON] = static_cast<unsigned>(MOUSEB_LEFT);
+    ui->GetContext()->GetSubsystem<Input>()->SendEvent(eventType, data);
+}
+
+} // namespace
+
+TEST_CASE("UI ends the drag of a hidden element once")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto ui = CreateMouseUI(context);
+    UIElement* element = ui->GetRoot()->CreateChild<UIElement>();
+    element->SetSize(100, 100);
+    element->SetEnabled(true);
+    unsigned numDragEnds = 0;
+    ui->SubscribeToEvent(element, E_DRAGEND, [&] { ++numDragEnds; });
+
+    SendMouse(ui, E_MOUSEMOVE, {10, 10}, MOUSEB_NONE);
+    SendMouse(ui, E_MOUSEBUTTONDOWN, {10, 10}, MOUSEB_LEFT);
+    SendMouse(ui, E_MOUSEMOVE, {60, 60}, MOUSEB_LEFT);
+    element->SetVisible(false);
+    SendMouse(ui, E_MOUSEMOVE, {70, 70}, MOUSEB_LEFT);
+    SendMouse(ui, E_MOUSEMOVE, {80, 80}, MOUSEB_LEFT);
+
+    CHECK(numDragEnds == 1);
 }

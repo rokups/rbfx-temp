@@ -1550,18 +1550,20 @@ void UI::ProcessMove(const IntVector2& windowCursorPos, const IntVector2& cursor
                     }
                 }
 
-                if (!dragData->dragBeginPending)
+                if (dragElement && !dragData->dragBeginPending)
                 {
                     dragElement->OnDragMove(dragElement->ScreenToElement(sendPos), sendPos, cursorDeltaPos, buttons, qualifiers,
                         cursor);
                     SendDragOrHoverEvent(E_DRAGMOVE, dragElement, sendPos, cursorDeltaPos, dragData);
                 }
             }
-            else
+            else if (!dragData->dragBeginPending)
             {
+                // A pending drag stays in the map, so the element still gets the click end
                 dragElement->OnDragEnd(dragElement->ScreenToElement(sendPos), sendPos, dragData->dragButtons, buttons, cursor);
                 SendDragOrHoverEvent(E_DRAGEND, dragElement, sendPos, IntVector2::ZERO, dragData);
-                dragElement.Reset();
+                i = DragElementErase(i);
+                continue;
             }
 
             ++i;
