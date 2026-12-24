@@ -1104,3 +1104,22 @@ TEST_CASE("Particle effect reports a failed save")
     MemoryBuffer smallBuffer(data, sizeof(data));
     CHECK_FALSE(effect->Save(smallBuffer));
 }
+
+TEST_CASE("Particle emission starts from zero after a reset")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", "", "");
+    const auto scene = MakeShared<Scene>(context);
+    auto layer = CreateEmitter(scene, effect)->GetLayer(0);
+    layer->EmitNewParticles(0.75f);
+    layer->Reset();
+    layer->EmitNewParticles(0.75f);
+    CHECK(layer->GetNumActiveParticles() == 0);
+
+    // A negative count does not block the next emission.
+    layer->Reset();
+    layer->EmitNewParticles(-10.0f);
+    layer->EmitNewParticles(1.0f);
+    CHECK(layer->GetNumActiveParticles() == 1);
+}

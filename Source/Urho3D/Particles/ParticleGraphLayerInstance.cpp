@@ -111,6 +111,9 @@ void ParticleGraphLayerInstance::RemoveAllParticles()
 bool ParticleGraphLayerInstance::EmitNewParticles(float numParticles)
 {
     ReapplyInvalidatedLayer();
+    if (numParticles <= 0.0f)
+        return true;
+
     emitCounterReminder_ += numParticles;
 
     if (emitCounterReminder_ < 1.0f)
@@ -198,6 +201,7 @@ void ParticleGraphLayerInstance::Reset()
         node->Reset();
     RemoveAllParticles();
     time_ = 0.0f;
+    emitCounterReminder_ = 0.0f;
 }
 
 void ParticleGraphLayerInstance::UpdateDrawables()
