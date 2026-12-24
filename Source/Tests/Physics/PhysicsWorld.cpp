@@ -165,3 +165,19 @@ TEST_CASE("Collision events of a compound shape")
     // Both boxes touch the floor with 3 points each. One manifold alone has 3.
     CHECK(events.maxContacts_ == 6);
 }
+
+TEST_CASE("Collision handler can remove or disable a body")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = CreatePhysicsScene(context);
+    auto first = CreateBox(scene, {0.0f, 0.55f, 0.0f});
+    auto second = CreateBox(scene, {5.0f, 0.55f, 0.0f});
+    EventCounter events(scene);
+
+    events.SubscribeToEvent(first->GetNode(), E_NODECOLLISIONSTART, [&](VariantMap&) { first->GetNode()->Remove(); });
+    events.SubscribeToEvent(second->GetNode(), E_NODECOLLISIONSTART, [&](VariantMap&) { second->SetEnabled(false); });
+
+    Step(scene, 30);
+    CHECK(events.start_ == 2);
+    CHECK_FALSE(second->IsEnabled());
+}

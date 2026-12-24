@@ -999,20 +999,14 @@ void PhysicsWorld::PostStep(float timeStep)
     GetScene()->SendEvent(E_PHYSICSPOSTSTEP, eventData);
 }
 
-/// Write the contacts of a body pair, with the normals as the first or the second body sees them.
-static void WriteContacts(VectorBuffer& dest, const ManifoldPair& pair, bool secondBody)
+void PhysicsWorld::WriteContacts(VectorBuffer& dest, const CollisionPair& pair, bool secondBody)
 {
-    for (const auto& [manifold, flipped] : pair.manifolds_)
+    for (const CollisionContact& contact : pair.contacts_)
     {
-        for (int j = 0; j < manifold->getNumContacts(); ++j)
-        {
-            const btManifoldPoint& point = manifold->getContactPoint(j);
-            const Vector3 normal = ToVector3(point.m_normalWorldOnB);
-            dest.WriteVector3(ToVector3(point.m_positionWorldOnB));
-            dest.WriteVector3(flipped != secondBody ? -normal : normal);
-            dest.WriteFloat(point.m_distance1);
-            dest.WriteFloat(point.m_appliedImpulse);
-        }
+        dest.WriteVector3(contact.position_);
+        dest.WriteVector3(secondBody ? -contact.normal_ : contact.normal_);
+        dest.WriteFloat(contact.distance_);
+        dest.WriteFloat(contact.impulse_);
     }
 }
 
@@ -1058,12 +1052,19 @@ void PhysicsWorld::SendCollisionEvents()
             WeakPtr<RigidBody> bodyWeakA(bodyA);
             WeakPtr<RigidBody> bodyWeakB(bodyB);
 
-            // First only store the collision pair as weak pointers and the manifold pointer, so user code can safely destroy
-            // objects during collision event handling
+            // Store weak pointers and copies of the contacts, so user code can safely destroy objects during
+            // collision event handling
             const bool flipped = !(bodyA < bodyB);
             const auto bodyPair =
                 flipped ? ea::make_pair(bodyWeakB, bodyWeakA) : ea::make_pair(bodyWeakA, bodyWeakB);
-            currentCollisions_[bodyPair].manifolds_.emplace_back(contactManifold, flipped);
+            auto& contacts = currentCollisions_[bodyPair].contacts_;
+            for (int j = 0; j < contactManifold->getNumContacts(); ++j)
+            {
+                const btManifoldPoint& point = contactManifold->getContactPoint(j);
+                const Vector3 normal = ToVector3(point.m_normalWorldOnB);
+                contacts.push_back({ToVector3(point.m_positionWorldOnB), flipped ? -normal : normal,
+                    point.m_distance1, point.m_appliedImpulse});
+            }
         }
 
         for (auto i = currentCollisions_.begin();

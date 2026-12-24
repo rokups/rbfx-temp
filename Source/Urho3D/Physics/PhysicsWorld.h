@@ -79,8 +79,6 @@ struct ManifoldPair
     btPersistentManifold* manifold_;
     /// Manifold with the body pointers flipped.
     btPersistentManifold* flippedManifold_;
-    /// All manifolds of the pair, each with a flag for the flipped order of the bodies. A compound shape has several.
-    ea::vector<ea::pair<btPersistentManifold*, bool>> manifolds_;
 };
 
 /// Custom overrides of physics internals. To use overrides, must be set before the physics component is created.
@@ -324,10 +322,28 @@ private:
     ea::vector<CollisionShape*> collisionShapes_;
     /// Constraints in the world.
     ea::vector<Constraint*> constraints_;
+    /// Contact point of a pair of bodies.
+    struct CollisionContact
+    {
+        Vector3 position_;
+        /// Normal as the first body of the pair sees it.
+        Vector3 normal_;
+        float distance_;
+        float impulse_;
+    };
+    /// State of a pair of bodies that touch.
+    struct CollisionPair
+    {
+        /// Copied before the first event. An event handler can release the manifolds.
+        ea::vector<CollisionContact> contacts_;
+    };
+    /// Write the contacts of a pair, with the normals as the first or the second body sees them.
+    static void WriteContacts(VectorBuffer& dest, const CollisionPair& pair, bool secondBody);
+
     /// Collision pairs on this frame.
-    ea::unordered_map<ea::pair<WeakPtr<RigidBody>, WeakPtr<RigidBody> >, ManifoldPair> currentCollisions_;
+    ea::unordered_map<ea::pair<WeakPtr<RigidBody>, WeakPtr<RigidBody> >, CollisionPair> currentCollisions_;
     /// Collision pairs on the previous frame. Used to check if a collision is "new." Manifolds are not guaranteed to exist anymore.
-    ea::unordered_map<ea::pair<WeakPtr<RigidBody>, WeakPtr<RigidBody> >, ManifoldPair> previousCollisions_;
+    ea::unordered_map<ea::pair<WeakPtr<RigidBody>, WeakPtr<RigidBody> >, CollisionPair> previousCollisions_;
     /// Delayed (parented) world transform assignments.
     ea::unordered_map<RigidBody*, DelayedWorldTransform> delayedWorldTransforms_;
     /// Cache for trimesh geometry data by model and LOD level.
