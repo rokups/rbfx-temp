@@ -732,7 +732,7 @@ void Text::ValidateSelection()
     {
         if (selectionStart_ >= textLength)
             selectionStart_ = textLength - 1;
-        if (selectionStart_ + selectionLength_ > textLength)
+        if (selectionLength_ > textLength - selectionStart_)
             selectionLength_ = textLength - selectionStart_;
     }
     else

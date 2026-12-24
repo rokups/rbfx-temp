@@ -27,3 +27,15 @@ TEST_CASE("Text width agrees with the character positions of a subpixel font")
 
     ui->SetFontHintLevel(hintLevel);
 }
+
+TEST_CASE("Text selection with the default length goes to the end of the text")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto text = MakeShared<Text>(context);
+    text->SetText("abcdefgh");
+
+    text->SetSelection(5);
+
+    CHECK(text->GetSelectionStart() == 5);
+    CHECK(text->GetSelectionLength() == 3);
+}
