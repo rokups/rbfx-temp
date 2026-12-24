@@ -62,7 +62,7 @@ public:
     void SetPosition(Vector2 pos);
     Vector2 GetSize() const;
     void SetSize(Vector2 size);
-    void SetAutoSize(bool enable) { autoSize_ = enable; }
+    void SetAutoSize(bool enable);
     bool GetAutoSize() const { return autoSize_; }
     /// @}
 

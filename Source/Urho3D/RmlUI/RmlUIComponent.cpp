@@ -98,7 +98,7 @@ void RmlUIComponent::RegisterObject(Context* context)
     URHO3D_ATTRIBUTE("Use Normalized Coordinates", bool, useNormalized_, false, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Position", GetPosition, SetPosition, Vector2, Vector2::ZERO, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Size", GetSize, SetSize, Vector2, Vector2::ZERO, AM_DEFAULT);
-    URHO3D_ATTRIBUTE("Auto Size", bool, autoSize_, true, AM_DEFAULT);
+    URHO3D_ACCESSOR_ATTRIBUTE("Auto Size", GetAutoSize, SetAutoSize, bool, true, AM_DEFAULT);
     // clang-format on
 }
 
@@ -319,7 +319,8 @@ void RmlUIComponent::CloseInternal()
     ui->OnUpdated.Unsubscribe(this);
 
     position_ = GetPosition();
-    size_ = GetSize();
+    if (!autoSize_)
+        size_ = GetSize();
 
     OnDocumentPreUnload();
     document_->Close();
@@ -394,15 +395,18 @@ Vector2 RmlUIComponent::GetSize() const
     return size;
 }
 
+void RmlUIComponent::SetAutoSize(bool enable)
+{
+    autoSize_ = enable;
+    // "Size" loads before "Auto Size", so apply it here
+    SetSize(size_);
+}
+
 void RmlUIComponent::SetSize(Vector2 size)
 {
-    if (document_ == nullptr)
-    {
-        size_ = size;
-        return;
-    }
+    size_ = size;
 
-    if (size == Vector2::ZERO || autoSize_)
+    if (document_ == nullptr || size == Vector2::ZERO || autoSize_)
         return;
 
     if (useNormalized_)
@@ -435,7 +439,8 @@ void RmlUIComponent::OnUICanvasResized(const RmlCanvasResizedArgs& args)
     size.y_ = 1.0f / static_cast<float>(args.oldSize_.y_) * size.y_;
 
     SetPosition(pos);
-    SetSize(size);
+    if (!autoSize_)
+        SetSize(size);
 }
 
 void RmlUIComponent::OnDocumentReloaded(const RmlDocumentReloadedArgs& args)
