@@ -38,6 +38,10 @@ public:
                 {
                     result[i] = vel[i] * (Urho3D::Lerp(speed, limitVal, t) / speed);
                 }
+                else
+                {
+                    result[i] = vel[i];
+                }
             }
         }
     }

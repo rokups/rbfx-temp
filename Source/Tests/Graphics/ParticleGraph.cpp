@@ -619,3 +619,26 @@ TEST_CASE("Expire and Destroy remove one particle one time")
     emitter->Tick(0.1f);
     CHECK(layer->GetNumActiveParticles() == 2);
 }
+
+TEST_CASE("LimitVelocity writes the velocity of each particle")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", "", GetAttributeNode(1, "vel", "Vector3") + R"(
+        <node id="2" name="LimitVelocity"><properties><property name="Dampen" type="Float" value="0.5" /></properties>
+            <in><pin name="velocity" type="Vector3" node="1" pin="vel" /><pin name="limit" type="Float" value="2" /></in>
+            <out><pin name="out" type="Vector3" /></out></node>
+        <node id="3" name="SetAttribute"><in><pin name="" type="Vector3" node="2" pin="out" /></in>
+            <out><pin name="out" type="Vector3" /></out></node>)");
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    auto layer = emitter->GetLayer(0);
+
+    layer->EmitNewParticles(2);
+    GetValues<Vector3>(layer, "vel")[0] = {1.0f, 0.0f, 0.0f};
+    GetValues<Vector3>(layer, "vel")[1] = {10.0f, 0.0f, 0.0f};
+    emitter->Tick(0.05f);
+    const auto result = GetValues<Vector3>(layer, "out");
+    CHECK(result[0].Equals({1.0f, 0.0f, 0.0f}));
+    CHECK(result[1].Equals({6.0f, 0.0f, 0.0f}));
+}
