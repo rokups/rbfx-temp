@@ -1142,3 +1142,37 @@ TEST_CASE("Callbacks can change the actions during the update")
         actionManager->Update(0.1f);
     }
 }
+
+TEST_CASE("A finished action does not delay the next action")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto node = MakeShared<Node>(context);
+
+    ActionBuilder(context).DelayTime(1.0f).Run(actionManager, node);
+    ActionBuilder(context).DelayTime(1.0f).Run(actionManager, node);
+    ActionBuilder(context).MoveBy(10.0f, Vector3(10, 0, 0)).Run(actionManager, node);
+    actionManager->Update(0.0f);
+    actionManager->Update(5.0f);
+    CHECK(actionManager->GetNumActions(node) == 1);
+    CHECK(node->GetPosition().Equals(Vector3(5, 0, 0)));
+
+    // A callback cancels an action that is before the current one, and one that is after it.
+    const auto callback = MakeShared<ActionCallback>(context);
+    actionManager->CancelAllActions();
+    node->SetPosition(Vector3::ZERO);
+    auto* before = ActionBuilder(context).DelayTime(10.0f).Run(actionManager, node);
+    ActionBuilder(context).DelayTime(1.0f).Then(callback->MakeAction()).Run(actionManager, node);
+    auto* after = ActionBuilder(context).DelayTime(10.0f).Run(actionManager, node);
+    ActionBuilder(context).MoveBy(10.0f, Vector3(10, 0, 0)).Run(actionManager, node);
+    callback->function_ = [&](Object*)
+    {
+        actionManager->CancelAction(before);
+        actionManager->CancelAction(after);
+    };
+    actionManager->Update(0.0f);
+    actionManager->Update(5.0f);
+    CHECK(callback->calls_ == 1);
+    CHECK(actionManager->GetNumActions(node) == 1);
+    CHECK(node->GetPosition().Equals(Vector3(5, 0, 0)));
+}

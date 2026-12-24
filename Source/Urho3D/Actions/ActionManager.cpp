@@ -252,8 +252,14 @@ void ActionManager::CancelAction(ActionState* actionState)
     if (targetIt != targets_.end())
     {
         HashElement& element = targetIt->second;
-        ea::erase_if(
-            element.ActionStates, [&](const SharedPtr<ActionState>& state) { return state.Get() == actionState; });
+        const auto stateIt = ea::find(element.ActionStates.begin(), element.ActionStates.end(), actionState);
+        if (stateIt == element.ActionStates.end())
+            return;
+
+        // Do not skip the next action if Update() iterates this target now.
+        if (stateIt - element.ActionStates.begin() <= element.ActionIndex)
+            --element.ActionIndex;
+        element.ActionStates.erase(stateIt);
     }
 }
 
