@@ -115,6 +115,7 @@ void ActionDemo::CreateUI()
             .DelayTime(2.0f)
             .JumpBy(-offset)
             .Build());
+    pos += step;
     AddElement(pos, ActionBuilder(context_).RemoveSelf().DelayTime(1.0f).Build());
 }
 
