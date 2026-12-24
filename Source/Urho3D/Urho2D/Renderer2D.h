@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "Urho3D/Graphics/Camera.h"
 #include "Urho3D/Graphics/Drawable.h"
 #include "Urho3D/Graphics/Texture2D.h"
 #include "Urho3D/Math/Frustum.h"
@@ -27,6 +28,8 @@ struct ViewBatchInfo2D
     /// Construct.
     ViewBatchInfo2D();
 
+    /// Camera of this view. An expired entry can be erased.
+    WeakPtr<Camera> camera_;
     /// Vertex buffer update frame number.
     unsigned vertexBufferUpdateFrameNumber_;
     /// Index count.
@@ -97,6 +100,8 @@ private:
     void GetDrawables(ea::vector<Drawable2D*>& drawables, Node* node);
     /// Update view batch info.
     void UpdateViewBatchInfo(ViewBatchInfo2D& viewBatchInfo, Camera* camera);
+    /// Erase cached materials of textures that nobody else uses.
+    void ReleaseUnusedMaterials();
     /// Add view batch.
     void AddViewBatch(ViewBatchInfo2D& viewBatchInfo, Material* material,
         unsigned indexStart, unsigned indexCount, unsigned vertexStart, unsigned vertexCount, float distance);

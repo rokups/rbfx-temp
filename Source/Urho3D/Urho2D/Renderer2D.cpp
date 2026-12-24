@@ -18,6 +18,7 @@
 #include "Urho3D/Graphics/OctreeQuery.h"
 #include "Urho3D/Graphics/Technique.h"
 #include "Urho3D/Graphics/Texture2D.h"
+#include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Graphics/VertexBuffer.h"
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/RenderPipeline/ShaderConsts.h"
@@ -243,6 +244,8 @@ Material* Renderer2D::GetMaterial(Texture2D* texture, BlendMode blendMode)
         texture);
     if (t == cachedMaterials_.end())
     {
+        ReleaseUnusedMaterials();
+
         SharedPtr<Material> newMaterial = CreateMaterial(texture, blendMode);
         cachedMaterials_[texture][blendMode] = newMaterial;
         return newMaterial;
@@ -257,6 +260,25 @@ Material* Renderer2D::GetMaterial(Texture2D* texture, BlendMode blendMode)
     materials[blendMode] = newMaterial;
 
     return newMaterial;
+}
+
+void Renderer2D::ReleaseUnusedMaterials()
+{
+    auto* cache = GetSubsystem<ResourceCache>();
+    for (auto t = cachedMaterials_.begin(); t != cachedMaterials_.end();)
+    {
+        const auto& materials = t->second;
+        const bool materialsUnused = ea::all_of(materials.begin(), materials.end(),
+            [](const auto& item) { return item.second->Refs() == 1; });
+
+        // The entry can go when only its materials and the resource cache hold the texture.
+        Texture2D* texture = t->first;
+        const int otherRefs = materialsUnused ? texture->Refs() - (int)materials.size() : M_MAX_INT;
+        if (otherRefs == 0 || (otherRefs == 1 && cache->GetExistingResource<Texture2D>(texture->GetName()) == texture))
+            t = cachedMaterials_.erase(t);
+        else
+            ++t;
+    }
 }
 
 bool Renderer2D::CheckVisibility(Drawable2D* drawable) const
@@ -344,7 +366,13 @@ void Renderer2D::HandleBeginViewUpdate(StringHash eventType, VariantMap& eventDa
         });
     }
 
+    // Forget the cameras that do not exist any more.
+    if (!viewBatchInfos_.contains(camera))
+        ea::erase_if(viewBatchInfos_, [](const auto& item) { return item.second.camera_.Expired(); });
+
     ViewBatchInfo2D& viewBatchInfo = viewBatchInfos_[camera];
+    // A new camera can have the address of an old one.
+    viewBatchInfo.camera_ = camera;
 
     // Create vertex buffer
     if (!viewBatchInfo.vertexBuffer_)
