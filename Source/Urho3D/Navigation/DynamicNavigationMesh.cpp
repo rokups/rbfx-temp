@@ -72,6 +72,8 @@ struct MeshProcess : public dtTileCacheMeshProcess
     ea::vector<unsigned short> offMeshFlags_;
     ea::vector<unsigned char> offMeshAreas_;
     ea::vector<unsigned char> offMeshDir_;
+    /// Whether the connections are already collected for the current tile cache update.
+    bool isCollected_{};
 
     inline explicit MeshProcess(DynamicNavigationMesh* owner) :
         owner_(owner)
@@ -90,39 +92,43 @@ struct MeshProcess : public dtTileCacheMeshProcess
                 polyFlags[i] = RC_WALKABLE_AREA;
         }
 
-        BoundingBox bounds;
-        rcVcopy(&bounds.min_.x_, params->bmin);
-        rcVcopy(&bounds.max_.x_, params->bmin);
+        if (!isCollected_)
+            CollectConnections();
 
-        // collect off-mesh connections
-        ea::vector<OffMeshConnection*> offMeshConnections = owner_->CollectOffMeshConnections(bounds);
-
-        if (offMeshConnections.size() > 0)
+        if (!offMeshRadii_.empty())
         {
-            const Matrix3x4& transform = owner_->GetNode()->GetWorldTransform();
-            const Matrix3x4 inverse = transform.Inverse();
-            const float scale = transform.Scale().x_;
-            ClearConnectionData();
-            for (unsigned i = 0; i < offMeshConnections.size(); ++i)
-            {
-                OffMeshConnection* connection = offMeshConnections[i];
-                Vector3 start = inverse * connection->GetNode()->GetWorldPosition();
-                Vector3 end = inverse * connection->GetEndPoint()->GetWorldPosition();
-
-                offMeshVertices_.push_back(start);
-                offMeshVertices_.push_back(end);
-                offMeshRadii_.push_back(connection->GetRadius() / scale);
-                offMeshFlags_.push_back((unsigned short) connection->GetMask());
-                offMeshAreas_.push_back((unsigned char) connection->GetAreaID());
-                offMeshDir_.push_back((unsigned char) (connection->IsBidirectional() ? DT_OFFMESH_CON_BIDIR : 0));
-            }
-
             params->offMeshConCount = offMeshRadii_.size();
             params->offMeshConVerts = &offMeshVertices_[0].x_;
             params->offMeshConRad = &offMeshRadii_[0];
             params->offMeshConFlags = &offMeshFlags_[0];
             params->offMeshConAreas = &offMeshAreas_[0];
             params->offMeshConDir = &offMeshDir_[0];
+        }
+    }
+
+    void CollectConnections()
+    {
+        ClearConnectionData();
+
+        // collect off-mesh connections
+        const ea::vector<OffMeshConnection*> offMeshConnections = owner_->CollectOffMeshConnections(BoundingBox{});
+        if (offMeshConnections.empty())
+            return;
+
+        const Matrix3x4& transform = owner_->GetNode()->GetWorldTransform();
+        const Matrix3x4 inverse = transform.Inverse();
+        const float scale = transform.Scale().x_;
+        for (OffMeshConnection* connection : offMeshConnections)
+        {
+            Vector3 start = inverse * connection->GetNode()->GetWorldPosition();
+            Vector3 end = inverse * connection->GetEndPoint()->GetWorldPosition();
+
+            offMeshVertices_.push_back(start);
+            offMeshVertices_.push_back(end);
+            offMeshRadii_.push_back(connection->GetRadius() / scale);
+            offMeshFlags_.push_back((unsigned short) connection->GetMask());
+            offMeshAreas_.push_back((unsigned char) connection->GetAreaID());
+            offMeshDir_.push_back((unsigned char) (connection->IsBidirectional() ? DT_OFFMESH_CON_BIDIR : 0));
         }
     }
 
@@ -825,6 +831,15 @@ void DynamicNavigationMesh::UpdateTileCache()
 {
     URHO3D_PROFILE("UpdateTileCache");
 
+    if (obstacleQueue_.empty())
+        return;
+
+    // Search the node tree once, not once for each rebuilt tile layer.
+    // Keep values, event handlers can remove connections during the update.
+    auto* meshProcess = static_cast<MeshProcess*>(meshProcessor_.get());
+    meshProcess->CollectConnections();
+    meshProcess->isCollected_ = true;
+
     while (!obstacleQueue_.empty())
     {
         const unsigned maxTileUpdates = 64; // dtTileCache::MAX_UPDATE
@@ -841,6 +856,8 @@ void DynamicNavigationMesh::UpdateTileCache()
             tileCache_->update(0, navMesh_, &upToDate);
         } while (!upToDate);
     }
+
+    meshProcess->isCollected_ = false;
 }
 
 void DynamicNavigationMesh::OnSceneSet(Scene* previousScene, Scene* scene)
