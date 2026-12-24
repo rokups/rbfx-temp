@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Graphics/DrawableEvents.h>
 #include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Urho2D/AnimatedSprite2D.h>
@@ -29,4 +30,29 @@ TEST_CASE("AnimatedSprite2D survives a reload of the animation set")
     CHECK(sprite->GetAnimation() == animationSet->GetAnimation(0));
     CHECK(sprite->GetLoopMode() == LM_FORCE_LOOPED);
     CHECK_FALSE(sprite->GetSourceBatches()[0].vertices_.empty());
+}
+
+TEST_CASE("AnimationFinished handler can remove the node")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animationSet = context->GetSubsystem<ResourceCache>()->GetResource<AnimationSet2D>("Urho2D/imp/imp.scml");
+    REQUIRE(animationSet);
+
+    auto scene = MakeShared<Scene>(context);
+    WeakPtr<Node> node(scene->CreateChild());
+    auto sprite = node->CreateComponent<AnimatedSprite2D>();
+    sprite->SetAnimationSet(animationSet);
+    sprite->SetAnimation(animationSet->GetAnimation(0), LM_FORCE_CLAMPED);
+
+    bool finished = false;
+    node->SubscribeToEvent(node, E_ANIMATIONFINISHED, [&]
+    {
+        finished = true;
+        node->Remove();
+    });
+    for (unsigned i = 0; i < 100 && !finished; ++i)
+        Tests::RunFrame(context, 0.1f);
+
+    CHECK(finished);
+    CHECK(node.Expired());
 }

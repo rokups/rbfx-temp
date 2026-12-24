@@ -410,9 +410,10 @@ void AnimatedSprite2D::SetSpriterAnimation()
 
 void AnimatedSprite2D::UpdateSpriterAnimation(float timeStep)
 {
-    spriterInstance_->Update(timeStep * speed_);
     sourceBatchesDirty_ = true;
     worldBoundingBoxDirty_ = true;
+    // Last, because a handler of the finish event can destroy this component.
+    spriterInstance_->Update(timeStep * speed_);
 }
 
 void AnimatedSprite2D::UpdateSourceBatchesSpriter()

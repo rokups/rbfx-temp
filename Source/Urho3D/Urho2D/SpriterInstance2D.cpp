@@ -114,10 +114,9 @@ void SpriterInstance::Update(float deltaTime)
 
     float lastTime = currentTime_;
     currentTime_ += deltaTime;
+    bool sendFinishEvent = false;
     if (currentTime_ > animation_->length_)
     {
-        bool sendFinishEvent = false;
-
         if (looping_)
         {
             currentTime_ = Mod(currentTime_, animation_->length_);
@@ -128,27 +127,25 @@ void SpriterInstance::Update(float deltaTime)
             currentTime_ = animation_->length_;
             sendFinishEvent = lastTime != currentTime_;
         }
-
-        if (sendFinishEvent && owner_)
-        {
-            Node* senderNode = owner_->GetNode();
-            if (senderNode)
-            {
-                using namespace AnimationFinished;
-
-                VariantMap& eventData = senderNode->GetEventDataMap();
-                eventData[P_NODE] = senderNode;
-                eventData[P_ANIMATION] = animation_;
-                eventData[P_NAME] = animation_->name_;
-                eventData[P_LOOPED] = looping_;
-
-                senderNode->SendEvent(E_ANIMATIONFINISHED, eventData);
-            }
-        }
     }
 
     UpdateMainlineKey();
     UpdateTimelineKeys();
+
+    // The event is the last step, a handler can destroy the owner and this instance.
+    Node* senderNode = sendFinishEvent && owner_ ? owner_->GetNode() : nullptr;
+    if (senderNode)
+    {
+        using namespace AnimationFinished;
+
+        VariantMap& eventData = senderNode->GetEventDataMap();
+        eventData[P_NODE] = senderNode;
+        eventData[P_ANIMATION] = animation_;
+        eventData[P_NAME] = animation_->name_;
+        eventData[P_LOOPED] = looping_;
+
+        senderNode->SendEvent(E_ANIMATIONFINISHED, eventData);
+    }
 }
 
 void SpriterInstance::OnSetEntity(Entity* entity)
