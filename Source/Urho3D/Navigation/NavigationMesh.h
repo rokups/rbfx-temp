@@ -164,9 +164,9 @@ public:
     virtual void RemoveAllTiles();
     /// Return whether the navigation mesh has tile.
     bool HasTile(const IntVector2& tileIndex) const;
-    /// Return bounding box of the tile in the world space. Y coordinate spans from -infinity to infinity.
+    /// Return bounding box of the tile in the space of the mesh node. Without a height range, Y spans from -infinity to infinity.
     BoundingBox GetTileBoundingBoxColumn(const IntVector2& tileIndex) const;
-    /// Return index of the tile at the position.
+    /// Return index of the tile at the world space position.
     IntVector2 GetTileIndex(const Vector3& position) const;
     /// Find the nearest point on the navigation mesh to a given point. Extents specifies how far out from the specified point to check along each axis.
     Vector3 FindNearestPoint

@@ -1,0 +1,56 @@
+// Copyright (c) 2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#if URHO3D_NAVIGATION && URHO3D_PHYSICS
+
+#include "NavigationTestUtils.h"
+
+#include <Urho3D/Navigation/DynamicNavigationMesh.h>
+#include <Urho3D/Navigation/NavArea.h>
+#include <Urho3D/Navigation/Obstacle.h>
+
+TEST_CASE("Obstacles, nav areas and tiles follow the transform of the navigation mesh node")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<DynamicNavigationMesh>(scene);
+    Node* meshNode = mesh->GetNode();
+
+    const float scale = GENERATE(1.0f, 2.0f);
+    meshNode->SetTransform({100.0f, 0.0f, -50.0f}, Quaternion(90.0f, Vector3::UP), scale);
+    const Matrix3x4 transform = meshNode->GetWorldTransform();
+
+    Node* areaNode = meshNode->CreateChild("Area");
+    areaNode->SetPosition({5.0f, 0.0f, 5.0f});
+    auto* area = areaNode->CreateComponent<NavArea>();
+    area->SetBoundingBox({Vector3(-2.0f, -1.0f, -2.0f) * scale, Vector3(2.0f, 1.0f, 2.0f) * scale});
+    area->SetAreaID(3);
+
+    REQUIRE(mesh->Rebuild());
+
+    Node* obstacleNode = meshNode->CreateChild("Obstacle");
+    auto* obstacle = obstacleNode->CreateComponent<Obstacle>();
+    obstacle->SetRadius(2.0f * scale);
+    obstacle->SetHeight(2.0f * scale);
+    Tests::RunFrame(context, 0.1f);
+
+    ea::vector<Vector3> path;
+    mesh->FindPath(path, transform * Vector3(-6.0f, 0.0f, 0.0f), transform * Vector3(6.0f, 0.0f, 0.0f));
+    REQUIRE(path.size() > 2);
+    CHECK(Tests::GetPathLength(path) > 12.5f * scale);
+
+    const Vector3 center = transform * Vector3::ZERO;
+    CHECK((mesh->FindNearestPoint(center, {4.0f, 1.0f, 4.0f}) - center).ToXZ().Length() > 1.5f * scale);
+
+    ea::vector<NavigationPathPoint> points;
+    mesh->FindPath(points, transform * Vector3(5.0f, 0.0f, 5.0f), transform * Vector3(5.5f, 0.0f, 5.0f));
+    REQUIRE(!points.empty());
+    CHECK(points.front().areaID_ == 3);
+
+    CHECK(mesh->GetTileIndex(transform * Vector3(1.0f, 0.0f, 7.0f)) == IntVector2(0, 1));
+    CHECK(mesh->IsObstacleInTile(obstacle, {0, 0}));
+    CHECK_FALSE(mesh->IsObstacleInTile(obstacle, {1, 1}));
+}
+
+#endif

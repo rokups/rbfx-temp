@@ -98,7 +98,9 @@ struct MeshProcess : public dtTileCacheMeshProcess
 
         if (offMeshConnections.size() > 0)
         {
-            Matrix3x4 inverse = owner_->GetNode()->GetWorldTransform().Inverse();
+            const Matrix3x4& transform = owner_->GetNode()->GetWorldTransform();
+            const Matrix3x4 inverse = transform.Inverse();
+            const float scale = transform.Scale().x_;
             ClearConnectionData();
             for (unsigned i = 0; i < offMeshConnections.size(); ++i)
             {
@@ -108,7 +110,7 @@ struct MeshProcess : public dtTileCacheMeshProcess
 
                 offMeshVertices_.push_back(start);
                 offMeshVertices_.push_back(end);
-                offMeshRadii_.push_back(connection->GetRadius());
+                offMeshRadii_.push_back(connection->GetRadius() / scale);
                 offMeshFlags_.push_back((unsigned short) connection->GetMask());
                 offMeshAreas_.push_back((unsigned char) connection->GetAreaID());
                 offMeshDir_.push_back((unsigned char) (connection->IsBidirectional() ? DT_OFFMESH_CON_BIDIR : 0));
@@ -329,8 +331,9 @@ ea::vector<unsigned char> DynamicNavigationMesh::GetTileData(const IntVector2& t
 bool DynamicNavigationMesh::IsObstacleInTile(Obstacle* obstacle, const IntVector2& tileIndex) const
 {
     const BoundingBox tileBoundingBox = GetTileBoundingBoxColumn(tileIndex);
-    const Vector3 obstaclePosition = obstacle->GetNode()->GetWorldPosition();
-    return tileBoundingBox.DistanceToPoint(obstaclePosition) < obstacle->GetRadius();
+    const Matrix3x4& transform = node_->GetWorldTransform();
+    const Vector3 obstaclePosition = transform.Inverse() * obstacle->GetNode()->GetWorldPosition();
+    return tileBoundingBox.DistanceToPoint(obstaclePosition) < obstacle->GetRadius() / transform.Scale().x_;
 }
 
 bool DynamicNavigationMesh::AddTile(const ea::vector<unsigned char>& tileData)
@@ -863,11 +866,13 @@ void DynamicNavigationMesh::ProcessObstacleUpdate(ObstacleUpdate& update)
     Obstacle* obstacle = update.obstacle_;
     if (!update.removed_ && obstacle)
     {
-        const Vector3 position = obstacle->GetNode()->GetWorldPosition();
+        const Matrix3x4& transform = node_->GetWorldTransform();
+        const Vector3 position = transform.Inverse() * obstacle->GetNode()->GetWorldPosition();
+        const float scale = transform.Scale().x_;
 
         dtObstacleRef refHolder;
-        if (dtStatusFailed(
-                tileCache_->addObstacle(position.Data(), obstacle->GetRadius(), obstacle->GetHeight(), &refHolder)))
+        if (dtStatusFailed(tileCache_->addObstacle(
+                position.Data(), obstacle->GetRadius() / scale, obstacle->GetHeight() / scale, &refHolder)))
         {
             URHO3D_LOGERROR("Failed to add obstacle");
             return;

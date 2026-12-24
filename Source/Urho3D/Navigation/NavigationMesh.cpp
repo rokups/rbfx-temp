@@ -431,8 +431,10 @@ bool NavigationMesh::RebuildMesh()
         return false;
 
     // Build navigation mesh
-    const IntVector2 beginTileIndex = GetTileIndex(boundingBox.min_);
-    const IntVector2 endTileIndex = GetTileIndex(boundingBox.max_);
+    // The bounding box of the geometry is in the space of the mesh node
+    const float tileEdgeLength = tileSize_ * cellSize_;
+    const IntVector2 beginTileIndex = VectorFloorToInt(boundingBox.min_.ToXZ() / tileEdgeLength);
+    const IntVector2 endTileIndex = VectorFloorToInt(boundingBox.max_.ToXZ() / tileEdgeLength);
 
     BuildTilesFromGeometry(geometryList, beginTileIndex, endTileIndex);
     return true;
@@ -538,8 +540,16 @@ void NavigationMesh::OffsetTileData(ByteSpan tileData, const IntVector3& delta)
 bool NavigationMesh::BuildTilesInRegion(
     const BoundingBox& boundingBox, const NavigationGeometryInfoVector* geometryList)
 {
-    const IntVector2 beginTileIndex = GetTileIndex(boundingBox.min_);
-    const IntVector2 endTileIndex = GetTileIndex(boundingBox.max_);
+    if (!node_)
+        return false;
+
+    const Matrix3x4& transform = node_->GetWorldTransform();
+    // Do not transform for the identity: it adds rounding errors at tile borders
+    const BoundingBox localBox =
+        transform == Matrix3x4::IDENTITY ? boundingBox : boundingBox.Transformed(transform.Inverse());
+    const float tileEdgeLength = tileSize_ * cellSize_;
+    const IntVector2 beginTileIndex = VectorFloorToInt(localBox.min_.ToXZ() / tileEdgeLength);
+    const IntVector2 endTileIndex = VectorFloorToInt(localBox.max_.ToXZ() / tileEdgeLength);
 
     return BuildTiles(beginTileIndex, endTileIndex, geometryList);
 }
@@ -648,7 +658,8 @@ BoundingBox NavigationMesh::GetTileBoundingBoxColumn(const IntVector2& tileIndex
 IntVector2 NavigationMesh::GetTileIndex(const Vector3& position) const
 {
     const float tileEdgeLength = tileSize_ * cellSize_;
-    return VectorFloorToInt(position.ToXZ() / tileEdgeLength);
+    const Vector3 localPosition = node_ ? node_->GetWorldTransform().Inverse() * position : position;
+    return VectorFloorToInt(localPosition.ToXZ() / tileEdgeLength);
 }
 
 void NavigationMesh::RemoveTile(const IntVector2& tileIndex)
@@ -869,7 +880,7 @@ Vector3 NavigationMesh::GetRandomPointInCircle(const Vector3& center, float radi
         randomRef = &polyRef;
     Vector3 point(localCenter);
 
-    navMeshQuery_->findRandomPointAroundCircle(startRef, &localCenter.x_, radius, queryFilter, Random, randomRef, &point.x_);
+    navMeshQuery_->findRandomPointAroundCircle(startRef, &localCenter.x_, radius / transform.Scale().x_, queryFilter, Random, randomRef, &point.x_);
 
     return transform * point;
 }
@@ -895,7 +906,9 @@ float NavigationMesh::GetDistanceToWall(const Vector3& point, float radius, cons
     if (!startRef)
         return radius;
 
-    float hitDist = radius;
+    const float scale = transform.Scale().x_;
+    const float localRadius = radius / scale;
+    float hitDist = localRadius;
     Vector3 pos;
     if (!hitPos)
         hitPos = &pos;
@@ -903,8 +916,15 @@ float NavigationMesh::GetDistanceToWall(const Vector3& point, float radius, cons
     if (!hitNormal)
         hitNormal = &normal;
 
-    navMeshQuery_->findDistanceToWall(startRef, &localPoint.x_, radius, queryFilter, &hitDist, &hitPos->x_, &hitNormal->x_);
-    return hitDist;
+    navMeshQuery_->findDistanceToWall(startRef, &localPoint.x_, localRadius, queryFilter, &hitDist, &hitPos->x_,
+        &hitNormal->x_);
+
+    if (hitDist < localRadius)
+    {
+        *hitPos = transform * *hitPos;
+        *hitNormal = (transform.ToMatrix3() * *hitNormal).Normalized();
+    }
+    return hitDist * scale;
 }
 
 Vector3 NavigationMesh::Raycast(const Vector3& start, const Vector3& end, const Vector3& extents, const dtQueryFilter* filter,
@@ -938,6 +958,8 @@ Vector3 NavigationMesh::Raycast(const Vector3& start, const Vector3& end, const 
         MAX_POLYS);
     if (t == FLT_MAX)
         t = 1.0f;
+    else
+        *hitNormal = (transform.ToMatrix3() * *hitNormal).Normalized();
 
     return start.Lerp(end, t);
 }
@@ -1148,7 +1170,7 @@ void NavigationMesh::CollectTileGeometry(NavBuildData& build, const Matrix3x4& r
 
                 build.offMeshVertices_.push_back(start);
                 build.offMeshVertices_.push_back(end);
-                build.offMeshRadii_.push_back(connection->GetRadius());
+                build.offMeshRadii_.push_back(connection->GetRadius() / rootTransform.Scale().x_);
                 build.offMeshFlags_.push_back((unsigned short) connection->GetMask());
                 build.offMeshAreas_.push_back((unsigned char) connection->GetAreaID());
                 build.offMeshDir_.push_back((unsigned char) (connection->IsBidirectional() ? DT_OFFMESH_CON_BIDIR : 0));
@@ -1159,7 +1181,9 @@ void NavigationMesh::CollectTileGeometry(NavBuildData& build, const Matrix3x4& r
                 auto* area = static_cast<NavArea*>(geometryInfo.component_);
                 NavAreaStub stub;
                 stub.areaID_ = (unsigned char)area->GetAreaID();
-                stub.bounds_ = area->GetWorldBoundingBox();
+                // Do not transform for the identity: it adds rounding errors at cell borders
+                stub.bounds_ =
+                    rootTransform == Matrix3x4::IDENTITY ? area->GetWorldBoundingBox() : geometryInfo.boundingBox_;
                 build.navAreas_.push_back(stub);
                 continue;
             }
