@@ -134,7 +134,15 @@ void PointerAdapter::HandleUpdate(StringHash eventType, VariantMap& args)
         velocity = velocity * (limitedSpeed / targetSpeed);
     }
 
-    UpdatePointer(pointerPosition_ + velocity * timestep, pointerPressed_, true);
+    Vector2 position = pointerPosition_ + velocity * timestep;
+    const auto* graphics = GetSubsystem<Graphics>();
+    if (velocity != Vector2::ZERO && graphics && graphics->IsInitialized())
+    {
+        position.x_ = Clamp(position.x_, 0.0f, graphics->GetWidth() - 1.0f);
+        position.y_ = Clamp(position.y_, 0.0f, graphics->GetHeight() - 1.0f);
+    }
+
+    UpdatePointer(position, pointerPressed_, true);
 }
 
 void PointerAdapter::HandleMouseMove(StringHash eventType, VariantMap& args)
