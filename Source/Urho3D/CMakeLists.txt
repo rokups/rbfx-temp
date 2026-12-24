@@ -428,7 +428,7 @@ if (GNU OR Clang)
 endif ()
 
 if (WEB)
-    target_link_libraries(Urho3D PUBLIC "-s WASM=$<BOOL:EMSCRIPTEN_WASM>")
+    target_link_libraries(Urho3D PUBLIC "-s WASM=$<BOOL:${EMSCRIPTEN_WASM}>")
     target_compile_options(Urho3D PUBLIC -pthread -sUSE_PTHREADS=1)
     target_compile_options(Urho3D PRIVATE $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-O3>)
     target_link_options(Urho3D PRIVATE $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-sAGGRESSIVE_VARIABLE_ELIMINATION=1>)
