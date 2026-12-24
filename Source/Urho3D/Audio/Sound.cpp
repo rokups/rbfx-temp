@@ -5,6 +5,7 @@
 
 #include "Urho3D/Precompiled.h"
 
+#include "Urho3D/Audio/Audio.h"
 #include "Urho3D/Audio/OggVorbisSoundStream.h"
 #include "Urho3D/Audio/Sound.h"
 #include "Urho3D/Core/Context.h"
@@ -105,6 +106,9 @@ bool Sound::LoadOggVorbis(Deserializer& source)
     stereo_ = info.channels > 1;
     stb_vorbis_close(vorbis);
 
+    // A stream holds the old ogg data, so its sources can continue
+    if (!compressed_)
+        StopSources();
     data_.swap(data);
     dataSize_ = dataSize;
     sixteenBit_ = true;
@@ -208,6 +212,7 @@ void Sound::SetSize(unsigned dataSize)
     if (!dataSize)
         return;
 
+    StopSources();
     data_.reset(new signed char[dataSize + IP_SAFETY]);
     dataSize_ = dataSize;
     compressed_ = false;
@@ -319,6 +324,14 @@ unsigned Sound::GetSampleSize() const
     if (stereo_)
         size <<= 1;
     return size;
+}
+
+void Sound::StopSources()
+{
+    // The audio thread reads the data of a playing sound. Stop() takes the audio mutex.
+    // A sound without data has no source, so a background load does not read the source list.
+    if (auto* audio = data_ ? GetSubsystem<Audio>() : nullptr)
+        audio->StopSound(this);
 }
 
 void Sound::LoadParameters()

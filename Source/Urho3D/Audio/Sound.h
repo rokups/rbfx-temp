@@ -103,6 +103,8 @@ public:
     void FixInterpolation();
 
 private:
+    /// Stop the sources that play this sound, before the data changes.
+    void StopSources();
     /// Load optional parameters from an XML file.
     void LoadParameters();
 
