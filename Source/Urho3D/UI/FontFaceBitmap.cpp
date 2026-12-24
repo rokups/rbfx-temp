@@ -62,7 +62,7 @@ bool FontFaceBitmap::Load(const unsigned char* fontData, unsigned fontDataSize, 
         pointSize_ = infoElem.GetInt("size");
 
     XMLElement commonElem = root.GetChild("common");
-    rowHeight_ = commonElem.GetInt("lineHeight");
+    rowHeight_ = commonElem.GetFloat("lineHeight");
     unsigned pages = commonElem.GetUInt("pages");
     textures_.reserve(pages);
 
@@ -116,10 +116,13 @@ bool FontFaceBitmap::Load(const unsigned char* fontData, unsigned fontDataSize, 
         glyph.x_ = (short)charElem.GetInt("x");
         glyph.y_ = (short)charElem.GetInt("y");
         glyph.width_ = glyph.texWidth_ = (short)charElem.GetInt("width");
+        // The screen width differs from the texture width for an oversampled glyph
+        if (charElem.HasAttribute("screenwidth"))
+            glyph.width_ = charElem.GetFloat("screenwidth");
         glyph.height_ = glyph.texHeight_ = (short)charElem.GetInt("height");
-        glyph.offsetX_ = (short)charElem.GetInt("xoffset");
-        glyph.offsetY_ = (short)charElem.GetInt("yoffset");
-        glyph.advanceX_ = (short)charElem.GetInt("xadvance");
+        glyph.offsetX_ = charElem.GetFloat("xoffset");
+        glyph.offsetY_ = charElem.GetFloat("yoffset");
+        glyph.advanceX_ = charElem.GetFloat("xadvance");
         glyph.page_ = charElem.GetUInt("page");
 
         glyphMapping_[id] = glyph;
@@ -136,7 +139,7 @@ bool FontFaceBitmap::Load(const unsigned char* fontData, unsigned fontDataSize, 
             unsigned first = kerningElem.GetInt("first");
             unsigned second = kerningElem.GetInt("second");
             unsigned value = first << 16u | second;
-            kerningMapping_[value] = (short)kerningElem.GetInt("amount");
+            kerningMapping_[value] = kerningElem.GetFloat("amount");
 
             kerningElem = kerningElem.GetNext("kerning");
         }
@@ -180,12 +183,12 @@ bool FontFaceBitmap::Load(FontFace* fontFace, bool usedGlyphs)
             continue;
 
         int x, y;
-        if (!allocator.Allocate(fontGlyph.width_ + 1, fontGlyph.height_ + 1, x, y))
+        if (!allocator.Allocate(fontGlyph.texWidth_ + 1, fontGlyph.texHeight_ + 1, x, y))
         {
             ++numPages;
 
             allocator = AreaAllocator(FONT_TEXTURE_MIN_SIZE, FONT_TEXTURE_MIN_SIZE, maxTextureSize, maxTextureSize);
-            if (!allocator.Allocate(fontGlyph.width_ + 1, fontGlyph.height_ + 1, x, y))
+            if (!allocator.Allocate(fontGlyph.texWidth_ + 1, fontGlyph.texHeight_ + 1, x, y))
                 return false;
         }
 
@@ -227,7 +230,7 @@ bool FontFaceBitmap::Load(FontFace* fontFace, bool usedGlyphs)
     {
         FontGlyph& newGlyph = i->second;
         const FontGlyph& oldGlyph = fontFace->glyphMapping_[i->first];
-        Blit(newImages[newGlyph.page_], newGlyph.x_, newGlyph.y_, newGlyph.width_, newGlyph.height_, oldImages[oldGlyph.page_],
+        Blit(newImages[newGlyph.page_], newGlyph.x_, newGlyph.y_, newGlyph.texWidth_, newGlyph.texHeight_, oldImages[oldGlyph.page_],
             oldGlyph.x_, oldGlyph.y_, components);
     }
 
@@ -263,7 +266,7 @@ bool FontFaceBitmap::Save(Serializer& dest, int pointSize, const ea::string& ind
 
     // Common
     childElem = rootElem.CreateChild("common");
-    childElem.SetInt("lineHeight", rowHeight_);
+    childElem.SetFloat("lineHeight", rowHeight_);
     unsigned pages = textures_.size();
     childElem.SetUInt("pages", pages);
 
@@ -304,11 +307,13 @@ bool FontFaceBitmap::Save(Serializer& dest, int pointSize, const ea::string& ind
         const FontGlyph& glyph = i->second;
         charElem.SetInt("x", glyph.x_);
         charElem.SetInt("y", glyph.y_);
-        charElem.SetInt("width", glyph.width_);
-        charElem.SetInt("height", glyph.height_);
-        charElem.SetInt("xoffset", glyph.offsetX_);
-        charElem.SetInt("yoffset", glyph.offsetY_);
-        charElem.SetInt("xadvance", glyph.advanceX_);
+        charElem.SetInt("width", glyph.texWidth_);
+        charElem.SetInt("height", glyph.texHeight_);
+        if (glyph.width_ != glyph.texWidth_)
+            charElem.SetFloat("screenwidth", glyph.width_);
+        charElem.SetFloat("xoffset", glyph.offsetX_);
+        charElem.SetFloat("yoffset", glyph.offsetY_);
+        charElem.SetFloat("xadvance", glyph.advanceX_);
         charElem.SetUInt("page", glyph.page_);
     }
 
@@ -321,7 +326,7 @@ bool FontFaceBitmap::Save(Serializer& dest, int pointSize, const ea::string& ind
             XMLElement kerningElem = kerningsElem.CreateChild("kerning");
             kerningElem.SetInt("first", i->first >> 16u);
             kerningElem.SetInt("second", i->first & 0xffffu);
-            kerningElem.SetInt("amount", i->second);
+            kerningElem.SetFloat("amount", i->second);
         }
     }
 

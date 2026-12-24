@@ -36,3 +36,25 @@ TEST_CASE("Font memory use does not change after a release of temporary faces")
     font->ReleaseFaces();
     CHECK(font->GetMemoryUse() == dataSize);
 }
+
+TEST_CASE("Bitmap font keeps fractional metrics and the screen width of glyphs")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedGraphics graphics(context);
+
+    const ea::string xml = "<font><common lineHeight=\"12.5\" pages=\"1\"/>"
+        "<pages><page id=\"0\" file=\"BlueHighway.png\"/></pages>"
+        "<chars count=\"1\"><char id=\"65\" x=\"0\" y=\"0\" width=\"10\" height=\"8\" screenwidth=\"5.5\" "
+        "xoffset=\"-0.25\" yoffset=\"1\" xadvance=\"6.5\" page=\"0\"/></chars></font>";
+    auto font = Tests::LoadFontData(context, "Fonts/Test.fnt", xml.data(), xml.size());
+
+    FontFace* face = font->GetFace(12.0f);
+    REQUIRE(face);
+    const FontGlyph* glyph = face->GetGlyph('A');
+    REQUIRE(glyph);
+    CHECK(face->GetRowHeight() == 12.5f);
+    CHECK(glyph->texWidth_ == 10);
+    CHECK(glyph->width_ == 5.5f);
+    CHECK(glyph->offsetX_ == -0.25f);
+    CHECK(glyph->advanceX_ == 6.5f);
+}
