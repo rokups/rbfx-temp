@@ -149,7 +149,7 @@ void ProgressBar::UpdateProgressBar()
     // Update the text.
     loadingText_->SetStyle(loadingPercentStyle_);
     loadingText_->SetAlignment(HA_CENTER, VA_CENTER);
-    loadingText_->SetText(Urho3D::ToString("%d %%", RoundToInt((value_ / range_) * 100.0f)));
+    loadingText_->SetText(Urho3D::ToString("%d %%", RoundToInt(range_ > 0.0f ? value_ / range_ * 100.0f : 0.0f)));
 }
 
 }
