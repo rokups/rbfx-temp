@@ -101,6 +101,9 @@ bool ParticleGraphLayerInstance::EmitNewParticles(float numParticles)
 
 void ParticleGraphLayerInstance::Update(float timeStep, bool emitting)
 {
+    // The layer is null if its graph is invalid.
+    if (!layer_)
+        return;
     timeStep *= layer_->GetTimeScale();
     auto emitContext = MakeUpdateContext(timeStep);
     if (indices_.empty())
@@ -119,7 +122,7 @@ void ParticleGraphLayerInstance::Update(float timeStep, bool emitting)
 
 unsigned ParticleGraphLayerInstance::GetNumAttributes() const
 {
-    return layer_->GetAttributeLayout().GetNumAttributes();
+    return layer_ ? layer_->GetAttributeLayout().GetNumAttributes() : 0;
 }
 
 void ParticleGraphLayerInstance::MarkForDeletion(unsigned particleIndex)

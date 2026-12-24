@@ -18,6 +18,38 @@
 
 using namespace Urho3D;
 
+namespace
+{
+
+/// Load an effect with one layer from the nodes of its graphs.
+SharedPtr<ParticleGraphEffect> LoadEffect(Context* context, const ea::string& emitNodes, const ea::string& initNodes,
+    const ea::string& updateNodes, const ea::string& layerAttributes = "")
+{
+    const ea::string xml = "<particleGraphEffect><layers><layer type=\"ParticleGraphLayer\" capacity=\"1000\" "
+        + layerAttributes + "><emit><nodes>" + emitNodes + "</nodes></emit><init><nodes>" + initNodes
+        + "</nodes></init><update><nodes>" + updateNodes + "</nodes></update></layer></layers></particleGraphEffect>";
+    MemoryBuffer buffer(xml);
+    auto effect = MakeShared<ParticleGraphEffect>(context);
+    REQUIRE(effect->Load(buffer));
+    return effect;
+}
+
+/// Create an emitter with the effect in a new child node of the scene.
+ParticleGraphEmitter* CreateEmitter(Scene* scene, ParticleGraphEffect* effect)
+{
+    auto emitter = scene->CreateChild()->CreateComponent<ParticleGraphEmitter>();
+    emitter->SetEffect(effect);
+    return emitter;
+}
+
+/// XML of a node that declares a particle attribute.
+ea::string GetAttributeNode(unsigned id, const ea::string& name, const ea::string& type)
+{
+    return Format(R"(<node id="{}" name="GetAttribute"><out><pin name="{}" type="{}" /></out></node>)", id, name, type);
+}
+
+} // namespace
+
 TEST_CASE("Test particle graph serialization")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
@@ -473,4 +505,20 @@ TEST_CASE("Test Make IntVector2")
     REQUIRE(emitter->GetLayer(0)->GetNumAttributes() > 0);
     auto attributeSpan = emitter->GetLayer(0)->GetAttributeValues<IntVector2>(0);
     CHECK(attributeSpan[0] == IntVector2(2, 3));
+}
+
+TEST_CASE("Particle emitter ignores a layer with an invalid graph")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    // The input pin of Print is not connected.
+    const auto effect = LoadEffect(context, "", "", R"(<node id="1" name="Print" />)");
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+
+    emitter->EmitNewParticle(0);
+    emitter->Tick(0.1f);
+    emitter->Reset();
+    CHECK(emitter->GetLayer(0)->GetNumActiveParticles() == 0);
+    CHECK(emitter->GetLayer(0)->GetNumAttributes() == 0);
 }
