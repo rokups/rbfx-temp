@@ -288,11 +288,11 @@ bool RmlRenderer::LoadTexture(Rml::TextureHandle& textureOut, Rml::Vector2i& siz
 {
     ResourceCache* cache = context_->GetSubsystem<ResourceCache>();
     Texture2D* texture = cache->GetResource<Texture2D>(source.c_str());
-    if (texture)
-    {
-        sizeOut.x = texture->GetWidth();
-        sizeOut.y = texture->GetHeight();
-    }
+    if (!texture)
+        return false;
+
+    sizeOut.x = texture->GetWidth();
+    sizeOut.y = texture->GetHeight();
     auto cachedTexture = new CachedRmlTexture{ nullptr, SharedPtr(texture) };
     textureOut = WrapTextureHandle(cachedTexture);
     return true;

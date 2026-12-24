@@ -29,3 +29,12 @@ TEST_CASE("RML texture is released with its handle")
     CHECK(texture->Refs() == refs);
     cache->ReleaseResource(Texture2D::GetTypeStatic(), "RmlRendererTest", true);
 }
+
+TEST_CASE("RML texture load fails for a missing file")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    Rml::TextureHandle handle{};
+    Rml::Vector2i size;
+    CHECK_FALSE(Rml::GetRenderInterface()->LoadTexture(handle, size, "RmlRendererTestMissing.png"));
+}
