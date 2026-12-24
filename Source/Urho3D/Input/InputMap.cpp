@@ -808,7 +808,7 @@ float InputMap::Evaluate(const ea::string& action)
 float InputMap::EvaluateByHash(StringHash actionHash)
 {
     const auto iter = actions_.find_by_hash(actionHash.Value());
-    if (iter != actions_.end())
+    if (iter == actions_.end())
         return 0.0f;
     const auto input = context_->GetSubsystem<Input>();
     const auto ui = context_->GetSubsystem<UI>();

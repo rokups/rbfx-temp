@@ -173,3 +173,13 @@ TEST_CASE("InputMap MapHat stores the bit index")
         CHECK(1u << map->GetMapping("A").controllerHats_.back().hatPosition_ == position);
     }
 }
+
+TEST_CASE("InputMap EvaluateByHash of an unknown action")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto map = MakeShared<InputMap>(context);
+
+    map->MapKeyboardKey("A", SCANCODE_W);
+    CHECK(map->EvaluateByHash("A") == 0.0f);
+    CHECK(map->EvaluateByHash("Unknown") == 0.0f);
+}
