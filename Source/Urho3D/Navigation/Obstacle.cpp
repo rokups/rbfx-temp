@@ -82,13 +82,9 @@ void Obstacle::OnSceneSet(Scene* previousScene, Scene* scene)
             return;
         }
         if (!ownerMesh_)
-            ownerMesh_ = node_->FindComponent<DynamicNavigationMesh>(ComponentSearchFlag::ParentRecursive);
-        if (ownerMesh_)
-        {
-            if (IsEnabledEffective())
-                ownerMesh_->AddObstacle(this);
-            SubscribeToEvent(ownerMesh_, E_NAVIGATION_TILE_ADDED, URHO3D_HANDLER(Obstacle, HandleNavigationTileAdded));
-        }
+            SetOwnerMesh(node_->FindComponent<DynamicNavigationMesh>(ComponentSearchFlag::ParentRecursive));
+        if (ownerMesh_ && IsEnabledEffective())
+            ownerMesh_->AddObstacle(this);
     }
     else
     {
@@ -98,6 +94,13 @@ void Obstacle::OnSceneSet(Scene* previousScene, Scene* scene)
         UnsubscribeFromEvent(E_NAVIGATION_TILE_ADDED);
         ownerMesh_.Reset();
     }
+}
+
+void Obstacle::SetOwnerMesh(DynamicNavigationMesh* mesh)
+{
+    ownerMesh_ = mesh;
+    if (mesh)
+        SubscribeToEvent(mesh, E_NAVIGATION_TILE_ADDED, URHO3D_HANDLER(Obstacle, HandleNavigationTileAdded));
 }
 
 void Obstacle::OnMarkedDirty(Node* node)

@@ -47,4 +47,11 @@ inline float GetPathLength(const ea::vector<Vector3>& path)
     return length;
 }
 
+/// Return whether the navigation mesh has a surface below the point.
+inline bool IsWalkable(NavigationMesh* mesh, const Vector3& point)
+{
+    const Vector3 nearest = mesh->FindNearestPoint(point, {1.5f, 1.0f, 1.5f});
+    return (nearest - point).ToXZ().Length() < 0.5f;
+}
+
 } // namespace Tests

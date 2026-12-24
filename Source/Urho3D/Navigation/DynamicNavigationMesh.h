@@ -142,6 +142,8 @@ private:
     bool ReadTiles(Deserializer& source, bool silent);
     /// Free the tile cache.
     void ReleaseTileCache();
+    /// Queue all enabled obstacles of the scene.
+    void AddSceneObstacles(bool connectOnly = false);
     /// Ensure the tile cache is fully updated.
     /// It is suboptimal when multiple obstacles added at once, but it is the most stable solution.
     void UpdateTileCache();

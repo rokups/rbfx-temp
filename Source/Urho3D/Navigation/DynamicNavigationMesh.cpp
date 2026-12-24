@@ -296,7 +296,8 @@ bool DynamicNavigationMesh::AllocateMesh(unsigned maxTiles)
         return false;
     }
 
-    // No need to scan for obstacles here because there are no tiles yet
+    // A partial build does not connect the obstacles. The tile events add them later.
+    AddSceneObstacles(true);
     return true;
 }
 
@@ -305,17 +306,32 @@ bool DynamicNavigationMesh::RebuildMesh()
     if (!NavigationMesh::RebuildMesh())
         return false;
 
+    AddSceneObstacles();
+
+    return true;
+}
+
+void DynamicNavigationMesh::AddSceneObstacles(bool connectOnly)
+{
+    Scene* scene = GetScene();
+    if (!scene)
+        return;
+
     // Scan for obstacles to insert into us
     ea::vector<Node*> obstacles;
-    GetScene()->GetChildrenWithComponent<Obstacle>(obstacles, true);
+    scene->GetChildrenWithComponent<Obstacle>(obstacles, true);
     for (unsigned i = 0; i < obstacles.size(); ++i)
     {
         auto* obs = obstacles[i]->GetComponent<Obstacle>();
-        if (obs && obs->IsEnabledEffective())
+        if (!obs)
+            continue;
+
+        // The obstacle has no mesh yet if it was added to the scene before the mesh
+        if (!obs->ownerMesh_)
+            obs->SetOwnerMesh(this);
+        if (!connectOnly && obs->IsEnabledEffective())
             AddObstacle(obs);
     }
-
-    return true;
 }
 
 ea::vector<unsigned char> DynamicNavigationMesh::GetTileData(const IntVector2& tileIndex) const
