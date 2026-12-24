@@ -297,7 +297,8 @@ void CrowdNavigation::CreateMovingBarrels(DynamicNavigationMesh* navMesh)
     Node* barrel = scene_->CreateChild("Barrel");
     auto* model = barrel->CreateComponent<StaticModel>();
     model->SetModel(cache->GetResource<Model>("Models/Cylinder.mdl"));
-    auto* material = cache->GetResource<Material>("Materials/StoneTiled.xml");
+    // Clone the material, because the floor uses the shared one
+    SharedPtr<Material> material = cache->GetResource<Material>("Materials/StoneTiled.xml")->Clone();
     model->SetMaterial(material);
     material->SetTexture(ShaderResources::Albedo, cache->GetResource<Texture2D>("Textures/TerrainDetail2.dds"));
     model->SetCastShadows(true);
