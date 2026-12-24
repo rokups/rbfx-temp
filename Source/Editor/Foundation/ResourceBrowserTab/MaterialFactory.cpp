@@ -77,7 +77,7 @@ void MaterialFactory::CommitAndClose()
     auto material = MakeShared<Material>(context_);
 
     material->SetTechnique(0, cache->GetResource<Technique>(techniqueName));
-    material->SetVertexShaderDefines(pixelDefines);
+    material->SetVertexShaderDefines(vertexDefines);
     material->SetPixelShaderDefines(pixelDefines);
 
     material->SaveFile(GetFinalFileName());
