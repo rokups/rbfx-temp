@@ -76,6 +76,8 @@ void View3D::OnResize(const IntVector2& newSize, const IntVector2& delta)
 
 void View3D::SetView(Scene* scene, Camera* camera, bool ownScene)
 {
+    // ResetScene can release the only reference to the new scene
+    const SharedPtr<Scene> keepAlive{scene};
     ResetScene();
 
     scene_ = scene;
