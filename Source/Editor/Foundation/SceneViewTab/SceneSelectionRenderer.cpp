@@ -53,9 +53,12 @@ void SceneSelectionRenderer::Render(SceneViewPage& scenePage)
         state.directSelection_->SetColor(cfg.directSelectionColor_);
         state.indirectSelection_->SetColor(cfg.indirectSelectionColor_);
 
-        if (state.currentRevision_ != scenePage.selection_.GetRevision())
+        // The user can add, remove or move drawables without a change of the selection
+        auto drawables = CollectDrawables(scenePage);
+        if (state.currentRevision_ != scenePage.selection_.GetRevision() || state.drawables_ != drawables)
         {
             state.currentRevision_ = scenePage.selection_.GetRevision();
+            state.drawables_ = ea::move(drawables);
             UpdateInternalComponents(scenePage, state);
         }
     }
@@ -134,6 +137,34 @@ bool SceneSelectionRenderer::PrepareInternalComponents(SceneViewPage& scenePage,
     return state.directSelection_ && state.indirectSelection_;
 }
 
+ea::vector<WeakPtr<Drawable>> SceneSelectionRenderer::CollectDrawables(const SceneViewPage& scenePage) const
+{
+    ea::vector<WeakPtr<Drawable>> result;
+    const auto collect = [&](const Node* node)
+    {
+        ComponentSearchFlags flags = ComponentSearchFlag::Self | ComponentSearchFlag::Derived;
+        if (node != scenePage.scene_)
+            flags |= ComponentSearchFlag::ChildrenRecursive;
+        node->FindComponents<Drawable>(flags, [&](Drawable* drawable)
+        {
+            result.emplace_back(drawable);
+            return true;
+        });
+    };
+
+    for (Component* component : scenePage.selection_.GetComponents())
+    {
+        if (component && component->GetNode())
+            collect(component->GetNode());
+    }
+    for (Node* node : scenePage.selection_.GetNodes())
+    {
+        if (node)
+            collect(node);
+    }
+    return result;
+}
+
 void SceneSelectionRenderer::UpdateInternalComponents(SceneViewPage& scenePage, PageState& state) const
 {
     Scene* scene = scenePage.scene_;
@@ -142,24 +173,27 @@ void SceneSelectionRenderer::UpdateInternalComponents(SceneViewPage& scenePage, 
 
     for (Component* component : scenePage.selection_.GetComponents())
     {
-        if (Node* node = component->GetNode())
+        if (Node* node = component ? component->GetNode() : nullptr)
             AddNodeDrawablesToGroup(node, state.directSelection_);
     }
 
     for (Node* node : scenePage.selection_.GetNodes())
-        AddNodeDrawablesToGroup(node, state.directSelection_);
+    {
+        if (node)
+            AddNodeDrawablesToGroup(node, state.directSelection_);
+    }
 
     state.indirectSelection_->ClearDrawables();
 
     for (Component* component : scenePage.selection_.GetComponents())
     {
-        if (Node* node = component->GetNode(); node && node != scene)
+        if (Node* node = component ? component->GetNode() : nullptr; node && node != scene)
             AddNodeChildrenDrawablesToGroup(node, state.indirectSelection_, state.directSelection_);
     }
 
     for (Node* node : scenePage.selection_.GetNodes())
     {
-        if (node != scene)
+        if (node && node != scene)
             AddNodeChildrenDrawablesToGroup(node, state.indirectSelection_, state.directSelection_);
     }
 }

@@ -41,6 +41,7 @@ public:
         WeakPtr<OutlineGroup> directSelection_;
         WeakPtr<OutlineGroup> indirectSelection_;
         unsigned currentRevision_{};
+        ea::vector<WeakPtr<Drawable>> drawables_;
     };
 
     explicit SceneSelectionRenderer(SceneViewTab* owner, SettingsPage* settings);
@@ -57,6 +58,7 @@ public:
 private:
     PageState& GetOrInitializeState(SceneViewPage& scenePage) const;
     bool PrepareInternalComponents(SceneViewPage& scenePage, PageState& state) const;
+    ea::vector<WeakPtr<Drawable>> CollectDrawables(const SceneViewPage& scenePage) const;
     void UpdateInternalComponents(SceneViewPage& scenePage, PageState& state) const;
     void AddNodeDrawablesToGroup(const Node* node, OutlineGroup* group, OutlineGroup* excludeGroup = nullptr) const;
     void AddNodeChildrenDrawablesToGroup(const Node* node, OutlineGroup* group, OutlineGroup* excludeGroup = nullptr) const;
