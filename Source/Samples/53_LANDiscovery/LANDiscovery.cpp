@@ -140,11 +140,14 @@ void LANDiscovery::HandleNetworkHostDiscovered(StringHash eventType, VariantMap&
     using namespace NetworkHostDiscovered;
 
     VariantMap data = eventData[P_BEACON].GetVariantMap();
-    ea::string name = data["Name"].GetString();
+    const ea::string name = data["Name"].GetString();
+    ea::string id = data["Id"].GetString();
+    if (id.empty()) // An older version of this sample
+        id = eventData[P_ADDRESS].GetString() + name;
 
     // Refresh server that reannounced itself
     {
-        auto it = serverListItems_.find(name);
+        auto it = serverListItems_.find(id);
         if (it != serverListItems_.end())
         {
             URHO3D_LOGINFO("Server {} reannounced itself!", name);
@@ -153,7 +156,7 @@ void LANDiscovery::HandleNetworkHostDiscovered(StringHash eventType, VariantMap&
         else
         {
             URHO3D_LOGINFO("Server {} discovered!", name);
-            serverListItems_[name] = {
+            serverListItems_[id] = {
                 name, data["Players"].GetInt(), eventData[P_ADDRESS].GetString(), (unsigned short)eventData[P_PORT].GetUInt(),
                 Time::GetTimeSinceEpoch()};
         }
@@ -165,6 +168,8 @@ void LANDiscovery::HandleNetworkHostDiscovered(StringHash eventType, VariantMap&
 void LANDiscovery::HandleStartServer(StringHash eventType, VariantMap& eventData)
 {
     VariantMap data;
+    // Several servers can have the same name, and one server can have several addresses
+    data["Id"] = GenerateUUID();
     data["Name"] = "Test server";
     data["Players"] = 100;
 
@@ -210,7 +215,7 @@ void LANDiscovery::HandleExpireServers(StringHash eventType, VariantMap& eventDa
 void LANDiscovery::FormatServerListUI()
 {
     ea::string text;
-    for (auto&[name, item] : serverListItems_)
+    for (auto&[id, item] : serverListItems_)
     {
         text += Format("\n{} ({}) {}:{}", item.name_, item.players_, item.address_, item.port_);
     }
