@@ -14,6 +14,7 @@
 #include <Urho3D/Particles/ParticleGraphEffect.h>
 #include <Urho3D/Particles/All.h>
 #include <Urho3D/Particles/Emitter.h>
+#include <Urho3D/Particles/Nodes/EmitterScale.h>
 #include <Urho3D/Scene/Scene.h>
 #include <EASTL/variant.h>
 
@@ -763,4 +764,25 @@ TEST_CASE("Particle shape nodes have the scale of one by default")
         : R"(<property name="Radius" type="Float" value="1" /><property name="From" type="Int" value="2" />)");
     for (const Vector3& position : positions)
         REQUIRE(position.Length() > 0.999f);
+}
+
+TEST_CASE("EmitterScale returns the scale of the emitter node")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = MakeShared<ParticleGraphEffect>(context);
+    effect->SetNumLayers(1);
+    auto& graph = effect->GetLayer(0)->GetInitGraph();
+    const unsigned scaleIndex = graph.Add(MakeShared<ParticleGraphNodes::EmitterScale>(context));
+    auto set = MakeShared<ParticleGraphNodes::SetAttribute>(context);
+    set->SetAttributeType(VAR_VECTOR3);
+    set->SetPinSource(set->GetPinIndex(""), scaleIndex);
+    graph.Add(set);
+
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    emitter->GetNode()->SetPosition({10.0f, 0.0f, 0.0f});
+    emitter->GetNode()->SetScale({1.0f, 2.0f, 3.0f});
+    emitter->EmitNewParticle(0);
+    CHECK(emitter->GetLayer(0)->GetAttributeValues<Vector3>(0)[0].Equals({1.0f, 2.0f, 3.0f}));
 }

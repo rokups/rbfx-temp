@@ -22,7 +22,7 @@ public:
         auto* node = GetNode();
         for (unsigned i = 0; i < numParticles; ++i)
         {
-            pin0[i] = node->GetWorldPosition();
+            pin0[i] = node->GetWorldScale();
         }
     }
 };
