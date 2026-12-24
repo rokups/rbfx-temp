@@ -45,6 +45,9 @@ public:
     /// React to mouse drag end.
     void
         OnDragEnd(const IntVector2& position, const IntVector2& screenPosition, MouseButtonFlags dragButtons, MouseButtonFlags releaseButtons, Cursor* cursor) override;
+    /// React to mouse drag cancel.
+    void OnDragCancel(const IntVector2& position, const IntVector2& screenPosition, MouseButtonFlags dragButtons,
+        MouseButtonFlags cancelButtons, Cursor* cursor) override;
     /// React to resize.
     void OnResize(const IntVector2& newSize, const IntVector2& delta) override;
 

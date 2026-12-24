@@ -141,6 +141,15 @@ void Slider::OnDragEnd(const IntVector2& position, const IntVector2& screenPosit
     }
 }
 
+void Slider::OnDragCancel(const IntVector2& position, const IntVector2& screenPosition, MouseButtonFlags dragButtons,
+    MouseButtonFlags cancelButtons, Cursor* cursor)
+{
+    UIElement::OnDragCancel(position, screenPosition, dragButtons, cancelButtons, cursor);
+
+    dragSlider_ = false;
+    selected_ = false;
+}
+
 void Slider::OnResize(const IntVector2& newSize, const IntVector2& delta)
 {
     UpdateSlider();

@@ -18,3 +18,20 @@ TEST_CASE("Slider drag without free length keeps the value")
 
     CHECK(slider->GetValue() == 0.0f);
 }
+
+TEST_CASE("Slider releases the knob when the drag is canceled")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto slider = MakeShared<Slider>(context);
+    slider->SetSize(100, 20);
+    slider->GetKnob()->SetFixedSize(20, 20);
+
+    slider->OnClickBegin({5, 5}, {5, 5}, MOUSEB_LEFT, MOUSEB_LEFT, QUAL_NONE, nullptr);
+    slider->OnDragBegin({5, 5}, {5, 5}, MOUSEB_LEFT, QUAL_NONE, nullptr);
+    slider->OnDragCancel({5, 5}, {5, 5}, MOUSEB_LEFT, MOUSEB_RIGHT, nullptr);
+    slider->SetHovering(false);
+    slider->Update(0.01f);
+
+    CHECK_FALSE(slider->IsSelected());
+    CHECK_FALSE(slider->IsHovering());
+}
