@@ -1362,12 +1362,6 @@ bool OpenXR::InitializeSystem(RenderBackend backend)
     if (!InitializeTweaks(backend))
         return false;
 
-    if (features_.controllerModel_)
-    {
-        for (const VRHand hand : {VRHand::Left, VRHand::Right})
-            controllerModels_[hand] = MakeShared<OpenXRControllerModel>(context_, hand, instance_.Raw());
-    }
-
     return true;
 }
 
@@ -1537,6 +1531,12 @@ bool OpenXR::OpenSession()
 
     if (!headSpace_ || !viewSpace_)
         return false;
+
+    if (features_.controllerModel_)
+    {
+        for (const VRHand hand : {VRHand::Left, VRHand::Right})
+            controllerModels_[hand] = MakeShared<OpenXRControllerModel>(context_, hand, instance_.Raw());
+    }
 
     if (manifest_)
         BindActions(manifest_);
