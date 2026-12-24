@@ -112,7 +112,7 @@ struct RaycastVehicleData
         {
             btWheelInfoConstructionInfo ci;
             FillWheelInfoConstructionInfo(wheel.wheel_, ci);
-            vehicle_->addWheel(ci);
+            vehicle_->getWheelInfo(vehicle_->addWheel(ci)).m_rollInfluence = wheel.wheel_->GetRollInfluence();
             wheel.isDynamicDirty_ = true;
         }
     }
@@ -178,8 +178,7 @@ struct RaycastVehicleData
             assert(wheels_.size() == vehicle_->getNumWheels() + 1);
             btWheelInfoConstructionInfo ci;
             FillWheelInfoConstructionInfo(wheel, ci);
-            vehicle_->addWheel(ci);
-
+            vehicle_->getWheelInfo(vehicle_->addWheel(ci)).m_rollInfluence = wheel->GetRollInfluence();
         }
     }
 
@@ -192,6 +191,7 @@ struct RaycastVehicleData
             btWheelInfoConstructionInfo ci;
             FillWheelInfoConstructionInfo(wheel, ci);
             vehicle_->updateWheel(index, ci);
+            vehicle_->getWheelInfo(index).m_rollInfluence = wheel->GetRollInfluence();
             wheels_[index].isStaticDirty_ = false;
         }
 
