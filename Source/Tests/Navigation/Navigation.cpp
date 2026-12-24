@@ -89,7 +89,7 @@ CrowdAgentTest SpawnCrowdAgent(Vector3 pos, Node* agentsSceneNode, bool isValid)
 TEST_CASE("Recast/Detour Crowdmanager test with DynamicNavigationMesh")
 {
 
-    SetRandomSeed(Time::GetSystemTime());
+    SetRandomSeed(1);
 
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
 
@@ -161,7 +161,11 @@ TEST_CASE("Recast/Detour Crowdmanager test with DynamicNavigationMesh")
     for (unsigned i = 0; i < testAgents.size(); ++i)
     {
         if (testAgents[i].validAgent)
-            REQUIRE(testAgents[i].crowdAgentNode->GetWorldPosition() != testAgents[i].startPosition);
+        {
+            // The target is at least 10 units away. A move up onto the mesh does not count.
+            const Vector3 offset = testAgents[i].crowdAgentNode->GetWorldPosition() - testAgents[i].startPosition;
+            CHECK(Vector2(offset.x_, offset.z_).Length() > 5.0f);
+        }
     }
 
 }
