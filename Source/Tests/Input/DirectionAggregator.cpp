@@ -75,7 +75,9 @@ TEST_CASE("DirectionAggregator tests")
         CHECK(Vector2::ZERO.Equals(adapter.GetDirection()));
         SendAxisEvent(input, 0, 1.0f);
         CHECK(Vector2::ZERO.Equals(adapter.GetDirection()));
-        adapter.SetSubscriptionMask(adapter.GetSubscriptionMask() | ~DirectionAggregatorMask::Joystick);
+        adapter.SetSubscriptionMask(adapter.GetSubscriptionMask() | DirectionAggregatorMask::Joystick);
         CHECK(Vector2::ZERO.Equals(adapter.GetDirection()));
+        SendAxisEvent(input, 0, 1.0f);
+        CHECK(Vector2(1.0f, 0.0f).Equals(adapter.GetDirection()));
     }
 }
