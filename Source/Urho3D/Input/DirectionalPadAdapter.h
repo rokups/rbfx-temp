@@ -37,6 +37,7 @@ private:
     {
         External = 0,
         Keyboard = 1,
+        LetterKey = 2, // WASD. Separate, so that the arrow key and the letter key do not release each other.
         JoystickAxis = 100,
         JoystickDPad = 200,
     };

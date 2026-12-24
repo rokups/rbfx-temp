@@ -26,9 +26,9 @@ TEST_CASE("DirectionalPadAdapter tests")
         CHECK(adapter.GetScancodeDown(SCANCODE_DOWN));
         SendKeyEvent(input, E_KEYDOWN, SCANCODE_S, KEY_S);
         CHECK(adapter.GetScancodeDown(SCANCODE_DOWN));
-        // Release Down. It releases keyboard "down" state.
+        // Release Down. S still holds the direction.
         SendKeyEvent(input, E_KEYUP, SCANCODE_DOWN, KEY_DOWN);
-        CHECK(!adapter.GetScancodeDown(SCANCODE_DOWN));
+        CHECK(adapter.GetScancodeDown(SCANCODE_DOWN));
         SendKeyEvent(input, E_KEYUP, SCANCODE_S, KEY_S);
         CHECK(!adapter.GetScancodeDown(SCANCODE_DOWN));
     }

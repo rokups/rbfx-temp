@@ -234,18 +234,26 @@ void DirectionalPadAdapter::HandleKeyDown(StringHash eventType, VariantMap& args
     switch (args[P_SCANCODE].GetUInt())
     {
     case SCANCODE_W:
+        Append(up_, InputType::LetterKey);
+        break;
     case SCANCODE_UP:
         Append(up_, InputType::Keyboard);
         break;
     case SCANCODE_S:
+        Append(down_, InputType::LetterKey);
+        break;
     case SCANCODE_DOWN:
         Append(down_, InputType::Keyboard);
         break;
     case SCANCODE_A:
+        Append(left_, InputType::LetterKey);
+        break;
     case SCANCODE_LEFT:
         Append(left_, InputType::Keyboard);
         break;
     case SCANCODE_D:
+        Append(right_, InputType::LetterKey);
+        break;
     case SCANCODE_RIGHT:
         Append(right_, InputType::Keyboard);
         break;
@@ -258,18 +266,26 @@ void DirectionalPadAdapter::HandleKeyUp(StringHash eventType, VariantMap& args)
     switch (args[P_SCANCODE].GetUInt())
     {
     case SCANCODE_W:
+        Remove(up_, InputType::LetterKey);
+        break;
     case SCANCODE_UP:
         Remove(up_, InputType::Keyboard);
         break;
     case SCANCODE_S:
+        Remove(down_, InputType::LetterKey);
+        break;
     case SCANCODE_DOWN:
         Remove(down_, InputType::Keyboard);
         break;
     case SCANCODE_A:
+        Remove(left_, InputType::LetterKey);
+        break;
     case SCANCODE_LEFT:
         Remove(left_, InputType::Keyboard);
         break;
     case SCANCODE_D:
+        Remove(right_, InputType::LetterKey);
+        break;
     case SCANCODE_RIGHT:
         Remove(right_, InputType::Keyboard);
         break;
@@ -447,7 +463,7 @@ void DirectionalPadAdapter::UpdateSubscriptions(DirectionalPadAdapterFlags flags
         UnsubscribeFromEvent(E_KEYUP);
         UnsubscribeFromEvent(E_KEYDOWN);
 
-        ea::function<bool(InputType)> pred = [](InputType i) { return i == InputType::Keyboard; };
+        ea::function<bool(InputType)> pred = [](InputType i) { return i == InputType::Keyboard || i == InputType::LetterKey; };
         RemoveIf(up_, pred);
         RemoveIf(down_, pred);
         RemoveIf(left_, pred);
