@@ -426,6 +426,14 @@ void Constraint::CreateConstraint()
 {
     URHO3D_PROFILE("CreateConstraint");
 
+    // A detached constraint is created when it gets a node and a scene
+    if (!node_)
+    {
+        ReleaseConstraint();
+        retryCreation_ = true;
+        return;
+    }
+
     cachedWorldScale_ = node_->GetWorldScale();
 
     ReleaseConstraint();
