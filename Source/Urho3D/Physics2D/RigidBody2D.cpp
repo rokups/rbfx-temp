@@ -596,7 +596,14 @@ void RigidBody2D::OnMarkedDirty(Node* node)
         bodyDef_.angle = newAngle;
     }
     else if (newPosition != body_->GetPosition() || newAngle != body_->GetAngle())
+    {
+        // The body angle does not wrap as the node angle does
+        const bool moved = newPosition != body_->GetPosition()
+            || Abs(std::remainder(newAngle - body_->GetAngle(), 2.0f * M_PI)) > M_LARGE_EPSILON;
         body_->SetTransform(newPosition, newAngle);
+        if (moved)
+            body_->SetAwake(true);
+    }
 }
 
 }

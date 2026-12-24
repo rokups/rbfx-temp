@@ -42,3 +42,16 @@ TEST_CASE("2D body keeps its settings in a new scene and after a disable")
     scene->AddChild(node);
     CHECK(!body->GetBody()->IsActive());
 }
+
+TEST_CASE("Moved sleeping 2D body wakes up")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    auto body = node->CreateComponent<RigidBody2D>();
+    body->SetBodyType(BT_DYNAMIC);
+    body->SetAwake(false);
+
+    node->SetPosition2D(Vector2(0.0f, 5.0f));
+    CHECK(body->IsAwake());
+}
