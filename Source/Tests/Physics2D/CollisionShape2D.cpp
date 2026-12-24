@@ -152,3 +152,17 @@ TEST_CASE("Invalid 2D polygon has no fixture")
     polygon->SetVertices({Vector2::ZERO, Vector2::RIGHT, Vector2::UP});
     CHECK(polygon->GetFixture());
 }
+
+TEST_CASE("2D shape follows a small scale change")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    node->SetScale(0.01f);
+    node->CreateComponent<RigidBody2D>();
+    auto shape = node->CreateComponent<CollisionCircle2D>();
+    shape->SetRadius(10.0f);
+
+    node->SetScale(0.05f);
+    CHECK(shape->GetFixture()->GetShape()->m_radius == Catch::Approx(0.5f));
+}

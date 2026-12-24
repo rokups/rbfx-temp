@@ -310,8 +310,9 @@ void CollisionShape2D::OnMarkedDirty(Node* node)
     // Use signed world scale to allow flipping of sprites by negative scale to work properly in regard to the collision shape
     Vector3 newWorldScale = node_->GetSignedWorldScale();
 
-    Vector3 delta = newWorldScale - cachedWorldScale_;
-    if (delta.DotProduct(delta) < 0.01f)
+    // Relative threshold: rotation adds noise to the decomposed scale
+    const Vector2 delta = (newWorldScale - cachedWorldScale_).ToVector2();
+    if (delta.LengthSquared() <= 1e-8f * cachedWorldScale_.ToVector2().LengthSquared())
         return;
 
     // Physics operations are not safe from worker threads
