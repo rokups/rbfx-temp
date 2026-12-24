@@ -303,7 +303,8 @@ void ParticleEffect2D::SetSpeedVariance(float speedVariance)
 
 void ParticleEffect2D::SetParticleLifeSpan(float particleLifeSpan)
 {
-    particleLifeSpan_ = particleLifeSpan;
+    // The time between two particles is a fraction of the life span, zero would not end the emit loop.
+    particleLifeSpan_ = Max(0.01f, particleLifeSpan);
 }
 
 void ParticleEffect2D::SetParticleLifespanVariance(float particleLifespanVariance)

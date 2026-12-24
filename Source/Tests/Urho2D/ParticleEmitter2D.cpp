@@ -36,3 +36,11 @@ TEST_CASE("ParticleEmitter2D set up outside a scene has a material")
     scene->AddChild(node);
     CHECK(emitter->GetSourceBatches()[0].material_);
 }
+
+TEST_CASE("Life span of ParticleEffect2D stays positive")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto effect = MakeShared<ParticleEffect2D>(context);
+    effect->SetParticleLifeSpan(0.0f);
+    CHECK(effect->GetParticleLifeSpan() == 0.01f);
+}
