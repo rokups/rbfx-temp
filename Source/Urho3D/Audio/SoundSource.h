@@ -201,10 +201,10 @@ private:
     /// Mix a mono track into a surround buffer.
     void MixMonoToSurroundIP(
         Sound* sound, int* dest, unsigned samples, int mixRate, float effectiveFrequency, SpeakerMode speakers);
-    /// Mix stereo sample into multichannel. Front-center and LFE are ommitted.
+    /// Mix stereo sample into multichannel. Front-center and LFE get the average of left and right.
     void MixStereoToMulti(
         Sound* sound, int* dest, unsigned samples, int mixRate, float effectiveFrequency, SpeakerMode speakers);
-    /// Mix stereo sample into multichannel. Front-center and LFE are ommitted.
+    /// Mix stereo sample into multichannel. Front-center and LFE get the average of left and right.
     void MixStereoToMultiIP(
         Sound* sound, int* dest, unsigned samples, int mixRate, float effectiveFrequency, SpeakerMode speakers);
     /// Advance playback pointer without producing audible output.

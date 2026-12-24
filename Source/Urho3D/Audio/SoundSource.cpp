@@ -87,6 +87,16 @@ static const int SOUND_SOURCE_LOW_FREQ_CHANNEL[] = {
 
 #define GET_IP_SAMPLE_RIGHT() (((((int)pos[3] - (int)pos[1]) * fractPos) / 65536) + (int)pos[1])
 
+// A stereo source gives the average of both sides to the center and the low frequency channel
+#define MIX_CENTER_AND_LOW_FREQ(value) \
+    { \
+        const int center = (value); \
+        *dest = *dest + center; \
+        ++dest; \
+        *dest = *dest + center; \
+        ++dest; \
+    }
+
 static const int STREAM_SAFETY_SAMPLES = 4;
 
 extern const char* autoRemoveModeNames[];
@@ -1426,8 +1436,7 @@ void SoundSource::MixStereoToMulti(
                 {
                     if (speakers == SPK_SURROUND_5_1)
                     {
-                        ++dest; // FC
-                        ++dest; // LFE
+                        MIX_CENTER_AND_LOW_FREQ((pos[0] * vol + pos[1] * vol) / 512);
                     }
 
                     *dest = *dest + (pos[0] * vol) / 256; // RL
@@ -1451,8 +1460,7 @@ void SoundSource::MixStereoToMulti(
                 {
                     if (speakers == SPK_SURROUND_5_1)
                     {
-                        ++dest; // FC
-                        ++dest; // LFE
+                        MIX_CENTER_AND_LOW_FREQ((pos[0] * vol + pos[1] * vol) / 512);
                     }
                     *dest = *dest + (pos[0] * vol) / 256; // RL
                     ++dest;
@@ -1482,8 +1490,7 @@ void SoundSource::MixStereoToMulti(
                 {
                     if (speakers == SPK_SURROUND_5_1)
                     {
-                        ++dest; // FC
-                        ++dest; // LFE
+                        MIX_CENTER_AND_LOW_FREQ((pos[0] * vol + pos[1] * vol) / 2);
                     }
                     *dest = *dest + pos[0] * vol; // RL
                     ++dest;
@@ -1506,8 +1513,7 @@ void SoundSource::MixStereoToMulti(
                 {
                     if (speakers == SPK_SURROUND_5_1)
                     {
-                        ++dest; // FC
-                        ++dest; // LFE
+                        MIX_CENTER_AND_LOW_FREQ((pos[0] * vol + pos[1] * vol) / 2);
                     }
 
                     *dest = *dest + pos[0] * vol; // RL
@@ -1558,10 +1564,7 @@ void SoundSource::MixStereoToMultiIP(
                 {
                     if (speakers == SPK_SURROUND_5_1)
                     {
-                        *dest = *dest + (((GET_IP_SAMPLE_LEFT() * vol) + GET_IP_SAMPLE_RIGHT() * vol) / 256) / 2;
-                        ++dest; // FC
-                        *dest = *dest + (((GET_IP_SAMPLE_LEFT() * vol) + GET_IP_SAMPLE_RIGHT() * vol) / 256) / 2;
-                        ++dest; // LFE
+                        MIX_CENTER_AND_LOW_FREQ((GET_IP_SAMPLE_LEFT() * vol + GET_IP_SAMPLE_RIGHT() * vol) / 512);
                     }
 
                     *dest = *dest + (GET_IP_SAMPLE_LEFT() * vol) / 256; // RL
@@ -1585,8 +1588,7 @@ void SoundSource::MixStereoToMultiIP(
                 {
                     if (speakers == SPK_SURROUND_5_1)
                     {
-                        ++dest; // FC
-                        ++dest; // LFE
+                        MIX_CENTER_AND_LOW_FREQ((GET_IP_SAMPLE_LEFT() * vol + GET_IP_SAMPLE_RIGHT() * vol) / 512);
                     }
 
                     *dest = *dest + (GET_IP_SAMPLE_LEFT() * vol) / 256; // RL
@@ -1617,8 +1619,7 @@ void SoundSource::MixStereoToMultiIP(
                 {
                     if (speakers == SPK_SURROUND_5_1)
                     {
-                        ++dest; // FC
-                        ++dest; // LFE
+                        MIX_CENTER_AND_LOW_FREQ((GET_IP_SAMPLE_LEFT() * vol + GET_IP_SAMPLE_RIGHT() * vol) / 2);
                     }
 
                     *dest = *dest + GET_IP_SAMPLE_LEFT() * vol; // RL
@@ -1642,8 +1643,7 @@ void SoundSource::MixStereoToMultiIP(
                 {
                     if (speakers == SPK_SURROUND_5_1)
                     {
-                        ++dest; // FC
-                        ++dest; // LFE
+                        MIX_CENTER_AND_LOW_FREQ((GET_IP_SAMPLE_LEFT() * vol + GET_IP_SAMPLE_RIGHT() * vol) / 2);
                     }
 
                     *dest = *dest + GET_IP_SAMPLE_LEFT() * vol; // RL

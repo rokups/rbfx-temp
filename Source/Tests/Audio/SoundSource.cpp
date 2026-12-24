@@ -114,3 +114,23 @@ TEST_CASE("Surround volumes do not depend on interpolation")
     }
     CHECK(output[0] == output[1]);
 }
+
+TEST_CASE("Stereo source writes the same center and low frequency in each path")
+{
+    for (const bool interpolation : {false, true})
+    {
+        auto context = Tests::CreateAudioContext(SPK_SURROUND_5_1, interpolation);
+        for (const bool sixteenBit : {false, true})
+        {
+            for (const bool looped : {false, true})
+            {
+                CAPTURE(interpolation, sixteenBit, looped);
+                TestSource test(context, true, sixteenBit, looped);
+                const auto output = test.Mix(10);
+                CHECK(output[2] == (output[0] + output[1]) / 2);
+                CHECK(output[3] == output[2]);
+            }
+        }
+        context->GetSubsystem<Audio>()->Close();
+    }
+}
