@@ -9,7 +9,7 @@
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/Core/Timer.h"
 
-#include <SDL_timer.h>
+#include <SDL3/SDL_timer.h>
 
 #include <ctime>
 

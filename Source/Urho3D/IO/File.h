@@ -11,7 +11,7 @@
 #include "Urho3D/IO/AbstractFile.h"
 
 #ifdef __ANDROID__
-struct SDL_RWops;
+struct SDL_IOStream;
 #endif
 
 namespace Urho3D
@@ -117,7 +117,7 @@ private:
     void* handle_;
 #ifdef __ANDROID__
     /// SDL RWops context for Android asset loading.
-    SDL_RWops* assetHandle_;
+    SDL_IOStream* assetHandle_;
 #endif
     /// Read buffer for Android asset or compressed file loading.
     ea::shared_array<unsigned char> readBuffer_;

@@ -20,7 +20,7 @@
 
 #include <EASTL/utility.h>
 
-#include <SDL_surface.h>
+#include <SDL3/SDL_surface.h>
 #ifdef URHO3D_WEBP
     #include <webp/decode.h>
     #include <webp/encode.h>

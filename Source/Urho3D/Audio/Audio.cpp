@@ -16,7 +16,7 @@
 #include "Urho3D/Core/Profiler.h"
 #include "Urho3D/IO/Log.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "Urho3D/DebugNew.h"
 
@@ -103,7 +103,7 @@ bool Audio::SetMode(int bufferLengthMSec, int mixRate, SpeakerMode speakerMode, 
 
     desired.freq = mixRate;
 
-    desired.format = AUDIO_S16;
+    desired.format = SDL_AUDIO_S16LE;
     desired.callback = SDLAudioCallback;
     desired.userdata = this;
 
@@ -121,11 +121,11 @@ bool Audio::SetMode(int bufferLengthMSec, int mixRate, SpeakerMode speakerMode, 
         if (!canChangeChannels)
             allowedChanges &= ~SDL_AUDIO_ALLOW_CHANNELS_CHANGE;
 
-        unsigned deviceID = SDL_OpenAudioDevice(nullptr, SDL_FALSE, &desired, &obtained, allowedChanges);
+        unsigned deviceID = SDL_OpenAudioDevice(nullptr, false, &desired, &obtained, allowedChanges);
         if (!deviceID)
             return 0;
 
-        if (obtained.format != AUDIO_S16)
+        if (obtained.format != SDL_AUDIO_S16LE)
         {
             URHO3D_LOGERROR("Could not initialize audio output, 16-bit buffer format not supported");
             SDL_CloseAudioDevice(deviceID);
@@ -438,11 +438,11 @@ StringVector Audio::EnumerateMicrophones() const
 {
     StringVector ret;
 
-    const int recordingDeviceCt = SDL_GetNumAudioDevices(SDL_TRUE);
+    const int recordingDeviceCt = SDL_GetNumAudioDevices(true);
     for (int i = 0; i < recordingDeviceCt; ++i)
     {
         // also need to update "which" as this could change
-        const char* deviceName = SDL_GetAudioDeviceName(i, SDL_TRUE);
+        const char* deviceName = SDL_GetAudioDeviceName(i, true);
         for (auto mic : microphones_)
         {
             auto ptr = mic.Lock();
@@ -466,12 +466,12 @@ void SDL_audioRecordingCallback(void* userdata, Uint8* stream, int len)
 
 SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSpeechRecog, unsigned wantedFreq, unsigned silenceLevelLimit)
 {
-    const int recordingDeviceCt = SDL_GetNumAudioDevices(SDL_TRUE);
+    const int recordingDeviceCt = SDL_GetNumAudioDevices(true);
 
     // update "which"
     for (int deviceIdx = 0; deviceIdx < recordingDeviceCt; ++deviceIdx)
     {
-        const char* deviceName = SDL_GetAudioDeviceName(deviceIdx, SDL_TRUE);
+        const char* deviceName = SDL_GetAudioDeviceName(deviceIdx, true);
         for (auto mic : microphones_)
         {
             auto ptr = mic.Lock();
@@ -485,7 +485,7 @@ SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSp
 
     for (int i = 0; i < recordingDeviceCt; ++i)
     {
-        const char* deviceName = SDL_GetAudioDeviceName(i, SDL_TRUE);
+        const char* deviceName = SDL_GetAudioDeviceName(i, true);
 
         if (Compare(name, deviceName, false) == 0)
         {
@@ -510,7 +510,7 @@ SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSp
                 int f = wantedFreq == 0 ? recordingFreq[forSpeechRecog][i] : wantedFreq;
 
                 recordSpec.freq = f;
-                recordSpec.format = AUDIO_S16;
+                recordSpec.format = SDL_AUDIO_S16LE;
                 recordSpec.channels = 1;
                 recordSpec.samples = f / 2; // aim for 500ms, to prevent pause loss? TODO: make this configurable?
                 recordSpec.callback = SDL_audioRecordingCallback;
@@ -518,7 +518,7 @@ SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSp
 
                 SDL_AudioSpec gotRecordSpec;
                 SDL_zero(gotRecordSpec);
-                auto deviceID = SDL_OpenAudioDevice(deviceName, SDL_TRUE, &recordSpec, &gotRecordSpec, 0);
+                auto deviceID = SDL_OpenAudioDevice(deviceName, true, &recordSpec, &gotRecordSpec, 0);
                 if (deviceID != 0)
                 {
                     mic->SetWakeThreshold(silenceLevelLimit);

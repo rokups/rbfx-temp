@@ -27,7 +27,7 @@
 #include <imgui_internal.h>
 #include <ImGuizmo.h>
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #define IMGUI_IMPL_API IMGUI_API
 #include <imgui_impl_sdl2.h>
@@ -133,18 +133,18 @@ void SystemUI::OnRawEvent(VariantMap& args)
 
     switch (evt->type)
     {
-    case SDL_MOUSEMOTION:
+    case SDL_EVENT_MOUSE_MOTION:
         relativeMouseMove_.x_ += evt->motion.xrel;
         relativeMouseMove_.y_ += evt->motion.yrel;
         break;
-    case SDL_FINGERUP:
+    case SDL_EVENT_FINGER_UP:
     {
         io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
         io.AddMouseButtonEvent(0, false);
         io.AddMousePosEvent(-1, -1);
         break;
     }
-    case SDL_FINGERDOWN:
+    case SDL_EVENT_FINGER_DOWN:
     {
         io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
         ImVec2 mouse_pos((float)evt->tfinger.x, (float)evt->tfinger.y);
@@ -166,7 +166,7 @@ void SystemUI::OnRawEvent(VariantMap& args)
         io.AddMousePosEvent(mouse_pos.x, mouse_pos.y);
         break;
     }
-    case SDL_FINGERMOTION:
+    case SDL_EVENT_FINGER_MOTION:
     {
         ImVec2 mouse_pos((float)evt->tfinger.x, (float)evt->tfinger.y);
         if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
@@ -193,7 +193,7 @@ void SystemUI::OnRawEvent(VariantMap& args)
     // so that invisible cursor does not interact with UI widgets.
     // Mouse button release is allowed because relative mouse mode is usually disabled on release.
     const bool isRelativeMouseEventConsumed =
-        enableRelativeMouseMove_ && (evt->type == SDL_MOUSEBUTTONDOWN || evt->type == SDL_MOUSEMOTION);
+        enableRelativeMouseMove_ && (evt->type == SDL_EVENT_MOUSE_BUTTON_DOWN || evt->type == SDL_EVENT_MOUSE_MOTION);
     if (!isRelativeMouseEventConsumed)
         ImGui_ImplSDL2_ProcessEvent(evt);
 
@@ -202,20 +202,20 @@ void SystemUI::OnRawEvent(VariantMap& args)
     {
         switch (evt->type)
         {
-        case SDL_KEYDOWN:
-        case SDL_KEYUP:
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
             args[P_CONSUMED] = io.WantCaptureKeyboard;
             break;
-        case SDL_TEXTINPUT:
+        case SDL_EVENT_TEXT_INPUT:
             args[P_CONSUMED] = io.WantTextInput;
             break;
-        case SDL_MOUSEMOTION:
-        case SDL_MOUSEBUTTONDOWN:
-        case SDL_MOUSEBUTTONUP:
-        case SDL_MOUSEWHEEL:
-        case SDL_FINGERDOWN:
-        case SDL_FINGERUP:
-        case SDL_FINGERMOTION:
+        case SDL_EVENT_MOUSE_MOTION:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+        case SDL_EVENT_MOUSE_WHEEL:
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_MOTION:
             args[P_CONSUMED] = io.WantCaptureMouse || isRelativeMouseEventConsumed;
             break;
         default:
@@ -281,12 +281,12 @@ void SystemUI::SetRelativeMouseMove(bool enabled, bool revertMousePositionOnDisa
     if (!enabled || !currentWindow)
     {
         enableRelativeMouseMove_ = false;
-        SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_SetRelativeMouseMode(false);
         return;
     }
 
     enableRelativeMouseMove_ = true;
-    SDL_SetRelativeMouseMode(SDL_TRUE);
+    SDL_SetRelativeMouseMode(true);
 
     revertMousePositionOnDisable_ = revertMousePositionOnDisable;
     revertMousePosition_ = g.IO.MousePos;
@@ -311,7 +311,7 @@ void SystemUI::OnRenderEnd()
     if (enableRelativeMouseMove_ && !ui::IsAnyMouseDown())
     {
         enableRelativeMouseMove_ = false;
-        SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_SetRelativeMouseMode(false);
     }
 
     ImGuiIO& io = ui::GetIO();

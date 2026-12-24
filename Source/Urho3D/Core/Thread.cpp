@@ -13,7 +13,7 @@
 #else
 #include <pthread.h>
 #endif
-#include <SDL_hints.h>
+#include <SDL3/SDL_hints.h>
 #if defined(__ANDROID_API__) && __ANDROID_API__ < 26
 #include <linux/prctl.h>
 #include <sys/prctl.h>
@@ -59,7 +59,7 @@ DWORD WINAPI Thread::ThreadFunctionStatic(void* data)
         THREADNAME_INFO inf;
 
         /* C# and friends will try to catch this Exception, let's avoid it. */
-        if (!SDL_GetHintBoolean(SDL_HINT_WINDOWS_DISABLE_THREAD_NAMING, SDL_TRUE))
+        if (!SDL_GetHintBoolean(SDL_HINT_WINDOWS_DISABLE_THREAD_NAMING, true))
         {
             // This magic tells the debugger to name a thread if it's listening.
             SDL_zero(inf);

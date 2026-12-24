@@ -25,14 +25,14 @@
 #include <future>
 
 #ifdef __ANDROID__
-#include <SDL_rwops.h>
+#include <SDL3/SDL_iostream.h>
 #endif
 
-#include <SDL_filesystem.h>
+#include <SDL3/SDL_filesystem.h>
 
 #include <sys/stat.h>
 #include <cstdio>
-#include <SDL_error.h>
+#include <SDL3/SDL_error.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -840,10 +840,10 @@ bool FileSystem::FileExists(const ea::string& fileName) const
 #ifdef __ANDROID__
     if (URHO3D_IS_ASSET(fileName))
     {
-        SDL_RWops* rwOps = SDL_RWFromFile(URHO3D_ASSET(fileName), "rb");
+        SDL_IOStream* rwOps = SDL_IOFromFile(URHO3D_ASSET(fileName), "rb");
         if (rwOps)
         {
-            SDL_RWclose(rwOps);
+            SDL_CloseIO(rwOps);
             return true;
         }
         else

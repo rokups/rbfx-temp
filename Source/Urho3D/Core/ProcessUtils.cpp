@@ -91,7 +91,7 @@ inline void SetFPUState(unsigned control)
 }
 #endif
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "Urho3D/DebugNew.h"
 
@@ -743,7 +743,7 @@ ea::string GenerateUUID()
     RpcStringFreeA(&str);
     return result;
 #elif ANDROID
-    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
 
     auto cls = env->FindClass("java/util/UUID");
     auto randomUUID = env->GetStaticMethodID(cls, "randomUUID", "()Ljava/util/UUID;");

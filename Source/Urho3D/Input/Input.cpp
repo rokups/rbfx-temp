@@ -34,7 +34,7 @@
 #endif
 
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/html5.h>
@@ -280,7 +280,7 @@ int Win32_ResizingEventWatcher(void* data, SDL_Event* event)
     if (!Thread::IsMainThread())
         return 0;
 
-    if (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_RESIZED)
+    if (event->type == SDL_WINDOWEVENT && event->window.event == SDL_EVENT_WINDOW_RESIZED)
     {
         SDL_Window* win = SDL_GetWindowFromID(event->window.windowID);
         if (win == (SDL_Window*)data)
@@ -329,7 +329,7 @@ void JoystickState::Reset()
         if (joystick_ && !controller_)
         {
             Sint16 state {0};
-            if (SDL_JoystickGetAxisInitialState(joystick_, static_cast<int>(i), &state))
+            if (SDL_GetJoystickAxisInitialState(joystick_, static_cast<int>(i), &state))
             {
                 axes_[i] = Clamp(static_cast<float>(state) / 32767.0f, -1.0f, 1.0f);
                 validAxis_[i] = true;
@@ -380,7 +380,7 @@ Input::Input(Context* context) :
 {
     OnRawInput.Subscribe(this, RawInputPriority::SDLRawInput, &Input::OnSDLRawInput);
 
-    context_->RequireSDL(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
+    context_->RequireSDL(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD);
 
     for (int i = 0; i < TOUCHID_MAX; i++)
         availableTouchIDs_.push_back(i);
@@ -600,12 +600,12 @@ void Input::SetMouseVisible(bool enable, bool suppressEvent)
                     lastVisibleMousePosition_ = GetMousePosition();
 
                 if (mouseMode_ == MM_ABSOLUTE)
-                    SetMouseModeAbsolute(SDL_TRUE);
+                    SetMouseModeAbsolute(true);
 #else
                 if (mouseMode_ == MM_ABSOLUTE && !emscriptenPointerLock_)
                     emscriptenInput_->RequestPointerLock(MM_ABSOLUTE, suppressEvent);
 #endif
-                SDL_ShowCursor(SDL_FALSE);
+                SDL_ShowCursor(false);
                 mouseVisible_ = false;
             }
             else if (mouseMode_ != MM_RELATIVE)
@@ -614,7 +614,7 @@ void Input::SetMouseVisible(bool enable, bool suppressEvent)
 
 #ifndef __EMSCRIPTEN__
                 if (mouseMode_ == MM_ABSOLUTE)
-                    SetMouseModeAbsolute(SDL_FALSE);
+                    SetMouseModeAbsolute(false);
 
                 // Update cursor position
                 auto* ui = GetSubsystem<UI>();
@@ -641,7 +641,7 @@ void Input::SetMouseVisible(bool enable, bool suppressEvent)
                 if (mouseMode_ == MM_ABSOLUTE && emscriptenPointerLock_)
                     emscriptenInput_->ExitPointerLock(suppressEvent);
 #endif
-                SDL_ShowCursor(SDL_TRUE);
+                SDL_ShowCursor(true);
                 mouseVisible_ = true;
             }
         }
@@ -687,7 +687,7 @@ void Input::SetMouseVisibleEmscripten(bool enable, bool suppressEvent)
             if (enable)
             {
                 mouseVisible_ = true;
-                SDL_ShowCursor(SDL_TRUE);
+                SDL_ShowCursor(true);
                 emscriptenInput_->ExitPointerLock(suppressEvent);
             }
             else
@@ -695,7 +695,7 @@ void Input::SetMouseVisibleEmscripten(bool enable, bool suppressEvent)
                 if (emscriptenPointerLock_)
                 {
                     mouseVisible_ = false;
-                    SDL_ShowCursor(SDL_FALSE);
+                    SDL_ShowCursor(false);
                 }
                 else
                     emscriptenInput_->RequestPointerLock(MM_ABSOLUTE, suppressEvent);
@@ -704,7 +704,7 @@ void Input::SetMouseVisibleEmscripten(bool enable, bool suppressEvent)
         else
         {
             mouseVisible_ = enable;
-            SDL_ShowCursor(enable ? SDL_TRUE : SDL_FALSE);
+            SDL_ShowCursor(enable ? true : false);
         }
     }
 
@@ -833,14 +833,14 @@ void Input::ResetMouseGrabbed()
 
 
 #ifndef __EMSCRIPTEN__
-void Input::SetMouseModeAbsolute(SDL_bool enable)
+void Input::SetMouseModeAbsolute(bool enable)
 {
     SDL_Window* const window = graphics_->GetWindow();
 
     SDL_SetWindowGrab(window, enable);
 }
 
-void Input::SetMouseModeRelative(SDL_bool enable)
+void Input::SetMouseModeRelative(bool enable)
 {
     SDL_Window* const window = graphics_->GetWindow();
 
@@ -875,31 +875,31 @@ void Input::SetMouseMode(MouseMode mode, bool suppressEvent)
             if (previousMode == MM_ABSOLUTE)
             {
                 if (!mouseVisible_)
-                    SetMouseModeAbsolute(SDL_FALSE);
+                    SetMouseModeAbsolute(false);
             }
             if (previousMode == MM_RELATIVE)
             {
-                SetMouseModeRelative(SDL_FALSE);
+                SetMouseModeRelative(false);
                 ResetMouseVisible();
             }
             else if (previousMode == MM_WRAP)
-                SDL_SetWindowGrab(window, SDL_FALSE);
+                SDL_SetWindowGrab(window, false);
 
             // Handle changing to new mode
             if (mode == MM_ABSOLUTE)
             {
                 if (!mouseVisible_)
-                    SetMouseModeAbsolute(SDL_TRUE);
+                    SetMouseModeAbsolute(true);
             }
             else if (mode == MM_RELATIVE)
             {
                 SetMouseVisible(false, true);
-                SetMouseModeRelative(SDL_TRUE);
+                SetMouseModeRelative(true);
             }
             else if (mode == MM_WRAP)
             {
                 SetMouseGrabbed(true, suppressEvent);
-                SDL_SetWindowGrab(window, SDL_TRUE);
+                SDL_SetWindowGrab(window, true);
             }
 
             if (mode != MM_WRAP)
@@ -1186,7 +1186,7 @@ void Input::SetScreenJoystickVisible(SDL_JoystickID id, bool enable)
 
 void Input::SetScreenKeyboardVisible(bool enable)
 {
-    if (enable != !!SDL_IsTextInputActive())
+    if (enable != !!SDL_TextInputActive())
     {
         if (enable)
             SDL_StartTextInput();
@@ -1274,7 +1274,7 @@ void Input::RemoveAllGestures()
 
 SDL_JoystickID Input::OpenJoystick(unsigned index)
 {
-    SDL_Joystick* joystick = SDL_JoystickOpen(index);
+    SDL_Joystick* joystick = SDL_OpenJoystick(index);
     if (!joystick)
     {
         URHO3D_LOGERRORF("Cannot open joystick #%d", index);
@@ -1282,26 +1282,26 @@ SDL_JoystickID Input::OpenJoystick(unsigned index)
     }
 
     // Create joystick state for the new joystick
-    int joystickID = SDL_JoystickInstanceID(joystick);
+    int joystickID = SDL_GetJoystickID(joystick);
     JoystickState& state = joysticks_[joystickID];
     state.joystick_ = joystick;
     state.type_ = static_cast<JoystickDeviceType>(SDL_JoystickGetDeviceType(index));
     state.joystickID_ = joystickID;
-    state.name_ = SDL_JoystickName(joystick);
-    if (SDL_IsGameController(index))
-        state.controller_ = SDL_GameControllerOpen(index);
+    state.name_ = SDL_GetJoystickName(joystick);
+    if (SDL_IsGamepad(index))
+        state.controller_ = SDL_OpenGamepad(index);
 
-    auto numButtons = (unsigned)SDL_JoystickNumButtons(joystick);
-    auto numAxes = (unsigned)SDL_JoystickNumAxes(joystick);
-    auto numHats = (unsigned)SDL_JoystickNumHats(joystick);
+    auto numButtons = (unsigned)SDL_GetNumJoystickButtons(joystick);
+    auto numAxes = (unsigned)SDL_GetNumJoystickAxes(joystick);
+    auto numHats = (unsigned)SDL_GetNumJoystickHats(joystick);
 
     // When the joystick is a controller, make sure there's enough axes & buttons for the standard controller mappings
     if (state.controller_)
     {
-        if (numButtons < SDL_CONTROLLER_BUTTON_MAX)
-            numButtons = SDL_CONTROLLER_BUTTON_MAX;
-        if (numAxes < SDL_CONTROLLER_AXIS_MAX)
-            numAxes = SDL_CONTROLLER_AXIS_MAX;
+        if (numButtons < SDL_GAMEPAD_BUTTON_COUNT)
+            numButtons = SDL_GAMEPAD_BUTTON_COUNT;
+        if (numAxes < SDL_GAMEPAD_AXIS_COUNT)
+            numAxes = SDL_GAMEPAD_AXIS_COUNT;
     }
 
     state.Initialize(numButtons, numAxes, numHats);
@@ -1556,7 +1556,7 @@ bool Input::GetScreenKeyboardSupport() const
 
 bool Input::IsScreenKeyboardVisible() const
 {
-    return SDL_IsTextInputActive();
+    return SDL_TextInputActive();
 }
 
 bool Input::IsMouseLocked() const
@@ -1665,7 +1665,7 @@ void Input::GainFocus()
 
     // Re-establish mouse cursor hiding as necessary
     if (!mouseVisible_)
-        SDL_ShowCursor(SDL_FALSE);
+        SDL_ShowCursor(false);
 
     SendInputFocusEvent();
 }
@@ -1678,7 +1678,7 @@ void Input::LoseFocus()
     focusedThisFrame_ = false;
 
     // Show the mouse cursor when inactive
-    SDL_ShowCursor(SDL_TRUE);
+    SDL_ShowCursor(true);
 
     // Change mouse mode -- removing any cursor grabs, etc.
 #ifndef __EMSCRIPTEN__
@@ -1960,40 +1960,40 @@ void Input::HandleSDLEvent(void* sdlEvent)
     {
         switch (evt.type)
         {
-        case SDL_KEYDOWN:
-        case SDL_KEYUP:
-        case SDL_TEXTEDITING:
-        case SDL_TEXTINPUT:
-        case SDL_KEYMAPCHANGED:
-        case SDL_MOUSEMOTION:
-        case SDL_MOUSEBUTTONDOWN:
-        case SDL_MOUSEBUTTONUP:
-        case SDL_MOUSEWHEEL:
-        case SDL_JOYAXISMOTION:
-        case SDL_JOYBALLMOTION:
-        case SDL_JOYHATMOTION:
-        case SDL_JOYBUTTONDOWN:
-        case SDL_JOYBUTTONUP:
-        case SDL_JOYDEVICEADDED:
-        case SDL_JOYDEVICEREMOVED:
-        case SDL_CONTROLLERAXISMOTION:
-        case SDL_CONTROLLERBUTTONDOWN:
-        case SDL_CONTROLLERBUTTONUP:
-        case SDL_CONTROLLERDEVICEADDED:
-        case SDL_CONTROLLERDEVICEREMOVED:
-        case SDL_CONTROLLERDEVICEREMAPPED:
-        case SDL_FINGERDOWN:
-        case SDL_FINGERUP:
-        case SDL_FINGERMOTION:
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+        case SDL_EVENT_TEXT_EDITING:
+        case SDL_EVENT_TEXT_INPUT:
+        case SDL_EVENT_KEYMAP_CHANGED:
+        case SDL_EVENT_MOUSE_MOTION:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+        case SDL_EVENT_MOUSE_WHEEL:
+        case SDL_EVENT_JOYSTICK_AXIS_MOTION:
+        case SDL_EVENT_JOYSTICK_BALL_MOTION:
+        case SDL_EVENT_JOYSTICK_HAT_MOTION:
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+        case SDL_EVENT_JOYSTICK_BUTTON_UP:
+        case SDL_EVENT_JOYSTICK_ADDED:
+        case SDL_EVENT_JOYSTICK_REMOVED:
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        case SDL_EVENT_GAMEPAD_ADDED:
+        case SDL_EVENT_GAMEPAD_REMOVED:
+        case SDL_EVENT_GAMEPAD_REMAPPED:
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_MOTION:
         case SDL_DOLLARGESTURE:
         case SDL_DOLLARRECORD:
         case SDL_MULTIGESTURE:
-        case SDL_CLIPBOARDUPDATE:
-        case SDL_DROPFILE:
-        case SDL_DROPTEXT:
-        case SDL_DROPBEGIN:
-        case SDL_DROPCOMPLETE:
-        case SDL_SENSORUPDATE:
+        case SDL_EVENT_CLIPBOARD_UPDATE:
+        case SDL_EVENT_DROP_FILE:
+        case SDL_EVENT_DROP_TEXT:
+        case SDL_EVENT_DROP_BEGIN:
+        case SDL_EVENT_DROP_COMPLETE:
+        case SDL_EVENT_SENSOR_UPDATE:
             return;
         default:
             break;
@@ -2001,18 +2001,18 @@ void Input::HandleSDLEvent(void* sdlEvent)
     }
 
     // While not having input focus, skip key/mouse/touch/joystick events, except for the "click to focus" mechanism
-    if (!inputFocus_ && evt.type >= SDL_KEYDOWN && evt.type <= SDL_MULTIGESTURE)
+    if (!inputFocus_ && evt.type >= SDL_EVENT_KEY_DOWN && evt.type <= SDL_MULTIGESTURE)
     {
 #ifdef REQUIRE_CLICK_TO_FOCUS
         // Require the click to be at least 1 pixel inside the window to disregard clicks in the title bar
-        if (evt.type == SDL_MOUSEBUTTONDOWN && evt.button.x > 0 && evt.button.y > 0 && evt.button.x < graphics_->GetWidth() - 1 &&
+        if (evt.type == SDL_EVENT_MOUSE_BUTTON_DOWN && evt.button.x > 0 && evt.button.y > 0 && evt.button.x < graphics_->GetWidth() - 1 &&
             evt.button.y < graphics_->GetHeight() - 1)
         {
             focusedThisFrame_ = true;
             // Do not cause the click to actually go throughfin
             return;
         }
-        else if (evt.type == SDL_FINGERDOWN)
+        else if (evt.type == SDL_EVENT_FINGER_DOWN)
         {
             // When focusing by touch, call GainFocus() immediately as it resets the state; a touch has sustained state
             // which should be kept
@@ -2025,15 +2025,15 @@ void Input::HandleSDLEvent(void* sdlEvent)
 
     switch (evt.type)
     {
-    case SDL_KEYDOWN:
+    case SDL_EVENT_KEY_DOWN:
         SetKey(ConvertSDLKeyCode(evt.key.keysym.sym, evt.key.keysym.scancode), (Scancode)evt.key.keysym.scancode, true);
         break;
 
-    case SDL_KEYUP:
+    case SDL_EVENT_KEY_UP:
         SetKey(ConvertSDLKeyCode(evt.key.keysym.sym, evt.key.keysym.scancode), (Scancode)evt.key.keysym.scancode, false);
         break;
 
-    case SDL_TEXTINPUT:
+    case SDL_EVENT_TEXT_INPUT:
         {
             using namespace TextInput;
 
@@ -2043,7 +2043,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_TEXTEDITING:
+    case SDL_EVENT_TEXT_EDITING:
         {
             using namespace TextEditing;
 
@@ -2055,7 +2055,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_MOUSEBUTTONDOWN:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
         if (!touchEmulation_)
         {
             const auto mouseButton = static_cast<MouseButton>(1u << (evt.button.button - 1u));  // NOLINT(misc-misplaced-widening-cast)
@@ -2066,7 +2066,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
             const Vector2 relativePosition = GetRelativeMousePosition();
 
             SDL_Event event;
-            event.type = SDL_FINGERDOWN;
+            event.type = SDL_EVENT_FINGER_DOWN;
             event.tfinger.touchId = 0;
             event.tfinger.fingerId = evt.button.button - 1;
             event.tfinger.pressure = 1.0f;
@@ -2078,7 +2078,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_MOUSEBUTTONUP:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
         if (!touchEmulation_)
         {
             const auto mouseButton = static_cast<MouseButton>(1u << (evt.button.button - 1u));  // NOLINT(misc-misplaced-widening-cast)
@@ -2089,7 +2089,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
             const Vector2 relativePosition = GetRelativeMousePosition();
 
             SDL_Event event;
-            event.type = SDL_FINGERUP;
+            event.type = SDL_EVENT_FINGER_UP;
             event.tfinger.touchId = 0;
             event.tfinger.fingerId = evt.button.button - 1;
             event.tfinger.pressure = 0.0f;
@@ -2101,7 +2101,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_MOUSEMOTION:
+    case SDL_EVENT_MOUSE_MOTION:
 #ifndef __EMSCRIPTEN__
         if ((sdlMouseRelative_ || mouseVisible_ || mouseMode_ == MM_FREE) && !touchEmulation_)
 #else
@@ -2150,7 +2150,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
             const Vector2 relativePosition = GetRelativeMousePosition();
 
             SDL_Event event;
-            event.type = SDL_FINGERMOTION;
+            event.type = SDL_EVENT_FINGER_MOTION;
             event.tfinger.touchId = 0;
             event.tfinger.fingerId = 0;
             event.tfinger.pressure = 1.0f;
@@ -2162,12 +2162,12 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_MOUSEWHEEL:
+    case SDL_EVENT_MOUSE_WHEEL:
         if (!touchEmulation_)
             SetMouseWheel(evt.wheel.y);
         break;
 
-    case SDL_FINGERDOWN:
+    case SDL_EVENT_FINGER_DOWN:
         if (evt.tfinger.touchId != SDL_TOUCH_MOUSEID)
         {
             int touchID = GetTouchIndexFromID(evt.tfinger.fingerId & 0x7ffffffu);
@@ -2193,7 +2193,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_FINGERUP:
+    case SDL_EVENT_FINGER_UP:
         if (evt.tfinger.touchId != SDL_TOUCH_MOUSEID)
         {
             int touchID = GetTouchIndexFromID(evt.tfinger.fingerId & 0x7ffffffu);
@@ -2216,7 +2216,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_FINGERMOTION:
+    case SDL_EVENT_FINGER_MOTION:
         if (evt.tfinger.touchId != SDL_TOUCH_MOUSEID)
         {
             int touchID = GetTouchIndexFromID(evt.tfinger.fingerId & 0x7ffffffu);
@@ -2285,7 +2285,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_JOYDEVICEADDED:
+    case SDL_EVENT_JOYSTICK_ADDED:
         {
             using namespace JoystickConnected;
 
@@ -2297,7 +2297,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_JOYDEVICEREMOVED:
+    case SDL_EVENT_JOYSTICK_REMOVED:
         {
             using namespace JoystickDisconnected;
 
@@ -2309,7 +2309,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_JOYBUTTONDOWN:
+    case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
         {
             using namespace JoystickButtonDown;
 
@@ -2334,7 +2334,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_JOYBUTTONUP:
+    case SDL_EVENT_JOYSTICK_BUTTON_UP:
         {
             using namespace JoystickButtonUp;
 
@@ -2358,7 +2358,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_JOYAXISMOTION:
+    case SDL_EVENT_JOYSTICK_AXIS_MOTION:
         {
             using namespace JoystickAxisMove;
 
@@ -2387,7 +2387,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_JOYHATMOTION:
+    case SDL_EVENT_JOYSTICK_HAT_MOTION:
         {
             using namespace JoystickHatMove;
 
@@ -2407,7 +2407,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_CONTROLLERBUTTONDOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         {
             using namespace JoystickButtonDown;
 
@@ -2428,7 +2428,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_CONTROLLERBUTTONUP:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
         {
             using namespace JoystickButtonUp;
 
@@ -2448,7 +2448,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_CONTROLLERAXISMOTION:
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         {
             using namespace JoystickAxisMove;
 
@@ -2473,13 +2473,13 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             switch (evt.window.event)
             {
-            case SDL_WINDOWEVENT_MINIMIZED:
+            case SDL_EVENT_WINDOW_MINIMIZED:
                 minimized_ = true;
                 SendInputFocusEvent();
                 break;
 
-            case SDL_WINDOWEVENT_MAXIMIZED:
-            case SDL_WINDOWEVENT_RESTORED:
+            case SDL_EVENT_WINDOW_MAXIMIZED:
+            case SDL_EVENT_WINDOW_RESTORED:
 #if defined(IOS) || defined(TVOS) || defined (__ANDROID__)
                 // On iOS/tvOS we never lose the GL context, but may have done GPU object changes that could not be applied yet. Apply them now
                 // On Android the old GL context may be lost already, restore GPU objects to the new GL context
@@ -2490,11 +2490,11 @@ void Input::HandleSDLEvent(void* sdlEvent)
                 SendInputFocusEvent();
                 break;
 
-            case SDL_WINDOWEVENT_RESIZED:
+            case SDL_EVENT_WINDOW_RESIZED:
                 if (graphics_)
                     graphics_->OnWindowResized();
                 break;
-            case SDL_WINDOWEVENT_MOVED:
+            case SDL_EVENT_WINDOW_MOVED:
                 if (graphics_)
                     graphics_->OnWindowMoved();
                 break;
@@ -2504,7 +2504,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_DROPFILE:
+    case SDL_EVENT_DROP_FILE:
         {
             using namespace DropFile;
 
@@ -2516,9 +2516,9 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_AUDIODEVICEADDED:
+    case SDL_EVENT_AUDIO_DEVICE_ADDED:
         {
-            if (evt.adevice.iscapture == SDL_FALSE)
+            if (evt.adevice.iscapture == false)
             {
                 auto audio = GetSubsystem<Audio>();
                 if (audio && audio->IsInitialized())
@@ -2527,7 +2527,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_AUDIODEVICEREMOVED:
+    case SDL_EVENT_AUDIO_DEVICE_REMOVED:
         {
             if (evt.adevice.iscapture)
                 GetSubsystem<Audio>()->CloseMicrophoneForLoss(evt.adevice.which);
@@ -2536,7 +2536,7 @@ void Input::HandleSDLEvent(void* sdlEvent)
         }
         break;
 
-    case SDL_QUIT:
+    case SDL_EVENT_QUIT:
         SendEvent(E_EXITREQUESTED);
         break;
 
@@ -2630,7 +2630,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
         const Variant& mouseButtonBindingVar = element->GetVar(VAR_BUTTON_MOUSE_BUTTON_BINDING);
         if (keyBindingVar.IsEmpty() && mouseButtonBindingVar.IsEmpty())
         {
-            evt.type = eventType == E_TOUCHBEGIN ? SDL_JOYBUTTONDOWN : SDL_JOYBUTTONUP;
+            evt.type = eventType == E_TOUCHBEGIN ? SDL_EVENT_JOYSTICK_BUTTON_DOWN : SDL_EVENT_JOYSTICK_BUTTON_UP;
             evt.jbutton.which = joystickID;
             evt.jbutton.button = (Uint8)ToUInt(name.substr(6));
         }
@@ -2638,7 +2638,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
         {
             if (!keyBindingVar.IsEmpty())
             {
-                evt.type = eventType == E_TOUCHBEGIN ? SDL_KEYDOWN : SDL_KEYUP;
+                evt.type = eventType == E_TOUCHBEGIN ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
                 evt.key.keysym.sym = ToLower(keyBindingVar.GetInt());
                 evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
             }
@@ -2650,7 +2650,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
                 touchEmulation_ = false;
 
                 SDL_Event mouseEvent;
-                mouseEvent.type = eventType == E_TOUCHBEGIN ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+                mouseEvent.type = eventType == E_TOUCHBEGIN ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
                 mouseEvent.button.button = (Uint8)mouseButtonBindingVar.GetInt();
                 HandleSDLEvent(&mouseEvent);
 
@@ -2663,7 +2663,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
         Variant keyBindingVar = element->GetVar(VAR_BUTTON_KEY_BINDING);
         if (keyBindingVar.IsEmpty())
         {
-            evt.type = SDL_JOYHATMOTION;
+            evt.type = SDL_EVENT_JOYSTICK_HAT_MOTION;
             evt.jaxis.which = joystickID;
             evt.jhat.hat = (Uint8)ToUInt(name.substr(3));
             evt.jhat.value = HAT_CENTER;
@@ -2687,7 +2687,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
 
             if (eventType == E_TOUCHEND)
             {
-                evt.type = SDL_KEYUP;
+                evt.type = SDL_EVENT_KEY_UP;
                 evt.key.keysym.sym = element->GetVar(VAR_LAST_KEYSYM).GetInt();
                 evt.key.keysym.scancode = SDL_SCANCODE_UNKNOWN;
                 if (!evt.key.keysym.sym)
@@ -2697,7 +2697,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
             }
             else
             {
-                evt.type = SDL_KEYDOWN;
+                evt.type = SDL_EVENT_KEY_DOWN;
                 IntVector2 relPosition = position - element->GetScreenPosition() - element->GetSize() / 2;
                 if (relPosition.y_ < 0 && Abs(relPosition.x_ * 3 / 2) < Abs(relPosition.y_))
                     evt.key.keysym.sym = keyBinding.left_;      // The integers are encoded in WSAD order to l-t-r-b
@@ -2714,7 +2714,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
                 {
                     // Dragging past the directional boundary will cause an additional key up event for previous key symbol
                     SDL_Event keyEvent;
-                    keyEvent.type = SDL_KEYUP;
+                    keyEvent.type = SDL_EVENT_KEY_UP;
                     keyEvent.key.keysym.sym = element->GetVar(VAR_LAST_KEYSYM).GetInt();
                     if (keyEvent.key.keysym.sym)
                     {

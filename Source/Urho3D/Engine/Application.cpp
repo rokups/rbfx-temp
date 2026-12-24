@@ -18,7 +18,7 @@
 
 #if defined(IOS) || defined(TVOS)
 #include "Urho3D/Graphics/Graphics.h"
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #endif
 #include "Urho3D/Core/CommandLine.h"
 
@@ -28,7 +28,7 @@ namespace Urho3D
 {
 
 #if defined(IOS) || defined(TVOS) || defined(__EMSCRIPTEN__)
-// Code for supporting SDL_iPhoneSetAnimationCallback() and emscripten_set_main_loop_arg()
+// Code for supporting SDL_SetiOSAnimationCallback() and emscripten_set_main_loop_arg()
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
 #endif
@@ -140,7 +140,7 @@ int Application::Run()
         // support calling the Stop() function, as the application will never stop manually
 #else
 #if defined(IOS) || defined(TVOS)
-        SDL_iPhoneSetAnimationCallback(GetSubsystem<Graphics>()->GetWindow(), 1, &RunFrame, engine_);
+        SDL_SetiOSAnimationCallback(GetSubsystem<Graphics>()->GetWindow(), 1, &RunFrame, engine_);
 #elif defined(__EMSCRIPTEN__)
         emscripten_set_main_loop_arg(RunFrame, engine_, 0, 1);
 #endif

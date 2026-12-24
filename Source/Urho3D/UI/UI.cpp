@@ -54,7 +54,7 @@
 #include "Urho3D/RenderPipeline/ShaderConsts.h"
 
 #include <cassert>
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "Urho3D/DebugNew.h"
 

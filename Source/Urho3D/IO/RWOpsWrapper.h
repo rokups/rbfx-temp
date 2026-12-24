@@ -7,7 +7,7 @@
 
 #include "Urho3D/IO/File.h"
 
-#include <SDL_rwops.h>
+#include <SDL3/SDL_iostream.h>
 
 namespace Urho3D
 {
@@ -29,11 +29,11 @@ public:
     }
 
     /// Return the RWOps structure.
-    SDL_RWops* GetRWOps() { return &ops_; }
+    SDL_IOStream* GetRWOps() { return &ops_; }
 
 private:
     /// Return data size of the object.
-    static Sint64 Size(SDL_RWops* context)
+    static Sint64 Size(SDL_IOStream* context)
     {
         auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
         auto* des = dynamic_cast<Deserializer*>(object);
@@ -41,7 +41,7 @@ private:
     }
 
     /// Seek within the object's data.
-    static Sint64 Seek(SDL_RWops* context, Sint64 offset, int whence)
+    static Sint64 Seek(SDL_IOStream* context, Sint64 offset, int whence)
     {
         auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
         auto* des = dynamic_cast<Deserializer*>(object);
@@ -50,15 +50,15 @@ private:
 
         switch (whence)
         {
-        case RW_SEEK_SET:
+        case SDL_IO_SEEK_SET:
             des->Seek((unsigned)offset);
             break;
 
-        case RW_SEEK_CUR:
+        case SDL_IO_SEEK_CUR:
             des->Seek((unsigned)(des->GetPosition() + offset));
             break;
 
-        case RW_SEEK_END:
+        case SDL_IO_SEEK_END:
             des->Seek((unsigned)(des->GetSize() + offset));
             break;
 
@@ -71,7 +71,7 @@ private:
     }
 
     /// Close the object. Only meaningful for files, no-op otherwise.
-    static int Close(SDL_RWops* context)
+    static int Close(SDL_IOStream* context)
     {
         auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
         auto* file = dynamic_cast<File*>(object);
@@ -81,7 +81,7 @@ private:
     }
 
     /// Read from the object. Return number of "packets" read.
-    static size_t Read(SDL_RWops* context, void* ptr, size_t size, size_t maxNum)
+    static size_t Read(SDL_IOStream* context, void* ptr, size_t size, size_t maxNum)
     {
         auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
         auto* des = dynamic_cast<Deserializer*>(object);
@@ -89,7 +89,7 @@ private:
     }
 
     /// Write to the object. Return number of "packets" written.
-    static size_t Write(SDL_RWops* context, const void* ptr, size_t size, size_t maxNum)
+    static size_t Write(SDL_IOStream* context, const void* ptr, size_t size, size_t maxNum)
     {
         auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
         auto* ser = dynamic_cast<Serializer*>(object);
@@ -97,7 +97,7 @@ private:
     }
 
     /// SDL RWOps structure associated with the object.
-    SDL_RWops ops_;
+    SDL_IOStream ops_;
 };
 
 }

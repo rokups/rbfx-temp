@@ -11,7 +11,7 @@
 #include "Urho3D/Input/Input.h"
 #include "Urho3D/Input/InputEvents.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 namespace Urho3D
 {

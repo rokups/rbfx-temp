@@ -13,7 +13,7 @@
 #include "Urho3D/IO/PackageFile.h"
 
 #ifdef __ANDROID__
-#include <SDL_rwops.h>
+#include <SDL3/SDL_iostream.h>
 #endif
 
 #ifdef __EMSCRIPTEN__
@@ -377,7 +377,7 @@ void File::Close()
 #ifdef __ANDROID__
     if (assetHandle_)
     {
-        SDL_RWclose(assetHandle_);
+        SDL_CloseIO(assetHandle_);
         assetHandle_ = 0;
     }
 #endif
@@ -441,7 +441,7 @@ bool File::OpenInternal(const ea::string& fileName, FileMode mode, bool fromPack
             return false;
         }
 
-        assetHandle_ = SDL_RWFromFile(URHO3D_ASSET(fileName), "rb");
+        assetHandle_ = SDL_IOFromFile(URHO3D_ASSET(fileName), "rb");
         if (!assetHandle_)
         {
             URHO3D_LOGERRORF("Could not open Android asset file %s", fileName.c_str());
@@ -455,7 +455,7 @@ bool File::OpenInternal(const ea::string& fileName, FileMode mode, bool fromPack
             position_ = 0;
             if (!fromPackage)
             {
-                size_ = SDL_RWsize(assetHandle_);
+                size_ = SDL_GetIOSize(assetHandle_);
                 offset_ = 0;
             }
             checksum_ = 0;
@@ -516,7 +516,7 @@ bool File::ReadInternal(void* dest, unsigned size)
 #ifdef __ANDROID__
     if (assetHandle_)
     {
-        return SDL_RWread(assetHandle_, dest, size, 1) == 1;
+        return SDL_ReadIO(assetHandle_, dest, size, 1) == 1;
     }
     else
 #endif
@@ -528,7 +528,7 @@ void File::SeekInternal(unsigned newPosition)
 #ifdef __ANDROID__
     if (assetHandle_)
     {
-        SDL_RWseek(assetHandle_, newPosition, SEEK_SET);
+        SDL_SeekIO(assetHandle_, newPosition, SEEK_SET);
         // Reset buffering after seek
         readBufferOffset_ = 0;
         readBufferSize_ = 0;

@@ -12,7 +12,7 @@
 #include "Urho3D/Input/Input.h"
 #include "Urho3D/Resource/Localization.h"
 
-#include <SDL_clipboard.h>
+#include <SDL3/SDL_clipboard.h>
 
 #include "Urho3D/DebugNew.h"
 

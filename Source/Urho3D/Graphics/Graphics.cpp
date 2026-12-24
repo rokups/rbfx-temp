@@ -52,7 +52,7 @@
 #include "Urho3D/RenderAPI/RenderDevice.h"
 #include "Urho3D/Resource/ResourceCache.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "Urho3D/DebugNew.h"
 
@@ -456,7 +456,7 @@ int Graphics::GetMonitorCount() const
 
 int Graphics::GetCurrentMonitor() const
 {
-    return window_ ? SDL_GetWindowDisplayIndex(window_) : 0;
+    return window_ ? SDL_GetDisplayForWindow(window_) : 0;
 }
 
 bool Graphics::GetMaximized() const
@@ -503,7 +503,7 @@ void Graphics::CreateWindowIcon()
         if (surface)
         {
             SDL_SetWindowIcon(window_, surface);
-            SDL_FreeSurface(surface);
+            SDL_DestroySurface(surface);
         }
     }
 }

@@ -8,7 +8,7 @@
 
 #include <EASTL/unordered_map.h>
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #if URHO3D_PLATFORM_ANDROID
     #include <dlfcn.h>
@@ -143,13 +143,13 @@ void InitializeOpenXRLoader()
     URHO3D_ENUMERATE_OPENXR_API_LOADER(URHO3D_LOAD_OPENXR_API)
 
 #if URHO3D_PLATFORM_ANDROID
-    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
     JavaVM* vm = nullptr;
     env->GetJavaVM(&vm);
 
     XrLoaderInitInfoAndroidKHR loaderInitInfo = {XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR};
     loaderInitInfo.applicationVM = vm;
-    loaderInitInfo.applicationContext = SDL_AndroidGetActivity();
+    loaderInitInfo.applicationContext = SDL_GetAndroidActivity();
     xrInitializeLoaderKHR((const XrLoaderInitInfoBaseHeaderKHR*)&loaderInitInfo);
 #endif
 }

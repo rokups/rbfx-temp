@@ -113,7 +113,7 @@ struct URHO3D_API JoystickState
     /// SDL joystick instance ID.
     SDL_JoystickID joystickID_{};
     /// SDL game controller.
-    SDL_GameController* controller_{};
+    SDL_Gamepad* controller_{};
     /// UI element containing the screen joystick.
     UIElement* screenJoystick_{};
     /// Joystick name.
@@ -440,9 +440,9 @@ private:
 
 #ifndef __EMSCRIPTEN__
     /// Set SDL mouse mode relative.
-    void SetMouseModeRelative(SDL_bool enable);
+    void SetMouseModeRelative(bool enable);
     /// Set SDL mouse mode absolute.
-    void SetMouseModeAbsolute(SDL_bool enable);
+    void SetMouseModeAbsolute(bool enable);
 #else
     /// Set whether the operating system mouse cursor is visible (Emscripten platform only).
     void SetMouseVisibleEmscripten(bool enable, bool suppressEvent = false);

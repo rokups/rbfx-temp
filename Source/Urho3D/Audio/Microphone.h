@@ -7,7 +7,7 @@
 #include "Urho3D/Core/Object.h"
 #include "Urho3D/Core/Mutex.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 namespace Urho3D
 {

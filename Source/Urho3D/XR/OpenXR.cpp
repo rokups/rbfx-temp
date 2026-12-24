@@ -46,7 +46,7 @@
 
 #include <EASTL/optional.h>
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "Urho3D/DebugNew.h"
 
@@ -144,13 +144,13 @@ XrInstancePtr CreateInstanceXR(
     info.enabledExtensionNames = extensionNames.data();
 
 #if URHO3D_PLATFORM_ANDROID
-    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
     JavaVM* vm = nullptr;
     env->GetJavaVM(&vm);
 
     XrInstanceCreateInfoAndroidKHR androidInfo = {XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
     androidInfo.applicationVM = vm;
-    androidInfo.applicationActivity = SDL_AndroidGetActivity();
+    androidInfo.applicationActivity = SDL_GetAndroidActivity();
     info.next = &androidInfo;
 #endif
 

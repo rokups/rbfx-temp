@@ -12,8 +12,8 @@
 #include "Urho3D/Audio/AudioEvents.h"
 #include "Urho3D/Audio/BufferedSoundStream.h"
 
-#include <SDL.h>
-#include <SDL_audio.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_audio.h>
 
 namespace Urho3D
 {
@@ -83,7 +83,7 @@ void Microphone::SetEnabled(bool state)
             SendEvent(E_RECORDINGSTARTED, eventData);
         }
 
-        SDL_PauseAudioDevice(micID_, state ? SDL_FALSE : SDL_TRUE);
+        SDL_PauseAudioDevice(micID_, state ? false : true);
 
         if (!state)
         {

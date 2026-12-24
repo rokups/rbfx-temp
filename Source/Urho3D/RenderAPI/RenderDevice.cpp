@@ -23,8 +23,8 @@
 
 #include <EASTL/sort.h>
 
-#include <SDL.h>
-#include <SDL_syswm.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_syswm.h>
 
 #if D3D11_SUPPORTED
     #include <Diligent/Graphics/GraphicsEngineD3D11/interface/DeviceContextD3D11.h>
@@ -59,7 +59,7 @@
 #endif
 
 #if URHO3D_PLATFORM_MACOS || URHO3D_PLATFORM_IOS || URHO3D_PLATFORM_TVOS
-    #include <SDL_metal.h>
+    #include <SDL3/SDL_metal.h>
 #endif
 
 #ifdef None
@@ -239,12 +239,12 @@ void SetWindowFullscreen(SDL_Window* window, const WindowSettings& settings)
         static SDL_DisplayMode temp;
         const SDL_DisplayMode desiredMode{
             SDL_PIXELFORMAT_UNKNOWN, settings.size_.x_, settings.size_.y_, settings.refreshRate_, nullptr};
-        fullscreenDisplayMode = SDL_GetClosestDisplayMode(settings.monitor_, &desiredMode, &temp);
+        fullscreenDisplayMode = SDL_GetClosestFullscreenDisplayMode(settings.monitor_, &desiredMode, &temp);
     }
 
     SDL_SetWindowFullscreen(window, 0);
     if (fullscreenDisplayMode)
-        SDL_SetWindowDisplayMode(window, fullscreenDisplayMode);
+        SDL_SetWindowFullscreenMode(window, fullscreenDisplayMode);
     SDL_SetWindowFullscreen(window, ToSDLFlag(settings.mode_));
 }
 
@@ -255,7 +255,7 @@ ea::shared_ptr<SDL_Window> CreateEmptyWindow(
     if (externalWindowHandle == nullptr)
     {
         if (GetPlatform() != PlatformId::Web)
-            flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+            flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
         if (settings.resizable_)
             flags |= SDL_WINDOW_RESIZABLE; // | SDL_WINDOW_MAXIMIZED;
         if (settings.mode_ == WindowMode::Borderless)
@@ -293,7 +293,7 @@ ea::shared_ptr<SDL_Window> CreateOpenGLWindow(bool es, const WindowSettings& set
     {
         flags |= SDL_WINDOW_SHOWN;
         if (GetPlatform() != PlatformId::Web)
-            flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+            flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
         if (settings.resizable_)
             flags |= SDL_WINDOW_RESIZABLE; // | SDL_WINDOW_MAXIMIZED; | SDL_WINDOW_MAXIMIZED;
         if (settings.mode_ == WindowMode::Borderless)
@@ -440,7 +440,7 @@ unsigned FindBestAdapter(
 ea::shared_ptr<void> CreateGLContext(SDL_Window* window)
 {
     SDL_GLContext glContext = SDL_GL_CreateContext(window);
-    return glContext ? ea::shared_ptr<void>(glContext, SDL_GL_DeleteContext) : nullptr;
+    return glContext ? ea::shared_ptr<void>(glContext, SDL_GL_DestroyContext) : nullptr;
 }
 
 TextureFormat SelectDefaultDepthFormat(Diligent::IRenderDevice* device, bool needStencil)
@@ -1245,7 +1245,7 @@ void RenderDevice::UpdateWindowSettings(const WindowSettings& settings)
     {
         oldSettings.resizable_ = newSettings.resizable_;
 
-        SDL_SetWindowResizable(window_.get(), newSettings.resizable_ ? SDL_TRUE : SDL_FALSE);
+        SDL_SetWindowResizable(window_.get(), newSettings.resizable_ ? true : false);
     }
 
     if (oldSettings.vSync_ != newSettings.vSync_)

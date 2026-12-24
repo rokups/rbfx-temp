@@ -10,7 +10,7 @@
 #include "Urho3D/Graphics/Texture2D.h"
 #include "Urho3D/Input/Input.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 extern ImGuiKey ImGui_ImplSDL2_KeyEventToImGuiKey(SDL_Keycode keycode, SDL_Scancode scancode);
 
