@@ -79,6 +79,8 @@ struct ManifoldPair
     btPersistentManifold* manifold_;
     /// Manifold with the body pointers flipped.
     btPersistentManifold* flippedManifold_;
+    /// All manifolds of the pair, each with a flag for the flipped order of the bodies. A compound shape has several.
+    ea::vector<ea::pair<btPersistentManifold*, bool>> manifolds_;
 };
 
 /// Custom overrides of physics internals. To use overrides, must be set before the physics component is created.

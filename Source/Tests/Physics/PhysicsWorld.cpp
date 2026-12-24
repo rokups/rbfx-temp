@@ -6,6 +6,7 @@
 
 #include <Urho3D/Physics/CollisionShape.h>
 #include <Urho3D/Physics/PhysicsEvents.h>
+#include <Urho3D/Physics/PhysicsEvents.h>
 #include <Urho3D/Physics/PhysicsWorld.h>
 #include <Urho3D/Physics/RigidBody.h>
 #include <Urho3D/Scene/Scene.h>
@@ -42,6 +43,46 @@ void Step(Scene* scene, unsigned count = 1)
     for (unsigned i = 0; i < count; ++i)
         scene->GetComponent<PhysicsWorld>()->Update(TimeStep);
 }
+
+/// Counts of the collision events of the world.
+struct EventCounter : public Object
+{
+    URHO3D_OBJECT(EventCounter, Object);
+
+    EventCounter(Scene* scene)
+        : Object(scene->GetContext())
+    {
+        auto world = scene->GetComponent<PhysicsWorld>();
+        SubscribeToEvent(world, E_PHYSICSCOLLISIONSTART, [this](VariantMap& eventData)
+        {
+            ++start_;
+            maxStartContacts_ = ea::max(maxStartContacts_, NumContacts(eventData));
+        });
+        SubscribeToEvent(world, E_PHYSICSCOLLISION, [this](VariantMap& eventData)
+        {
+            ++ongoing_;
+            maxContacts_ = ea::max(maxContacts_, NumContacts(eventData));
+        });
+        SubscribeToEvent(world, E_PHYSICSCOLLISIONEND, [this](VariantMap&) { ++end_; });
+    }
+
+    static unsigned NumContacts(VariantMap& eventData)
+    {
+        // Position, normal, distance and impulse
+        return eventData[PhysicsCollision::P_CONTACTS].GetBuffer().size() / (8 * sizeof(float));
+    }
+
+    ea::string ToString() const
+    {
+        return Format("start={} ongoing={} end={} contacts={}", start_, ongoing_, end_, maxContacts_);
+    }
+
+    unsigned start_{};
+    unsigned ongoing_{};
+    unsigned end_{};
+    unsigned maxStartContacts_{};
+    unsigned maxContacts_{};
+};
 
 } // namespace
 
@@ -105,4 +146,22 @@ TEST_CASE("Overlap queries find a body whose mask lacks bit 0")
     CHECK(result == ea::vector<RigidBody*>{body});
     world->GetRigidBodies(result, BoundingBox{-Vector3::ONE, Vector3::ONE});
     CHECK(result == ea::vector<RigidBody*>{body});
+}
+
+TEST_CASE("Collision events of a compound shape")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = CreatePhysicsScene(context);
+
+    Node* node = scene->CreateChild("Compound");
+    node->SetPosition({0.0f, 0.55f, 0.0f});
+    node->CreateComponent<RigidBody>()->SetMass(1.0f);
+    node->CreateComponent<CollisionShape>()->SetBox(Vector3::ONE, {-2.0f, 0.0f, 0.0f});
+    node->CreateComponent<CollisionShape>()->SetBox(Vector3::ONE, {2.0f, 0.0f, 0.0f});
+    EventCounter events(scene);
+
+    Step(scene, 60);
+    CHECK(events.start_ == 1);
+    // Both boxes touch the floor with 3 points each. One manifold alone has 3.
+    CHECK(events.maxContacts_ == 6);
 }

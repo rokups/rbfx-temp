@@ -999,6 +999,23 @@ void PhysicsWorld::PostStep(float timeStep)
     GetScene()->SendEvent(E_PHYSICSPOSTSTEP, eventData);
 }
 
+/// Write the contacts of a body pair, with the normals as the first or the second body sees them.
+static void WriteContacts(VectorBuffer& dest, const ManifoldPair& pair, bool secondBody)
+{
+    for (const auto& [manifold, flipped] : pair.manifolds_)
+    {
+        for (int j = 0; j < manifold->getNumContacts(); ++j)
+        {
+            const btManifoldPoint& point = manifold->getContactPoint(j);
+            const Vector3 normal = ToVector3(point.m_normalWorldOnB);
+            dest.WriteVector3(ToVector3(point.m_positionWorldOnB));
+            dest.WriteVector3(flipped != secondBody ? -normal : normal);
+            dest.WriteFloat(point.m_distance1);
+            dest.WriteFloat(point.m_appliedImpulse);
+        }
+    }
+}
+
 void PhysicsWorld::SendCollisionEvents()
 {
     URHO3D_PROFILE("SendCollisionEvents");
@@ -1043,17 +1060,10 @@ void PhysicsWorld::SendCollisionEvents()
 
             // First only store the collision pair as weak pointers and the manifold pointer, so user code can safely destroy
             // objects during collision event handling
-            ea::pair<WeakPtr<RigidBody>, WeakPtr<RigidBody> > bodyPair;
-            if (bodyA < bodyB)
-            {
-                bodyPair = ea::make_pair(bodyWeakA, bodyWeakB);
-                currentCollisions_[bodyPair].manifold_ = contactManifold;
-            }
-            else
-            {
-                bodyPair = ea::make_pair(bodyWeakB, bodyWeakA);
-                currentCollisions_[bodyPair].flippedManifold_ = contactManifold;
-            }
+            const bool flipped = !(bodyA < bodyB);
+            const auto bodyPair =
+                flipped ? ea::make_pair(bodyWeakB, bodyWeakA) : ea::make_pair(bodyWeakA, bodyWeakB);
+            currentCollisions_[bodyPair].manifolds_.emplace_back(contactManifold, flipped);
         }
 
         for (auto i = currentCollisions_.begin();
@@ -1080,32 +1090,7 @@ void PhysicsWorld::SendCollisionEvents()
 
             contacts_.Clear();
 
-            // "Pointers not flipped"-manifold, send unmodified normals
-            btPersistentManifold* contactManifold = i->second.manifold_;
-            if (contactManifold)
-            {
-                for (int j = 0; j < contactManifold->getNumContacts(); ++j)
-                {
-                    btManifoldPoint& point = contactManifold->getContactPoint(j);
-                    contacts_.WriteVector3(ToVector3(point.m_positionWorldOnB));
-                    contacts_.WriteVector3(ToVector3(point.m_normalWorldOnB));
-                    contacts_.WriteFloat(point.m_distance1);
-                    contacts_.WriteFloat(point.m_appliedImpulse);
-                }
-            }
-            // "Pointers flipped"-manifold, flip normals also
-            contactManifold = i->second.flippedManifold_;
-            if (contactManifold)
-            {
-                for (int j = 0; j < contactManifold->getNumContacts(); ++j)
-                {
-                    btManifoldPoint& point = contactManifold->getContactPoint(j);
-                    contacts_.WriteVector3(ToVector3(point.m_positionWorldOnB));
-                    contacts_.WriteVector3(-ToVector3(point.m_normalWorldOnB));
-                    contacts_.WriteFloat(point.m_distance1);
-                    contacts_.WriteFloat(point.m_appliedImpulse);
-                }
-            }
+            WriteContacts(contacts_, i->second, false);
 
             physicsCollisionData_[PhysicsCollision::P_CONTACTS] = contacts_.GetBuffer();
 
@@ -1142,30 +1127,7 @@ void PhysicsWorld::SendCollisionEvents()
 
             // Flip perspective to body B
             contacts_.Clear();
-            contactManifold = i->second.manifold_;
-            if (contactManifold)
-            {
-                for (int j = 0; j < contactManifold->getNumContacts(); ++j)
-                {
-                    btManifoldPoint& point = contactManifold->getContactPoint(j);
-                    contacts_.WriteVector3(ToVector3(point.m_positionWorldOnB));
-                    contacts_.WriteVector3(-ToVector3(point.m_normalWorldOnB));
-                    contacts_.WriteFloat(point.m_distance1);
-                    contacts_.WriteFloat(point.m_appliedImpulse);
-                }
-            }
-            contactManifold = i->second.flippedManifold_;
-            if (contactManifold)
-            {
-                for (int j = 0; j < contactManifold->getNumContacts(); ++j)
-                {
-                    btManifoldPoint& point = contactManifold->getContactPoint(j);
-                    contacts_.WriteVector3(ToVector3(point.m_positionWorldOnB));
-                    contacts_.WriteVector3(ToVector3(point.m_normalWorldOnB));
-                    contacts_.WriteFloat(point.m_distance1);
-                    contacts_.WriteFloat(point.m_appliedImpulse);
-                }
-            }
+            WriteContacts(contacts_, i->second, true);
 
             nodeCollisionData_[NodeCollision::P_BODY] = bodyB;
             nodeCollisionData_[NodeCollision::P_OTHERNODE] = nodeA;
