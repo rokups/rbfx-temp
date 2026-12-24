@@ -131,6 +131,12 @@ void SerializableResourceInspector::SaveModifiedResources()
 
 void SerializableResourceInspector::RenderContent()
 {
+    // Undo, redo and reload replace the value of the resource
+    const bool isOutdated = widget_ && !ea::equal(resources_.begin(), resources_.end(), widget_->GetObjects().begin(),
+        [](SerializableResource* resource, Serializable* value) { return resource && resource->GetValue() == value; });
+    if (isOutdated)
+        InspectResources();
+
     if (!widget_)
         return;
 
