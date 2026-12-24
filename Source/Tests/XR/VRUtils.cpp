@@ -26,6 +26,53 @@ public:
     void Set(const Variant& value) { storedData_ = value; }
 };
 
+/// VR system that has only a hand aim pose.
+class TestVR : public VirtualReality
+{
+public:
+    using VirtualReality::VirtualReality;
+    using VirtualReality::SetCurrentActionSet;
+
+    Matrix3x4 aim_{Matrix3x4::IDENTITY};
+
+    bool InitializeSession(const VRSessionParameters&) override { return false; }
+    void ShutdownSession() override {}
+    VRRuntime GetRuntime() const override { return VRRuntime::OpenXR; }
+    const char* GetRuntimeName() const override { return "Test"; }
+    void TriggerHaptic(VRHand, float, float, float) override {}
+    Matrix3x4 GetHandTransform(VRHand) const override { return Matrix3x4::IDENTITY; }
+    Matrix3x4 GetHandAimTransform(VRHand) const override { return aim_; }
+    Ray GetHandAimRay(VRHand) const override { return {}; }
+    void GetHandVelocity(VRHand, Vector3*, Vector3*) const override {}
+    Matrix3x4 GetHeadTransform() const override { return Matrix3x4::IDENTITY; }
+    Matrix3x4 GetEyeLocalTransform(VREye) const override { return Matrix3x4::IDENTITY; }
+    Matrix4 GetProjection(VREye, float, float) const override { return Matrix4::IDENTITY; }
+    bool IsConnected() const override { return true; }
+    bool IsRunning() const override { return true; }
+    bool IsVisible() const override { return true; }
+    bool IsFocused() const override { return true; }
+    void SetCurrentActionSet(SharedPtr<XRActionGroup>) override {}
+};
+
+/// Registers TestVR for the time of one test.
+struct TestRig
+{
+    SharedPtr<Context> context_ = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    SharedPtr<TestVR> vr_ = MakeShared<TestVR>(context_);
+    SharedPtr<Scene> scene_ = MakeShared<Scene>(context_);
+    Node* rig_ = scene_->CreateChild("Rig");
+    SharedPtr<TestBinding> stick_ = MakeShared<TestBinding>(context_, VAR_VECTOR2);
+
+    TestRig() { context_->RegisterSubsystem(vr_, VirtualReality::GetTypeStatic()); }
+    ~TestRig() { context_->RemoveSubsystem(VirtualReality::GetTypeStatic()); }
+
+    Vector3 Aim(const Vector2& stick)
+    {
+        stick_->Set(stick);
+        return SmoothLocomotionAim(rig_, stick_, VRHand::Left, 0.2f);
+    }
+};
+
 } // namespace
 
 TEST_CASE("ButtonShortOrLongPress reports a short and a long press")
@@ -65,6 +112,16 @@ TEST_CASE("GrabLocomotion returns the movement of the hand")
     hand->SetVar("PreviousTransformWorld", hand->GetWorldTransform());
     hand->SetPosition({2.0f, 2.0f, 1.0f});
     CHECK(GrabLocomotion(hand).Equals({1.0f, 0.0f, -2.0f}));
+}
+
+TEST_CASE("SmoothLocomotionAim moves in the direction of the stick")
+{
+    TestRig rig;
+    CHECK(rig.Aim({0.0f, 1.0f}).Equals(Vector3::FORWARD));
+    CHECK(rig.Aim({0.0f, -1.0f}).Equals(Vector3::BACK));
+    CHECK(rig.Aim({1.0f, 0.0f}).Equals(Vector3::RIGHT));
+    CHECK(rig.Aim({-1.0f, 0.0f}).Equals(Vector3::LEFT));
+    CHECK(rig.Aim({1.0f, -1.0f}).Equals({1.0f, 0.0f, -1.0f}));
 }
 
 #endif

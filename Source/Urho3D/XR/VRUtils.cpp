@@ -74,7 +74,7 @@ Vector3 SmoothLocomotionAim(Node* rigNode, XRBinding* joystickBinding, VRHand wh
 
     auto stickMotion = joystickBinding->GetVector2();
     const auto signX = Sign(stickMotion.x_);
-    const auto signY = Sign(stickMotion.x_);
+    const auto signY = Sign(stickMotion.y_);
     stickMotion.x_ = Abs(stickMotion.x_) < deadZone ? 0.0f : signX * DENORMALIZE(Abs(stickMotion.x_), deadZone, 1.0f);
     stickMotion.y_ = Abs(stickMotion.y_) < deadZone ? 0.0f : signY * DENORMALIZE(Abs(stickMotion.y_), deadZone, 1.0f);
 
