@@ -128,8 +128,25 @@ void TileMap2D::SetTmxFile(TmxFile2D* tmxFile)
     CreateLayers();
 }
 
+void TileMap2D::OnNodeSet(Node* previousNode, Node* currentNode)
+{
+    if (rootNode_)
+    {
+        rootNode_->Remove();
+        rootNode_.Reset();
+        layers_.clear();
+    }
+
+    if (currentNode && tmxFile_)
+        CreateLayers();
+}
+
 void TileMap2D::CreateLayers()
 {
+    // The TMX file can reload while the component has no node. OnNodeSet creates the layers later.
+    if (!GetNode())
+        return;
+
     info_ = tmxFile_->GetInfo();
 
     if (!rootNode_)

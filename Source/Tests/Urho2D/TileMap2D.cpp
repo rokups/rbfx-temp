@@ -59,3 +59,25 @@ TEST_CASE("TileMap2D keeps the layer components on reload")
     CHECK(layer->GetTileNode(1, 0));
     CHECK(layer->GetNode()->GetNumChildren() == 1);
 }
+
+TEST_CASE("Removal of TileMap2D removes the tiles")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto tmxFile = MakeShared<TmxFile2D>(context);
+    REQUIRE(LoadTmx(tmxFile, tileLayer));
+
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    auto tileMap = node->CreateComponent<TileMap2D>();
+    tileMap->SetTmxFile(tmxFile);
+    CHECK(node->GetNumChildren() == 1);
+
+    const SharedPtr<TileMap2D> holder(tileMap);
+    node->RemoveComponent(tileMap);
+    CHECK(node->GetNumChildren() == 0);
+
+    // A reload of the file does not need the node.
+    tmxFile->SendEvent(E_RELOADSTARTED);
+    tmxFile->SendEvent(E_RELOADFINISHED);
+    CHECK(node->GetNumChildren() == 0);
+}

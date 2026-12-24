@@ -62,6 +62,10 @@ public:
     ResourceRef GetTmxFileAttr() const;
     ///
     ea::vector<SharedPtr<TileMapObject2D> > GetTileCollisionShapes(unsigned gid) const;
+protected:
+    /// Handle the assignment to a scene node or the removal from it.
+    void OnNodeSet(Node* previousNode, Node* currentNode) override;
+
 private:
     /// Create or update the layers from the tmx file.
     void CreateLayers();
