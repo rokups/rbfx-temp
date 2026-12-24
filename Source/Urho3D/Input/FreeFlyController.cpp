@@ -46,7 +46,7 @@ void FreeFlyController::UpdateEventSubscription()
         SubscribeToEvent(E_UPDATE, URHO3D_HANDLER(FreeFlyController, HandleUpdate));
         subscribed_ = true;
     }
-    else if (subscribed_)
+    else if (!enabled && subscribed_)
     {
         UnsubscribeFromEvent(E_UPDATE);
         subscribed_ = false;
