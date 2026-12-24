@@ -5,6 +5,7 @@
 #include "Urho3D/XR/OpenXR.h"
 
 #include "Urho3D/Core/CoreEvents.h"
+#include "Urho3D/Core/Timer.h"
 #include "Urho3D/Engine/Engine.h"
 #include "Urho3D/Engine/EngineDefs.h"
 #include "Urho3D/Graphics/Graphics.h"
@@ -1165,33 +1166,41 @@ void OpenXRControllerModel::UpdateModel(XrSession session)
     if (modelKey_ == currentState.modelKey)
         return;
 
-    modelKey_ = currentState.modelKey;
-    if (!modelKey_)
+    const XrControllerModelKeyMSFT modelKey = currentState.modelKey;
+    if (!modelKey)
     {
+        modelKey_ = modelKey;
         importer_ = nullptr;
         prefab_ = nullptr;
         return;
     }
 
+    // Try again after a failure, but not in each frame.
+    const float time = GetSubsystem<Time>()->GetElapsedTime();
+    if (time < retryTime_)
+        return;
+    retryTime_ = time + 5.0f;
+
     uint32_t dataSize = 0;
-    if (!URHO3D_CHECK_OPENXR(xrLoadControllerModelMSFT(session, modelKey_, 0, &dataSize, nullptr)))
+    if (!URHO3D_CHECK_OPENXR(xrLoadControllerModelMSFT(session, modelKey, 0, &dataSize, nullptr)))
         return;
 
     ByteVector data;
     data.resize(dataSize);
-    if (!URHO3D_CHECK_OPENXR(xrLoadControllerModelMSFT(session, modelKey_, dataSize, &dataSize, data.data())))
+    if (!URHO3D_CHECK_OPENXR(xrLoadControllerModelMSFT(session, modelKey, dataSize, &dataSize, data.data())))
         return;
 
     XrControllerModelPropertiesMSFT properties{XR_TYPE_CONTROLLER_MODEL_PROPERTIES_MSFT};
-    if (!URHO3D_CHECK_OPENXR(xrGetControllerModelPropertiesMSFT(session, modelKey_, &properties)))
+    if (!URHO3D_CHECK_OPENXR(xrGetControllerModelPropertiesMSFT(session, modelKey, &properties)))
         return;
 
-    properties_.resize(
+    ea::vector<XrControllerModelNodePropertiesMSFT> nodeProperties;
+    nodeProperties.resize(
         properties.nodeCountOutput, XrControllerModelNodePropertiesMSFT{XR_TYPE_CONTROLLER_MODEL_NODE_PROPERTIES_MSFT});
 
-    properties.nodeCapacityInput = properties_.size();
-    properties.nodeProperties = properties_.data();
-    if (!URHO3D_CHECK_OPENXR(xrGetControllerModelPropertiesMSFT(session, modelKey_, &properties)))
+    properties.nodeCapacityInput = nodeProperties.size();
+    properties.nodeProperties = nodeProperties.data();
+    if (!URHO3D_CHECK_OPENXR(xrGetControllerModelPropertiesMSFT(session, modelKey, &properties)))
         return;
 
     GLTFImporterSettings settings;
@@ -1210,6 +1219,9 @@ void OpenXRControllerModel::UpdateModel(XrSession session)
     if (!prefab)
         return;
 
+    modelKey_ = modelKey;
+    properties_ = ea::move(nodeProperties);
+    retryTime_ = 0.0f;
     importer_ = importer;
     prefab_ = prefab;
     cachedControllerNode_ = nullptr;
@@ -1256,6 +1268,7 @@ void OpenXRControllerModel::UpdateCachedNodes(Node* controllerNode)
     CacheNodeAndChildren(cache, controllerNode, controllerNode);
 
     const unsigned numProperties = properties_.size();
+    cachedPropertyNodes_.clear();
     cachedPropertyNodes_.resize(numProperties);
     for (unsigned i = 0; i < numProperties; ++i)
     {

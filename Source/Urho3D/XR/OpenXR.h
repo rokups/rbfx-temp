@@ -167,6 +167,7 @@ private:
     const XrPath handPath_{};
 
     XrControllerModelKeyMSFT modelKey_{};
+    float retryTime_{};
     ea::vector<XrControllerModelNodePropertiesMSFT> properties_;
     SharedPtr<GLTFImporter> importer_;
     SharedPtr<PrefabResource> prefab_;
