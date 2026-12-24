@@ -1385,6 +1385,13 @@ bool ResourceBrowserTab::RenameOrMove(const ea::string& oldFileName, const ea::s
         return false;
     }
 
+    // A delayed save has the old name and creates the old file again
+    if (!project->FinishDelayedSavesInPath(oldFileName))
+    {
+        URHO3D_LOGERROR("Cannot rename '{}', its changes are not saved", oldFileName);
+        return false;
+    }
+
     const bool renamed = fs->Rename(oldFileName, newFileName);
     if (renamed)
     {
@@ -1427,6 +1434,7 @@ void ResourceBrowserTab::DeleteEntry(const FileSystemEntry& entry)
         return;
     }
 
+    project->DiscardDelayedSavesInPath(entry.absolutePath_);
     waitingForUpdate_ = true;
 
     if (isFile)

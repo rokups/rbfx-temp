@@ -94,6 +94,11 @@ bool IsFileEmpty(Context* context, const ea::string& fileName)
     return file.IsOpen() && file.GetSize() == 0;
 }
 
+bool IsSameOrInDirectory(const ea::string& fileName, const ea::string& path)
+{
+    return fileName == path || fileName.starts_with(AddTrailingSlash(path));
+}
+
 ea::pair<ea::string, ea::string> ParseCommand(const ea::string& command)
 {
     ea::string commandName;
@@ -540,6 +545,19 @@ void Project::FinishDelayedSave(const ea::string& resourceName)
 {
     ProcessDelayedSaves(true);
     delayedFileSaves_.erase(resourceName);
+}
+
+bool Project::FinishDelayedSavesInPath(const ea::string& fileName)
+{
+    ProcessDelayedSaves(true);
+    return ea::none_of(delayedFileSaves_.begin(), delayedFileSaves_.end(),
+        [&](const auto& pair) { return IsSameOrInDirectory(pair.second.fileName_, fileName); });
+}
+
+void Project::DiscardDelayedSavesInPath(const ea::string& fileName)
+{
+    ea::erase_if(delayedFileSaves_,
+        [&](const auto& pair) { return IsSameOrInDirectory(pair.second.fileName_, fileName); });
 }
 
 void Project::IgnoreFileNamePattern(const ea::string& pattern)

@@ -148,6 +148,10 @@ public:
     bool IsSaveFailed(const ea::string& resourceName) const;
     /// Write the delayed save of the resource now. Drop it if it fails.
     void FinishDelayedSave(const ea::string& resourceName);
+    /// Write delayed saves before the file or directory is moved. Return false if one of its files cannot be written.
+    bool FinishDelayedSavesInPath(const ea::string& fileName);
+    /// Forget delayed saves of a deleted file or directory, so that they do not create it again.
+    void DiscardDelayedSavesInPath(const ea::string& fileName);
     /// Mark files with specified name pattern as internal and ignore them in UI.
     void IgnoreFileNamePattern(const ea::string& pattern);
     /// Return whether the file name is ignored.

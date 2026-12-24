@@ -4,6 +4,7 @@
 #include "../CommonUtils.h"
 
 #include <Editor/Core/EditorPluginManager.h>
+#include <Editor/Foundation/ResourceBrowserTab.h>
 #include <Editor/Project/Project.h>
 
 #include <Urho3D/Core/ProcessUtils.h>
@@ -257,4 +258,27 @@ TEST_CASE("Project keeps the transformers of a plugin that is not loaded")
     CHECK(text.contains("RetargetAnimationsTransformer")); // The update is done
     CHECK(text.contains("PluginTransformer"));
     CHECK(text.contains("\"Value\": 7"));
+}
+
+TEST_CASE("Project does not create a renamed or deleted file again")
+{
+    TestProject test;
+    test.Open();
+    const auto tab = MakeShared<ResourceBrowserTab>(test.context_);
+    const ea::string dataPath = test.path_ + "Data/";
+    test.Write("Data/Dir/File.txt", "old");
+
+    test.project_->SaveFileDelayed(dataPath + "Dir/File.txt", "Dir/File.txt", ToBytes("new"));
+    CHECK(tab->RenameOrMove(dataPath + "Dir", dataPath + "Moved", "Dir", "Moved", true));
+    test.project_->SaveResourcesOnly();
+    CHECK(test.Read("Data/Moved/File.txt") == "new");
+    CHECK_FALSE(test.fs_->DirExists(dataPath + "Dir"));
+
+    test.project_->SaveFileDelayed(dataPath + "Moved/File.txt", "Moved/File.txt", ToBytes("newer"));
+    test.project_->SaveFileDelayed(dataPath + "Moved2/File.txt", "Moved2/File.txt", ToBytes("newer"));
+    test.fs_->RemoveDir(dataPath + "Moved", true);
+    test.project_->DiscardDelayedSavesInPath(dataPath + "Moved");
+    test.project_->SaveResourcesOnly();
+    CHECK_FALSE(test.fs_->DirExists(dataPath + "Moved"));
+    CHECK(test.Read("Data/Moved2/File.txt") == "newer");
 }
