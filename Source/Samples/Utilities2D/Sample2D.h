@@ -39,7 +39,6 @@ const float CAMERA_MAX_DIST = 6.0f;
 ///    - Create a particle emitter attached to a given node
 ///    - Play a non-looping sound effect
 ///    - Load/Save the scene
-///    - Create XML patch instructions for screen joystick layout
 class Sample2D : public Object
 {
     URHO3D_OBJECT(Sample2D, Object);
@@ -99,27 +98,4 @@ public:
     VectorBuffer savedScene_;
     /// The scene.
     Scene* scene_{};
-
-protected:
-    /// Return XML patch instructions for screen joystick layout.
-    virtual ea::string GetScreenJoystickPatchString() const { return
-        "<patch>"
-        "    <remove sel=\"/element/element[./attribute[@name='Name' and @value='Button0']]/attribute[@name='Is Visible']\" />"
-        "    <replace sel=\"/element/element[./attribute[@name='Name' and @value='Button0']]/element[./attribute[@name='Name' and @value='Label']]/attribute[@name='Text']/@value\">Fight</replace>"
-        "    <add sel=\"/element/element[./attribute[@name='Name' and @value='Button0']]\">"
-        "        <element type=\"Text\">"
-        "            <attribute name=\"Name\" value=\"KeyBinding\" />"
-        "            <attribute name=\"Text\" value=\"SPACE\" />"
-        "        </element>"
-        "    </add>"
-        "    <remove sel=\"/element/element[./attribute[@name='Name' and @value='Button1']]/attribute[@name='Is Visible']\" />"
-        "    <replace sel=\"/element/element[./attribute[@name='Name' and @value='Button1']]/element[./attribute[@name='Name' and @value='Label']]/attribute[@name='Text']/@value\">Jump</replace>"
-        "    <add sel=\"/element/element[./attribute[@name='Name' and @value='Button1']]\">"
-        "        <element type=\"Text\">"
-        "            <attribute name=\"Name\" value=\"KeyBinding\" />"
-        "            <attribute name=\"Text\" value=\"UP\" />"
-        "        </element>"
-        "    </add>"
-        "</patch>";
-    }
 };
