@@ -87,6 +87,8 @@ private:
     SharedPtr<Text> serverList_;
     /// List of currently active servers
     ea::map<ea::string, ServerListEntry> serverListItems_;
-    /// LAN discovery manager
+    /// LAN discovery manager that announces the server
     SharedPtr<LANDiscoveryManager> lanDiscovery_;
+    /// LAN discovery manager that searches for servers. A manager with broadcast data cannot search.
+    SharedPtr<LANDiscoveryManager> lanSearch_;
 };

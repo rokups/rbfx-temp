@@ -40,6 +40,7 @@ static const int SERVER_PORT = 54654;
 LANDiscovery::LANDiscovery(Context* context)
     : Sample(context)
     , lanDiscovery_(MakeShared<LANDiscoveryManager>(context))
+    , lanSearch_(MakeShared<LANDiscoveryManager>(context))
 {
 }
 
@@ -186,7 +187,7 @@ void LANDiscovery::HandleStopServer(StringHash eventType, VariantMap& eventData)
 void LANDiscovery::HandleDoNetworkDiscovery(StringHash eventType, VariantMap& eventData)
 {
     /// Pass in the port that should be checked
-    lanDiscovery_->Start(SERVER_PORT);
+    lanSearch_->Start(SERVER_PORT);
     serverList_->SetText("");
 }
 
