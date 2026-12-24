@@ -246,36 +246,6 @@ void ParticleGraphEmitter::HandleScenePostUpdate(StringHash eventType, VariantMa
 
 
     Tick(lastTimeStep_);
-
-    //// If no invisible update, check that the billboardset is in view (framenumber has changed)
-    //if ((effect_ && effect_->GetUpdateInvisible()) || viewFrameNumber_ != lastUpdateFrameNumber_)
-    //{
-    //    lastUpdateFrameNumber_ = viewFrameNumber_;
-    //    needUpdate_ = true;
-    //    MarkForUpdate();
-    //}
-
-    //// Send finished event only once all particles are gone
-    //if (node_ && !emitting_ && sendFinishedEvent_ && !CheckActiveParticles())
-    //{
-    //    sendFinishedEvent_ = false;
-
-    //    // Make a weak pointer to self to check for destruction during event handling
-    //    WeakPtr<ParticleGraphEmitter> self(this);
-
-    //    using namespace ParticleEffectFinished;
-
-    //    VariantMap& eventData = GetEventDataMap();
-    //    eventData[P_NODE] = node_;
-    //    eventData[P_EFFECT] = effect_;
-
-    //    node_->SendEvent(E_PARTICLEEFFECTFINISHED, eventData);
-
-    //    if (self.Expired())
-    //        return;
-
-    //    DoAutoRemove(autoRemove_);
-    //}
 }
 
 void ParticleGraphEmitter::HandleEffectReloadFinished(StringHash eventType, VariantMap& eventData)
