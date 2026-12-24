@@ -167,7 +167,7 @@ void Urho2DTileMap::Update(float timeStep)
 
 void Urho2DTileMap::HandleMouseButtonDown(StringHash eventType, VariantMap& eventData)
 {
-    auto* input = GetSubsystem<Input>();
+    const int button = eventData[MouseButtonDown::P_BUTTON].GetInt();
 
     Node* tileMapNode = scene_->GetChild("TileMap", true);
     auto* map = tileMapNode->GetComponent<TileMap2D>();
@@ -183,15 +183,17 @@ void Urho2DTileMap::HandleMouseButtonDown(StringHash eventType, VariantMap& even
             return;
         auto* sprite = n->GetComponent<StaticSprite2D>();
 
-        if (input->GetMouseButtonDown(MOUSEB_RIGHT))
+        if (button == MOUSEB_RIGHT)
         {
             // Swap grass and water
-            if (layer->GetTile(x, y)->GetGid() < 9) // First 8 sprites in the "isometric_grass_and_water.png" tileset are mostly grass and from 9 to 24 they are mostly water
-                sprite->SetSprite(layer->GetTile(0, 0)->GetSprite()); // Replace grass by water sprite used in top tile
-            else
-                sprite->SetSprite(layer->GetTile(24, 24)->GetSprite()); // Replace water by grass sprite used in bottom tile
+            Sprite2D* water = layer->GetTile(0, 0)->GetSprite(); // Water sprite used in top tile
+            Sprite2D* grass = layer->GetTile(24, 24)->GetSprite(); // Grass sprite used in bottom tile
+            // The tile keeps its original GID after a swap, so check the current sprite first
+            // First 8 sprites in the "isometric_grass_and_water.png" tileset are mostly grass and from 9 to 24 they are mostly water
+            const bool isGrass = sprite->GetSprite() == grass || (sprite->GetSprite() != water && layer->GetTile(x, y)->GetGid() < 9);
+            sprite->SetSprite(isGrass ? water : grass);
         }
-        else
+        else if (button == MOUSEB_LEFT)
         {
             sprite->SetSprite(nullptr); // 'Remove' sprite
         }
