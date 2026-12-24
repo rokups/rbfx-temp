@@ -4,7 +4,9 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/IO/MountedDirectory.h>
 #include <Urho3D/IO/MountedExternalMemory.h>
 #include <Urho3D/IO/VirtualFileSystem.h>
 
@@ -32,7 +34,11 @@ TEST_CASE("VirtualFileSystem can read and write text")
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
     auto vfs = context->GetSubsystem<VirtualFileSystem>();
 
-    FileIdentifier fileId{"conf", "test_file.txt"};
+    const TemporaryDir dir{context, context->GetSubsystem<FileSystem>()->GetTemporaryDir() + "rbfx-tests-vfs"};
+    auto mountPoint = MakeShared<MountedDirectory>(context, dir.GetPath(), "temp");
+    const MountPointGuard mountPointGuard(mountPoint);
+
+    FileIdentifier fileId{"temp", "test_file.txt"};
     ea::string testString{"BlaBla\xE2\x82\xAC"};
     REQUIRE(vfs->WriteAllText(fileId, testString));
 
