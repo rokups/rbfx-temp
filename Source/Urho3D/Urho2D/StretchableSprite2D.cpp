@@ -116,6 +116,7 @@ void StretchableSprite2D::RegisterObject(Context* context)
 void StretchableSprite2D::SetBorder(const IntRect& border)
 {
     border_ = border;
+    sourceBatchesDirty_ = true;
 
     auto drawSize = drawRect_.Size();
 
