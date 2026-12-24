@@ -107,6 +107,8 @@ private:
     SharedPtr<Material> material_;
     /// Drawables.
     ea::vector<Drawable2D*> drawables_;
+    /// Position of each drawable in drawables_.
+    ea::unordered_map<Drawable2D*, unsigned> drawableIndices_;
     /// View frame info for current frame.
     FrameInfo frame_;
     /// View batch info.

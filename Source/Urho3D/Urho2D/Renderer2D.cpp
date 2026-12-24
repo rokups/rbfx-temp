@@ -211,7 +211,7 @@ void Renderer2D::UpdateBatchesDelayed(const FrameInfo& frame)
 
 void Renderer2D::AddDrawable(Drawable2D* drawable)
 {
-    if (!drawable)
+    if (!drawable || !drawableIndices_.emplace(drawable, drawables_.size()).second)
         return;
 
     drawables_.push_back(drawable);
@@ -219,10 +219,19 @@ void Renderer2D::AddDrawable(Drawable2D* drawable)
 
 void Renderer2D::RemoveDrawable(Drawable2D* drawable)
 {
-    if (!drawable)
+    const auto iter = drawableIndices_.find(drawable);
+    if (iter == drawableIndices_.end())
         return;
 
-    drawables_.erase_first(drawable);
+    // The order of the drawables does not matter, the batches are sorted.
+    const unsigned index = iter->second;
+    drawableIndices_.erase(iter);
+    if (index + 1 != drawables_.size())
+    {
+        drawables_[index] = drawables_.back();
+        drawableIndices_[drawables_[index]] = index;
+    }
+    drawables_.pop_back();
 }
 
 Material* Renderer2D::GetMaterial(Texture2D* texture, BlendMode blendMode)
