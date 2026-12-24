@@ -631,7 +631,12 @@ void SceneReplication::HandleDisconnect(StringHash eventType, VariantMap& eventD
     {
         // Disconnect all clients
         for (NetworkConnection* connection : serverConnections_)
+        {
+            // HandleServerDisconnected() ignores a connection that is not in the list, so remove the object here
+            if (Node* object = static_cast<ReplicatedDataChannelConnection*>(connection)->GetControlledObject())
+                object->Remove();
             connection->Disconnect();
+        }
         serverConnections_.clear();
 
         // Stop accepting incoming connections
