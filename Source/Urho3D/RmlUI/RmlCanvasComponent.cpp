@@ -190,12 +190,12 @@ void RmlCanvasComponent::RemapMousePos(IntVector2& screenPos)
         }
     }
 
-    if (viewport == nullptr)
-        return;
-
-    Camera* camera = viewport->GetCamera();
+    Camera* camera = viewport ? viewport->GetCamera() : nullptr;
     if (camera == nullptr)
+    {
+        screenPos = {-1, -1};
         return;
+    }
 
     IntRect rect = viewport->GetRect();
     if (rect == IntRect::ZERO)
@@ -209,8 +209,8 @@ void RmlCanvasComponent::RemapMousePos(IntVector2& screenPos)
     ea::vector<RayQueryResult> queryResultVector;
     RayOctreeQuery query(queryResultVector, ray, RAY_TRIANGLE_UV, M_INFINITY, DRAWABLE_GEOMETRY, DEFAULT_VIEWMASK);
     octree->Raycast(query);
-    if (queryResultVector.empty())
-        return;
+    // A miss must not leave screen coordinates, they can hit a canvas element
+    screenPos = {-1, -1};
 
     for (RayQueryResult& queryResult : queryResultVector)
     {
