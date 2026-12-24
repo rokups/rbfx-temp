@@ -229,6 +229,25 @@ TEST_CASE("2D gear joint loads with its source joints")
     CHECK(gear->GetJoint());
 }
 
+TEST_CASE("2D joint and shape come back when the node is enabled again")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* body = CreateBox(scene, Vector2::ZERO);
+    RigidBody2D* other = CreateBox(scene, Vector2(3.0f, 0.0f));
+    auto joint = body->GetNode()->CreateComponent<ConstraintRevolute2D>();
+    joint->SetOtherBody(other);
+    auto shape = body->GetNode()->GetComponent<CollisionBox2D>();
+
+    body->GetNode()->SetEnabled(false);
+    CHECK(!joint->GetJoint());
+    CHECK(!shape->GetFixture());
+
+    body->GetNode()->SetEnabled(true);
+    CHECK(joint->GetJoint());
+    CHECK(shape->GetFixture());
+}
+
 TEST_CASE("2D gear joint loads binary data without the source joints")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
