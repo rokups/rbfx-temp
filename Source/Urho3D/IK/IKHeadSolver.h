@@ -41,9 +41,9 @@ public:
     float GetDirectionWeight() const { return directionWeight_; }
     void SetLookAtWeight(float weight) { lookAtWeight_ = weight; }
     float GetLookAtWeight() const { return lookAtWeight_; }
-    void SetEyeDirection(const Vector3& direction) { eyeDirection_ = direction; }
+    void SetEyeDirection(const Vector3& direction) { eyeDirection_ = direction; OnTreeDirty(); }
     const Vector3& GetEyeDirection() const { return eyeDirection_; }
-    void SetEyeOffset(const Vector3& offset) { eyeOffset_ = offset; }
+    void SetEyeOffset(const Vector3& offset) { eyeOffset_ = offset; OnTreeDirty(); }
     const Vector3& GetEyeOffset() const { return eyeOffset_; }
     void SetNeckWeight(float weight) { neckWeight_ = weight; }
     float GetNeckWeight() const { return neckWeight_; }
