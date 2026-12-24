@@ -220,3 +220,13 @@ TEST_CASE("Sleeping body that is disabled ends its collision")
     Step(scene, 2);
     CHECK(events.end_ == 1);
 }
+
+TEST_CASE("Physics FPS attribute is clamped")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto world = scene->CreateComponent<PhysicsWorld>();
+
+    world->SetAttribute("Physics FPS", 0);
+    CHECK(world->GetFps() == 1);
+}
