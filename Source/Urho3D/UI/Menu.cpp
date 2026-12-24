@@ -247,7 +247,7 @@ void Menu::SetPopup(UIElement* popup)
         return;
 
     // Currently only allow popup 'window'
-    if (popup->GetType() != Window::GetTypeStatic())
+    if (popup && popup->GetType() != Window::GetTypeStatic())
     {
         URHO3D_LOGERROR("Could not set popup element of type " + popup->GetTypeName() + ", only support popup window for now");
         return;

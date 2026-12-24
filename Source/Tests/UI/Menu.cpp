@@ -35,3 +35,17 @@ TEST_CASE("Menu hover moves the open popup to the sibling menu")
 
     second->ShowPopup(false);
 }
+
+TEST_CASE("Menu accepts a null popup")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto bar = MakeShared<UIElement>(context);
+    auto menu = CreateMenu(bar);
+    menu->ShowPopup(true);
+    const WeakPtr<UIElement> popup(menu->GetPopup());
+
+    menu->SetPopup(nullptr);
+
+    CHECK(menu->GetPopup() == nullptr);
+    CHECK(popup.Expired());
+}
