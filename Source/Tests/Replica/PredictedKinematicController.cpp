@@ -227,6 +227,12 @@ TEST_CASE("Client-side prediction is consistent with server")
     }
 }
 
+TEST_CASE("Network simulator rounds the duration to the time quant")
+{
+    CHECK(Tests::NetworkSimulator::QuantizeDuration(0.034) == 0.03);
+    CHECK(Tests::NetworkSimulator::QuantizeDuration(1.26, 100) == 1.3);
+}
+
 TEST_CASE("Client-side prediction is stable when latency is stable")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

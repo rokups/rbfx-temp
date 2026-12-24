@@ -232,7 +232,7 @@ double NetworkSimulator::QuantizeDuration(double duration, unsigned milliseconds
 {
     const unsigned numQuantsInSecond = 1000 / millisecondsInQuant;
     REQUIRE(numQuantsInSecond * millisecondsInQuant == 1000);
-    return RoundToInt(duration * millisecondsInQuant) / static_cast<double>(millisecondsInQuant);
+    return RoundToInt(duration * numQuantsInSecond) / static_cast<double>(numQuantsInSecond);
 }
 
 NetworkSimulator::NetworkSimulator(Scene* serverScene, unsigned seed)
