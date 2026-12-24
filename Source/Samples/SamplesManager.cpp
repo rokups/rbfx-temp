@@ -588,22 +588,26 @@ void SamplesManager::OnArrowKeyPress(VariantMap& args)
     {
         int currentIndex = GetSelectedIndex();
         UIElement* currentSelection = GetSampleButtonAt(currentIndex);
-        if (currentSelection)
-            currentSelection->SetSelected(false);
         UIElement* nextSelection = GetSampleButtonAt(currentIndex + 1);
         if (nextSelection)
+        {
+            if (currentSelection)
+                currentSelection->SetSelected(false);
             nextSelection->SetSelected(true);
+        }
     }
 
     if (key == KEY_UP)
     {
         int currentIndex = GetSelectedIndex();
         UIElement* currentSelection = GetSampleButtonAt(currentIndex);
-        if (currentSelection)
-            currentSelection->SetSelected(false);
         UIElement* nextSelection = GetSampleButtonAt(currentIndex - 1);
         if (nextSelection)
+        {
+            if (currentSelection)
+                currentSelection->SetSelected(false);
             nextSelection->SetSelected(true);
+        }
     }
 }
 
