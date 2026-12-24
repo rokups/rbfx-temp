@@ -1064,13 +1064,14 @@ unsigned long long RawTexture::CalculateMemoryUseGPU() const
 
     unsigned long long sliceMemory = 0;
 
-    // If resolve texture is present, count the only MSAA slice of original texture
-    if (handles_.resolvedTexture_)
-        sliceMemory += params_.multiSample_ * GetMipLevelSizeInBytes(params_.size_, 0, params_.format_);
-
-    // Count non-multisampled mip levels
     for (unsigned level = 0; level < params_.numLevels_; ++level)
         sliceMemory += GetMipLevelSizeInBytes(params_.size_, level, params_.format_);
+
+    // With a resolve texture, the MSAA texture is extra. Otherwise it is the only texture and has one level.
+    if (handles_.resolvedTexture_)
+        sliceMemory += params_.multiSample_ * GetMipLevelSizeInBytes(params_.size_, 0, params_.format_);
+    else
+        sliceMemory *= params_.multiSample_;
 
     return params_.arraySize_ * sliceMemory;
 }
