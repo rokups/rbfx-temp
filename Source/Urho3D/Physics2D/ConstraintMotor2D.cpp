@@ -112,7 +112,10 @@ b2JointDef* ConstraintMotor2D::GetJointDef()
     if (!bodyA || !bodyB)
         return nullptr;
 
+    // Initialize replaces both offsets with the current state of the bodies
+    const float angularOffset = jointDef_.angularOffset;
     jointDef_.Initialize(bodyA, bodyB);
+    jointDef_.angularOffset = angularOffset;
     jointDef_.linearOffset = ToB2Vec2(linearOffset_);
 
     return &jointDef_;

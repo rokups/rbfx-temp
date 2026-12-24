@@ -34,7 +34,7 @@ void ConstraintDistance2D::RegisterObject(Context* context)
     URHO3D_ACCESSOR_ATTRIBUTE("Other Body Anchor", GetOtherBodyAnchor, SetOtherBodyAnchor, Vector2, Vector2::ZERO, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Frequency Hz", GetFrequencyHz, SetFrequencyHz, float, 0.0f, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Damping Ratio", GetDampingRatio, SetDampingRatio, float, 0.0f, AM_DEFAULT);
-    URHO3D_ACCESSOR_ATTRIBUTE("Length", GetLength, SetLength, float, 1.0f, AM_DEFAULT);
+    URHO3D_ACCESSOR_ATTRIBUTE("Length", GetLength, SetLength, float, 0.0f, AM_DEFAULT);
     URHO3D_COPY_BASE_ATTRIBUTES(Constraint2D);
 }
 
@@ -86,12 +86,13 @@ void ConstraintDistance2D::SetDampingRatio(float dampingRatio)
 
 void ConstraintDistance2D::SetLength(float length)
 {
-    if (length == jointDef_.length)
+    length = Max(length, 0.0f);
+    if (length == length_)
         return;
 
-    jointDef_.length = length;
+    length_ = length;
 
-    if (joint_)
+    if (joint_ && length > 0.0f)
         static_cast<b2DistanceJoint*>(joint_)->SetLength(length);
     else
         RecreateJoint();
@@ -108,6 +109,8 @@ b2JointDef* ConstraintDistance2D::GetJointDef()
         return nullptr;
 
     jointDef_.Initialize(bodyA, bodyB, ToB2Vec2(ownerBodyAnchor_), ToB2Vec2(otherBodyAnchor_));
+    if (length_ > 0.0f)
+        jointDef_.length = length_;
 
     return &jointDef_;
 }

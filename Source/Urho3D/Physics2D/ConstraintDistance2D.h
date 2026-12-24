@@ -58,13 +58,18 @@ public:
 
     /// Return length.
     /// @property
-    float GetLength() const { return jointDef_.length; }
+    float GetLength() const
+    {
+        return length_ > 0.0f || !joint_ ? length_ : static_cast<b2DistanceJoint*>(joint_)->GetLength();
+    }
 
 private:
     /// Return joint def.
     b2JointDef* GetJointDef() override;
 
     b2DistanceJointDef jointDef_;
+    /// Length from the user. Zero means the distance between the anchors.
+    float length_{};
     /// Owner body anchor.
     Vector2 ownerBodyAnchor_;
     /// Other body anchor.

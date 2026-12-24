@@ -79,3 +79,32 @@ TEST_CASE("2D contact handler can create bodies and joints")
     CHECK(newShape->GetFixture());
     CHECK(newBody->GetBody());
 }
+
+TEST_CASE("2D distance length and motor angle survive joint creation")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* body = CreateBox(scene, Vector2::ZERO);
+    RigidBody2D* other = CreateBox(scene, Vector2(4.0f, 0.0f));
+
+    auto distance = body->GetNode()->CreateComponent<ConstraintDistance2D>();
+    distance->SetOtherBodyAnchor(Vector2(4.0f, 0.0f));
+    distance->SetOtherBody(other);
+    REQUIRE(distance->GetJoint());
+    CHECK(distance->GetLength() == Catch::Approx(4.0f));
+
+    auto motor = body->GetNode()->CreateComponent<ConstraintMotor2D>();
+    motor->SetAngularOffset(0.5f);
+    motor->SetOtherBody(other);
+    distance->SetLength(1.0f);
+    distance->SetEnabled(false);
+    distance->SetEnabled(true);
+
+    CHECK(static_cast<b2DistanceJoint*>(distance->GetJoint())->GetLength() == 1.0f);
+    CHECK(static_cast<b2MotorJoint*>(motor->GetJoint())->GetAngularOffset() == 0.5f);
+
+    auto loaded = CloneScene(context, scene);
+    Node* node = loaded->GetChildren()[0];
+    CHECK(node->GetComponent<ConstraintDistance2D>()->GetLength() == 1.0f);
+    CHECK(node->GetComponent<ConstraintMotor2D>()->GetAngularOffset() == 0.5f);
+}
