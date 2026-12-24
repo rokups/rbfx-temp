@@ -52,3 +52,21 @@ TEST_CASE("Raycast vehicle survives the removal of its body")
     Step(scene, 3);
     CHECK(vehicle->GetNumWheels() == 0);
 }
+
+TEST_CASE("Raycast vehicle accepts calls before Init")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RaycastVehicle* vehicle = CreateVehicle(scene);
+    RaycastVehicleWheel* wheel = AddWheel(vehicle);
+
+    Step(scene, 3);
+    vehicle->ResetSuspension();
+    vehicle->ResetWheels();
+    vehicle->UpdateWheelTransform(0, true);
+    CHECK(vehicle->GetWheelPosition(0) == Vector3::ZERO);
+    CHECK(vehicle->GetWheelRotation(0) == Quaternion::IDENTITY);
+    CHECK(vehicle->GetWheelConnectionPoint(0) == Vector3::ZERO);
+    vehicle->RemoveWheel(wheel);
+    CHECK_FALSE(vehicle->GetWheel(0));
+}

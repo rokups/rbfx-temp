@@ -79,6 +79,9 @@ struct RaycastVehicleData
 
     void Init(Scene* scene, RigidBody* body, bool enabled, const IntVector3& coordinateSystem)
     {
+        if (!scene)
+            return;
+
         auto* pPhysWorld = scene->GetComponent<PhysicsWorld>();
         btDynamicsWorld* pbtDynWorld = pPhysWorld->GetWorld();
         if (!pbtDynWorld)
@@ -203,7 +206,8 @@ struct RaycastVehicleData
 
     void RemoveWheel(unsigned index)
     {
-        vehicle_->removeWheel(static_cast<int>(index));
+        if (vehicle_)
+            vehicle_->removeWheel(static_cast<int>(index));
         wheels_[index].wheel_->SetWheelIndex(UINT_MAX);
         wheels_.erase_at(index);
         for (; index < wheels_.size(); ++index)
@@ -487,18 +491,22 @@ void RaycastVehicle::UpdateInput(float steering, float engineForceFactor, float 
 void RaycastVehicle::ResetSuspension()
 {
     btRaycastVehicle* vehicle = vehicleData_->Get();
-    vehicle->resetSuspension();
+    if (vehicle)
+        vehicle->resetSuspension();
 }
 
 void RaycastVehicle::UpdateWheelTransform(int wheel, bool interpolated)
 {
     btRaycastVehicle* vehicle = vehicleData_->Get();
-    vehicle->updateWheelTransform(wheel, interpolated);
+    if (vehicle)
+        vehicle->updateWheelTransform(wheel, interpolated);
 }
 
 Vector3 RaycastVehicle::GetWheelPosition(int wheel) const
 {
     btRaycastVehicle* vehicle = vehicleData_->Get();
+    if (!vehicle)
+        return Vector3::ZERO;
     btTransform transform = vehicle->getWheelTransformWS(wheel);
     Vector3 origin = ToVector3(transform.getOrigin());
     return origin;
@@ -507,6 +515,8 @@ Vector3 RaycastVehicle::GetWheelPosition(int wheel) const
 Quaternion RaycastVehicle::GetWheelRotation(int wheel) const
 {
     btRaycastVehicle* vehicle = vehicleData_->Get();
+    if (!vehicle)
+        return Quaternion::IDENTITY;
     const btTransform& transform = vehicle->getWheelTransformWS(wheel);
     Quaternion rotation = ToQuaternion(transform.getRotation());
     return rotation;
@@ -515,6 +525,8 @@ Quaternion RaycastVehicle::GetWheelRotation(int wheel) const
 Vector3 RaycastVehicle::GetWheelConnectionPoint(int wheel) const
 {
     btRaycastVehicle* vehicle = vehicleData_->Get();
+    if (!vehicle)
+        return Vector3::ZERO;
     btWheelInfo whInfo = vehicle->getWheelInfo(wheel);
     return ToVector3(whInfo.m_chassisConnectionPointCS);
 }
