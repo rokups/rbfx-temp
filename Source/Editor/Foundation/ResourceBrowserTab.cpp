@@ -997,11 +997,24 @@ void ResourceBrowserTab::DropPayloadToFolder(const FileSystemEntry& entry)
         if (ui::AcceptDragDropPayload(DragDropPayloadType.c_str()))
         {
             const char* separator = entry.resourceName_.empty() ? "" : "/";
-            for (const ResourceFileDescriptor& desc : payload->resources_)
+            const auto move = [&](const ResourceFileDescriptor& desc)
             {
                 const ea::string newResourceName = Format("{}{}{}", entry.resourceName_, separator, desc.localName_);
                 const ea::string newFileName = Format("{}{}", root.activeDirectory_, newResourceName);
-                RenameOrMove(desc.fileName_, newFileName, desc.resourceName_, newResourceName);
+                return RenameOrMove(desc.fileName_, newFileName, desc.resourceName_, newResourceName);
+            };
+
+            // Move the files first. The satellite directory stays with its file if the file cannot be moved.
+            ea::unordered_set<ea::string> keptDirectories;
+            for (const ResourceFileDescriptor& desc : payload->resources_)
+            {
+                if (!desc.isDirectory_ && !move(desc))
+                    keptDirectories.insert(desc.resourceName_ + satelliteDirectoryExtension);
+            }
+            for (const ResourceFileDescriptor& desc : payload->resources_)
+            {
+                if (desc.isDirectory_ && !keptDirectories.contains(desc.resourceName_))
+                    move(desc);
             }
         }
     }
@@ -1408,13 +1421,16 @@ void ResourceBrowserTab::DeleteEntry(const FileSystemEntry& entry)
         ? fs->Delete(entry.absolutePath_)
         : fs->RemoveDir(entry.absolutePath_, true);
 
-    if (deleted)
+    if (!deleted)
     {
-        waitingForUpdate_ = true;
-
-        if (isFile)
-            CleanupResourceCache(entry.resourceName_);
+        URHO3D_LOGERROR("Cannot delete '{}'", entry.absolutePath_);
+        return;
     }
+
+    waitingForUpdate_ = true;
+
+    if (isFile)
+        CleanupResourceCache(entry.resourceName_);
 
     const auto [_, satelliteDirectory] = IsCompositeFile(entry);
     if (satelliteDirectory && !IsEntryFromCache(*satelliteDirectory))
