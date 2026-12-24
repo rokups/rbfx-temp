@@ -78,7 +78,7 @@ public:
     /// Instantiate triggers at each placeholder (Rectangle objects).
     void PopulateTriggers(TileMapLayer2D* triggersLayer);
     /// Read input and zoom the camera.
-    float Zoom(Camera* camera);
+    float Zoom(Camera* camera, float timeStep);
     /// Create path from tmx object's points.
     ea::vector<Vector2> CreatePathFromPoints(TileMapObject2D* object, const Vector2& offset);
     /// Create the UI content.

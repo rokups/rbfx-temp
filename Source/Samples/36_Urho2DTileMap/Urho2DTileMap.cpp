@@ -140,13 +140,13 @@ void Urho2DTileMap::MoveCamera(float timeStep)
     if (input->GetKeyDown(KEY_PAGEUP))
     {
         auto* camera = cameraNode_->GetComponent<Camera>();
-        camera->SetZoom(camera->GetZoom() * 1.01f);
+        camera->SetZoom(camera->GetZoom() * Pow(1.01f, timeStep * 60.0f));
     }
 
     if (input->GetKeyDown(KEY_PAGEDOWN))
     {
         auto* camera = cameraNode_->GetComponent<Camera>();
-        camera->SetZoom(camera->GetZoom() * 0.99f);
+        camera->SetZoom(camera->GetZoom() * Pow(0.99f, timeStep * 60.0f));
     }
 }
 

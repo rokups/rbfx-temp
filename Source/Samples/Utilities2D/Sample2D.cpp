@@ -343,7 +343,7 @@ void Sample2D::PopulateTriggers(TileMapLayer2D* triggersLayer)
     }
 }
 
-float Sample2D::Zoom(Camera* camera)
+float Sample2D::Zoom(Camera* camera, float timeStep)
 {
     auto* input = GetSubsystem<Input>();
     float zoom_ = camera->GetZoom();
@@ -356,13 +356,13 @@ float Sample2D::Zoom(Camera* camera)
 
     if (input->GetKeyDown(KEY_PAGEUP))
     {
-        zoom_ = Clamp(zoom_ * 1.01f, CAMERA_MIN_DIST, CAMERA_MAX_DIST);
+        zoom_ = Clamp(zoom_ * Pow(1.01f, timeStep * 60.0f), CAMERA_MIN_DIST, CAMERA_MAX_DIST);
         camera->SetZoom(zoom_);
     }
 
     if (input->GetKeyDown(KEY_PAGEDOWN))
     {
-        zoom_ = Clamp(zoom_ * 0.99f, CAMERA_MIN_DIST, CAMERA_MAX_DIST);
+        zoom_ = Clamp(zoom_ * Pow(0.99f, timeStep * 60.0f), CAMERA_MIN_DIST, CAMERA_MAX_DIST);
         camera->SetZoom(zoom_);
     }
 

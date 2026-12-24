@@ -222,7 +222,7 @@ void Urho2DIsometricDemo::Update(float timeStep)
 
     // Zoom in/out
     if (cameraNode_)
-        sample2D_->Zoom(cameraNode_->GetComponent<Camera>());
+        sample2D_->Zoom(cameraNode_->GetComponent<Camera>(), timeStep);
 
     auto* input = GetSubsystem<Input>();
 

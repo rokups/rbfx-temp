@@ -434,10 +434,10 @@ void Urho2DConstraints::MoveCamera(float timeStep)
         cameraNode_->Translate(Vector3::RIGHT * MOVE_SPEED * timeStep);
 
     if (input->GetKeyDown(KEY_PAGEUP))
-        camera_->SetZoom(camera_->GetZoom() * 1.01f);
+        camera_->SetZoom(camera_->GetZoom() * Pow(1.01f, timeStep * 60.0f));
 
     if (input->GetKeyDown(KEY_PAGEDOWN))
-        camera_->SetZoom(camera_->GetZoom() * 0.99f);
+        camera_->SetZoom(camera_->GetZoom() * Pow(0.99f, timeStep * 60.0f));
 }
 
 void Urho2DConstraints::SubscribeToEvents()
