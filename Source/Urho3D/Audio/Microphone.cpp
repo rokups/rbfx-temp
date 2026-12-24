@@ -19,7 +19,6 @@ namespace Urho3D
 {
 
 Microphone::Microphone(Context* ctx) : Object(ctx),
-    micID_(0),
     which_(0),
     frequency_(0u),
     enabled_(false)
@@ -29,9 +28,20 @@ Microphone::Microphone(Context* ctx) : Object(ctx),
 
 Microphone::~Microphone()
 {
-    if (micID_ != 0)
-        SDL_CloseAudioDevice(micID_);
-    micID_ = 0;
+    Close();
+}
+
+void Microphone::Close()
+{
+    // Never call this under lock_: the callback takes lock_ under the stream lock
+    SDL_DestroyAudioStream(stream_);
+    stream_ = nullptr;
+}
+
+void Microphone::FlushPending()
+{
+    buffer_.insert(buffer_.end(), pending_.begin(), pending_.end());
+    pending_.clear();
 }
 
 void Microphone::RegisterObject(Context* ctx)
@@ -43,25 +53,29 @@ void Microphone::CopyData(ea::vector<int16_t>& dest) const
 {
     MutexLock lockHandle(lock_);
 
-    dest.resize(buffer_.size());
-    memcpy(dest.data(), buffer_.data(), buffer_.size() * sizeof(int16_t));
+    dest = buffer_;
+    dest.insert(dest.end(), pending_.begin(), pending_.end());
 }
 
 void Microphone::ClearData()
 {
     MutexLock lockHandle(lock_);
     buffer_.clear();
+    pending_.clear();
 }
 
-void Microphone::Init(const ea::string& name, SDL_AudioDeviceID id, int bufferSize, unsigned frequency, unsigned which)
+void Microphone::Init(const ea::string& name, SDL_AudioStream* stream, int bufferSize, unsigned frequency, unsigned which)
 {
-    MutexLock lockHandle(lock_);
+    {
+        MutexLock lockHandle(lock_);
 
-    name_ = name;
-    micID_ = id;
-    which_ = which;
-    frequency_ = frequency;
-    buffer_.reserve(bufferSize);
+        name_ = name;
+        stream_ = stream;
+        which_ = which;
+        frequency_ = frequency;
+        buffer_.reserve(bufferSize);
+        pending_.reserve(bufferSize);
+    }
 
     SetEnabled(true);
 }
@@ -70,11 +84,18 @@ void Microphone::SetEnabled(bool state)
 {
     if (enabled_ != state)
     {
-        MutexLock lockHandle(lock_);
+        {
+            MutexLock lockHandle(lock_);
 
-        if (state == true)
-            buffer_.clear();
-        enabled_ = state;
+            if (state)
+            {
+                buffer_.clear();
+                pending_.clear();
+            }
+            else
+                FlushPending();
+            enabled_ = state;
+        }
 
         if (state)
         {
@@ -83,23 +104,9 @@ void Microphone::SetEnabled(bool state)
             SendEvent(E_RECORDINGSTARTED, eventData);
         }
 
-        SDL_PauseAudioDevice(micID_, state ? false : true);
-
-        if (!state)
-        {
-            if (state)
-            {
-                auto& eventData = GetEventDataMap();
-                eventData[RecordingEnded::P_MICROPHONE] = this;
-                eventData[RecordingEnded::P_DATALENGTH] = (int)buffer_.size();
-                eventData[RecordingEnded::P_CLEARDATA] = false;
-
-                SendEvent(E_RECORDINGENDED, eventData);
-
-                if (eventData[RecordingEnded::P_CLEARDATA].GetBool())
-                    buffer_.clear();
-            }
-        }
+        // Pause and resume take SDL locks that the callback holds when it takes lock_
+        if (stream_ && !(enabled_ ? SDL_ResumeAudioStreamDevice(stream_) : SDL_PauseAudioStreamDevice(stream_)))
+            URHO3D_LOGERROR("Could not {} microphone {}: {}", enabled_ ? "start" : "stop", name_, SDL_GetError());
     }
 }
 
@@ -127,10 +134,10 @@ void Microphone::Update(unsigned char* rawData, int rawDataLen)
 
     MutexLock lockHandle(lock_);
 
-    unsigned sz = buffer_.size();
-    buffer_.resize(sz + rawDataLen / sizeof(int16_t));
+    unsigned sz = pending_.size();
+    pending_.resize(sz + rawDataLen / sizeof(int16_t));
 
-    auto buffPtr = buffer_.data();
+    auto buffPtr = pending_.data();
     memcpy(buffPtr + sz, rawData, rawDataLen);
 
     if (linkedStream_)
@@ -145,22 +152,28 @@ void Microphone::CheckDirtiness()
     if (!enabled_)
         return;
 
-    MutexLock lockHandle(lock_);
-
-    if (isDirty_)
     {
-        auto& data = GetEventDataMap();
+        MutexLock lockHandle(lock_);
+        if (!isDirty_)
+            return;
 
-        data[RecordingUpdated::P_MICROPHONE] = this;
-        data[RecordingUpdated::P_DATALENGTH] = (int)buffer_.size();
-        data[RecordingUpdated::P_CLEARDATA] = false;
-        SendEvent(E_RECORDINGUPDATED, data);
-
-        // This is generally not done, using an event-data param as a return value. Unsure about how I feel about it.
-        if (data[RecordingUpdated::P_CLEARDATA].GetBool())
-            buffer_.clear();
-
+        FlushPending();
         isDirty_ = false;
+    }
+
+    // Send without lock_, so that a handler can stop or release the microphone
+    auto& data = GetEventDataMap();
+
+    data[RecordingUpdated::P_MICROPHONE] = this;
+    data[RecordingUpdated::P_DATALENGTH] = (int)buffer_.size();
+    data[RecordingUpdated::P_CLEARDATA] = false;
+    SendEvent(E_RECORDINGUPDATED, data);
+
+    // This is generally not done, using an event-data param as a return value. Unsure about how I feel about it.
+    if (data[RecordingUpdated::P_CLEARDATA].GetBool())
+    {
+        MutexLock lockHandle(lock_);
+        buffer_.clear();
     }
 }
 

@@ -51,7 +51,7 @@ public:
 
     /// Returns true if the device is actively recording.
     /// @property
-    bool IsEnabled() const { return enabled_ && micID_ != 0; }
+    bool IsEnabled() const { return enabled_ && stream_ != nullptr; }
     /// Starts or stops recording.
     /// @property
     void SetEnabled(bool state);
@@ -76,7 +76,11 @@ public:
 
 private:
     /// Initializes the SDL audio device.
-    void Init(const ea::string& name, SDL_AudioDeviceID id, int bufferSize, unsigned frequency, unsigned which);
+    void Init(const ea::string& name, SDL_AudioStream* stream, int bufferSize, unsigned frequency, unsigned which);
+    /// Destroy the SDL stream and close the device.
+    void Close();
+    /// Move captured data into the buffer. The caller holds lock_.
+    void FlushPending();
     /// Audio calls this to check if the SDL thread has appended data to us.
     void CheckDirtiness();
 
@@ -86,8 +90,10 @@ private:
     ea::string name_;
     /// Stored copy of data contained.
     ea::vector<int16_t> buffer_;
-    /// SDL identifier for the mic.
-    SDL_AudioDeviceID micID_;
+    /// Captured data that the main thread did not take yet. No user code runs under lock_.
+    ea::vector<int16_t> pending_;
+    /// SDL recording stream. Owns the device.
+    SDL_AudioStream* stream_{};
     /// Last seen index by SDL.
     unsigned which_;
     /// Lock object for thread safety, most operations on speech are going to want to be threaded.

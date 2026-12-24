@@ -32,7 +32,35 @@ static const int MIN_MIXRATE = 11025;
 static const int MAX_MIXRATE = 48000;
 static const StringHash SOUND_MASTER_HASH("Master");
 
-static void SDLAudioCallback(void* userdata, Uint8* stream, int len);
+static void SDLCALL MicrophoneCallback(void* userdata, SDL_AudioStream* stream, int additionalAmount, int totalAmount)
+{
+    auto* mic = static_cast<Microphone*>(userdata);
+    unsigned char data[4096];
+    int size;
+    while ((size = SDL_GetAudioStreamData(stream, data, sizeof(data))) > 0)
+        mic->Update(data, size);
+}
+
+/// Return recording devices and their names. Microphone::which_ is an index into this list.
+static ea::vector<ea::pair<SDL_AudioDeviceID, ea::string>> GetRecordingDevices()
+{
+    ea::vector<ea::pair<SDL_AudioDeviceID, ea::string>> result;
+    int count = 0;
+    SDL_AudioDeviceID* devices = SDL_GetAudioRecordingDevices(&count);
+    if (!devices)
+    {
+        URHO3D_LOGERRORF("Could not enumerate microphones: %s", SDL_GetError());
+        return result;
+    }
+
+    for (int i = 0; i < count; ++i)
+    {
+        const char* name = SDL_GetAudioDeviceName(devices[i]);
+        result.emplace_back(devices[i], name ? name : "");
+    }
+    SDL_free(devices);
+    return result;
+}
 
 static const int AUDIO_NUM_CHANNELS[] = {
     6, // Auto, just aim for 5.1
@@ -88,6 +116,12 @@ Audio::Audio(Context* context) :
 Audio::~Audio()
 {
     Release();
+    // SDL destroys the remaining streams on quit, so close them first
+    for (const auto& weakMic : microphones_)
+    {
+        if (auto mic = weakMic.Lock())
+            mic->Close();
+    }
     context_->ReleaseSDL();
 }
 
@@ -98,91 +132,50 @@ bool Audio::SetMode(int bufferLengthMSec, int mixRate, SpeakerMode speakerMode, 
     bufferLengthMSec = Max(bufferLengthMSec, MIN_BUFFERLENGTH);
     mixRate = Clamp(mixRate, MIN_MIXRATE, MAX_MIXRATE);
 
-    SDL_AudioSpec desired;
-    SDL_AudioSpec obtained;
-
-    desired.freq = mixRate;
-
-    desired.format = SDL_AUDIO_S16LE;
-    desired.callback = SDLAudioCallback;
-    desired.userdata = this;
-
     // SDL uses power of two audio fragments. Determine the closest match
-    int bufferSamples = mixRate * bufferLengthMSec / 1000;
-    desired.samples = (Uint16)NextPowerOfTwo((unsigned)bufferSamples);
-    if (Abs((int)desired.samples / 2 - bufferSamples) < Abs((int)desired.samples - bufferSamples))
-        desired.samples /= 2;
+    const int bufferSamples = mixRate * bufferLengthMSec / 1000;
+    int samples = static_cast<int>(NextPowerOfTwo((unsigned)bufferSamples));
+    if (Abs(samples / 2 - bufferSamples) < Abs(samples - bufferSamples))
+        samples /= 2;
 
-        // Intentionally disallow format change so that the obtained format will always be the desired format, even though that format
-    // is not matching the device format, however in doing it will enable the SDL's internal audio stream with audio conversion
+    if (!SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, ea::to_string(samples).c_str()))
+        URHO3D_LOGWARNING("Could not set audio buffer size: {}", SDL_GetError());
 
-    auto TryOpenAudioDevice = [](const SDL_AudioSpec& desired, SDL_AudioSpec& obtained, bool canChangeChannels) -> unsigned {
-        int allowedChanges = SDL_AUDIO_ALLOW_ANY_CHANGE & ~SDL_AUDIO_ALLOW_FORMAT_CHANGE;
-        if (!canChangeChannels)
-            allowedChanges &= ~SDL_AUDIO_ALLOW_CHANNELS_CHANGE;
-
-        unsigned deviceID = SDL_OpenAudioDevice(nullptr, false, &desired, &obtained, allowedChanges);
-        if (!deviceID)
-            return 0;
-
-        if (obtained.format != SDL_AUDIO_S16LE)
-        {
-            URHO3D_LOGERROR("Could not initialize audio output, 16-bit buffer format not supported");
-            SDL_CloseAudioDevice(deviceID);
-            return 0;
-        }
-
-        return deviceID;
+    // The stream converts from the wanted format to the device format
+    SDL_AudioSpec desired{SDL_AUDIO_S16, 0, mixRate};
+    const auto tryOpen = [&](SpeakerMode mode)
+    {
+        desired.channels = AUDIO_NUM_CHANNELS[mode];
+        stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &desired, AudioCallback, this);
+        return stream_ != nullptr;
     };
 
     if (speakerMode == SPK_AUTO)
     {
-        for (;;)
+        while (!tryOpen(speakerMode))
         {
-            memset(&obtained, 0, sizeof(obtained));
-            desired.channels = (Uint8)AUDIO_NUM_CHANNELS[speakerMode];
-            deviceID_ = TryOpenAudioDevice(desired, obtained, false);
-
-            if (deviceID_ != 0)
-                break;
-
-            auto nextMode = AUDIO_MODE_DOWNGRADE[speakerMode];
+            const auto nextMode = AUDIO_MODE_DOWNGRADE[speakerMode];
             if (nextMode == speakerMode)
-                break;
-
+            {
+                URHO3D_LOGERROR("Could not initialize audio output: {}", SDL_GetError());
+                return false;
+            }
             speakerMode = nextMode;
         }
-        if (deviceID_ == 0)
-        {
-            URHO3D_LOGERROR("Could not initialize audio output");
-            return false;
-        }
     }
-    else
+    else if (!tryOpen(speakerMode))
     {
-        memset(&obtained, 0, sizeof(obtained));
-        desired.channels = (Uint8)AUDIO_NUM_CHANNELS[speakerMode];
-        deviceID_ = TryOpenAudioDevice(desired, obtained, false);
-        if (deviceID_ == 0)
-        {
-            URHO3D_LOGERRORF("Could not initialize audio output for speaker mode %s", SPEAKER_MODE_NAMES[speakerMode]);
-            return false;
-        }
-    }
-
-    speakerMode_ = obtained.channels > 8 ? SPK_AUTO : CHANNELS_TO_MODE[obtained.channels];
-    if (speakerMode_ == SPK_AUTO)
-    {
-        URHO3D_LOGERROR("Could not identify channel configuration for audio output");
-        SDL_CloseAudioDevice(deviceID_);
-        deviceID_ = 0;
+        URHO3D_LOGERROR("Could not initialize audio output for speaker mode {}: {}",
+            SPEAKER_MODE_NAMES[speakerMode], SDL_GetError());
         return false;
     }
 
+    speakerMode_ = CHANNELS_TO_MODE[desired.channels];
+
     sampleSize_ = sizeof(short) * AUDIO_NUM_CHANNELS[speakerMode_];
     // Guarantee a fragment size that is low enough so that Vorbis decoding buffers do not wrap
-    fragmentSize_ = Min(NextPowerOfTwo((unsigned)mixRate >> 6u), (unsigned)obtained.samples);
-    mixRate_ = obtained.freq;
+    fragmentSize_ = Min(NextPowerOfTwo((unsigned)mixRate >> 6u), (unsigned)samples);
+    mixRate_ = mixRate;
     interpolation_ = interpolation;
     clipBuffer_.reset(new int[fragmentSize_ * AUDIO_NUM_CHANNELS[speakerMode_]]);
 
@@ -204,11 +197,6 @@ void Audio::Close()
 
 void Audio::Update(float timeStep)
 {
-    if (!playing_)
-        return;
-
-    UpdateInternal(timeStep);
-
     for (int i = 0; i < microphones_.size(); ++i)
     {
         if (auto mic = microphones_[i].Lock())
@@ -221,6 +209,9 @@ void Audio::Update(float timeStep)
             --i;
         }
     }
+
+    if (playing_)
+        UpdateInternal(timeStep);
 }
 
 bool Audio::Play()
@@ -228,13 +219,17 @@ bool Audio::Play()
     if (playing_)
         return true;
 
-    if (!deviceID_)
+    if (!stream_)
     {
         URHO3D_LOGERROR("No audio mode set, can not start playback");
         return false;
     }
 
-    SDL_PauseAudioDevice(deviceID_, 0);
+    if (!SDL_ResumeAudioStreamDevice(stream_))
+    {
+        URHO3D_LOGERROR("Could not start audio playback: {}", SDL_GetError());
+        return false;
+    }
 
     // Update sound sources before resuming playback to make sure 3D positions are up to date
     UpdateInternal(0.0f);
@@ -343,13 +338,20 @@ float Audio::GetSoundSourceMasterGain(StringHash typeHash) const
     return masterIt->second.GetFloat() * typeIt->second.GetFloat();
 }
 
-void SDLAudioCallback(void* userdata, Uint8* stream, int len)
+void Audio::AudioCallback(void* userdata, SDL_AudioStream* stream, int additionalAmount, int totalAmount)
 {
+    if (additionalAmount <= 0)
+        return;
+
     auto* audio = static_cast<Audio*>(userdata);
+    const unsigned samples = (additionalAmount + audio->sampleSize_ - 1) / audio->sampleSize_;
+    audio->mixBuffer_.resize(samples * audio->sampleSize_);
     {
         MutexLock Lock(audio->GetMutex());
-        audio->MixOutput(stream, len / audio->GetSampleSize());
+        audio->MixOutput(audio->mixBuffer_.data(), samples);
     }
+    if (!SDL_PutAudioStreamData(stream, audio->mixBuffer_.data(), static_cast<int>(audio->mixBuffer_.size())))
+        URHO3D_LOGERROR("Could not output audio: {}", SDL_GetError());
 }
 
 void Audio::MixOutput(void* dest, unsigned samples)
@@ -364,9 +366,7 @@ void Audio::MixOutput(void* dest, unsigned samples)
     {
         // If sample count exceeds the fragment (clip buffer) size, split the work
         unsigned workSamples = Min(samples, fragmentSize_);
-        unsigned clipSamples = workSamples;
-        if (speakerMode_ != SPK_MONO)
-            clipSamples = AUDIO_NUM_CHANNELS[speakerMode_] * fragmentSize_;
+        unsigned clipSamples = AUDIO_NUM_CHANNELS[speakerMode_] * workSamples;
 
         // Clear clip buffer
         int* clipPtr = clipBuffer_.get();
@@ -406,10 +406,10 @@ void Audio::Release()
 {
     Stop();
 
-    if (deviceID_)
+    if (stream_)
     {
-        SDL_CloseAudioDevice(deviceID_);
-        deviceID_ = 0;
+        SDL_DestroyAudioStream(stream_);
+        stream_ = nullptr;
         clipBuffer_.reset();
     }
 }
@@ -438,54 +438,46 @@ StringVector Audio::EnumerateMicrophones() const
 {
     StringVector ret;
 
-    const int recordingDeviceCt = SDL_GetNumAudioDevices(true);
-    for (int i = 0; i < recordingDeviceCt; ++i)
+    const auto devices = GetRecordingDevices();
+    for (unsigned i = 0; i < devices.size(); ++i)
     {
         // also need to update "which" as this could change
-        const char* deviceName = SDL_GetAudioDeviceName(i, true);
         for (auto mic : microphones_)
         {
             auto ptr = mic.Lock();
             if (ptr)
             {
-                if (Compare(ptr->name_, deviceName, false) == 0)
+                if (Compare(ptr->name_, devices[i].second, false) == 0)
                     ptr->which_ = i;
             }
         }
-        ret.push_back(deviceName);
+        ret.push_back(devices[i].second);
     }
 
     return ret;
 }
 
-void SDL_audioRecordingCallback(void* userdata, Uint8* stream, int len)
-{
-    Microphone* mic = (Microphone*)userdata;
-    mic->Update(stream, len);
-}
-
 SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSpeechRecog, unsigned wantedFreq, unsigned silenceLevelLimit)
 {
-    const int recordingDeviceCt = SDL_GetNumAudioDevices(true);
+    const auto devices = GetRecordingDevices();
 
     // update "which"
-    for (int deviceIdx = 0; deviceIdx < recordingDeviceCt; ++deviceIdx)
+    for (unsigned deviceIdx = 0; deviceIdx < devices.size(); ++deviceIdx)
     {
-        const char* deviceName = SDL_GetAudioDeviceName(deviceIdx, true);
         for (auto mic : microphones_)
         {
             auto ptr = mic.Lock();
             if (ptr)
             {
-                if (Compare(ptr->name_, deviceName, false) == 0)
+                if (Compare(ptr->name_, devices[deviceIdx].second, false) == 0)
                     ptr->which_ = deviceIdx;
             }
         }
     }
 
-    for (int i = 0; i < recordingDeviceCt; ++i)
+    for (unsigned deviceIndex = 0; deviceIndex < devices.size(); ++deviceIndex)
     {
-        const char* deviceName = SDL_GetAudioDeviceName(i, true);
+        const ea::string& deviceName = devices[deviceIndex].second;
 
         if (Compare(name, deviceName, false) == 0)
         {
@@ -504,31 +496,21 @@ SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSp
             int iters = wantedFreq == 0 ? FREQ_COUNT : 1;
             for (int i = 0; i < iters; ++i)
             {
-                SDL_AudioSpec recordSpec;
-                SDL_zero(recordSpec);
+                const int f = wantedFreq == 0 ? recordingFreq[forSpeechRecog][i] : wantedFreq;
+                const SDL_AudioSpec recordSpec{SDL_AUDIO_S16, 1, f};
 
-                int f = wantedFreq == 0 ? recordingFreq[forSpeechRecog][i] : wantedFreq;
-
-                recordSpec.freq = f;
-                recordSpec.format = SDL_AUDIO_S16LE;
-                recordSpec.channels = 1;
-                recordSpec.samples = f / 2; // aim for 500ms, to prevent pause loss? TODO: make this configurable?
-                recordSpec.callback = SDL_audioRecordingCallback;
-                recordSpec.userdata = mic.Get();
-
-                SDL_AudioSpec gotRecordSpec;
-                SDL_zero(gotRecordSpec);
-                auto deviceID = SDL_OpenAudioDevice(deviceName, true, &recordSpec, &gotRecordSpec, 0);
-                if (deviceID != 0)
+                SDL_AudioStream* stream =
+                    SDL_OpenAudioDeviceStream(devices[deviceIndex].first, &recordSpec, MicrophoneCallback, mic.Get());
+                if (stream)
                 {
                     mic->SetWakeThreshold(silenceLevelLimit);
-                    mic->Init(deviceName, deviceID, recordSpec.samples, recordSpec.freq, i);
+                    mic->Init(deviceName, stream, f / 2, f, deviceIndex);
                     microphones_.push_back(mic);
                     return mic;
                 }
             }
 
-            URHO3D_LOGERRORF("Could not open access to microphone %s", deviceName);
+            URHO3D_LOGERROR("Could not open access to microphone {}: {}", deviceName, SDL_GetError());
         }
     }
 
@@ -542,11 +524,11 @@ void Audio::CloseMicrophoneForLoss(unsigned which)
         auto mic = m.Lock();
         if (mic)
         {
-            if (mic->which_ == which)
+            // SDL 3 removal events give the ID of the opened device
+            if (mic->stream_ && SDL_GetAudioStreamDevice(mic->stream_) == which)
             {
-                SDL_CloseAudioDevice(mic->micID_);
+                mic->Close();
                 mic->which_ = UINT_MAX;
-                mic->micID_ = 0;
             }
         }
     }

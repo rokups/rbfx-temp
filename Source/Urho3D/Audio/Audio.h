@@ -12,6 +12,8 @@
 #include "Urho3D/Core/Mutex.h"
 #include "Urho3D/Core/Object.h"
 
+struct SDL_AudioStream;
+
 namespace Urho3D
 {
 
@@ -85,7 +87,7 @@ public:
 
     /// Return whether an audio stream has been reserved.
     /// @property
-    bool IsInitialized() const { return deviceID_ != 0; }
+    bool IsInitialized() const { return stream_ != nullptr; }
 
     /// Return master gain for a specific sound source type. Unknown sound types will return full gain (1).
     /// @property
@@ -126,6 +128,8 @@ public:
     void CloseMicrophoneForLoss(unsigned which);
 
 private:
+    /// SDL playback stream callback.
+    static void AudioCallback(void* userdata, SDL_AudioStream* stream, int additionalAmount, int totalAmount);
     /// Handle render update event.
     void HandleRenderUpdate(StringHash eventType, VariantMap& eventData);
     /// Stop sound output and release the sound buffer.
@@ -137,8 +141,10 @@ private:
     ea::unique_ptr<int[]> clipBuffer_;
     /// Audio thread mutex.
     Mutex audioMutex_;
-    /// SDL audio device ID.
-    unsigned deviceID_{};
+    /// SDL playback stream. Owns the audio device.
+    SDL_AudioStream* stream_{};
+    /// Mixed output that waits for the stream. Only the audio thread uses it.
+    ea::vector<unsigned char> mixBuffer_;
     /// Sample size.
     unsigned sampleSize_{};
     /// Clip buffer size in samples.
