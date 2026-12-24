@@ -126,3 +126,19 @@ TEST_CASE("Trim of one side of a plist sprite moves the hot spot")
     REQUIRE(right);
     CHECK(right->GetSprite("frame")->GetHotSpot().Equals(Vector2(0.625f, 0.5f)));
 }
+
+TEST_CASE("Load JSON SpriteSheet2D")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const ea::string data = R"({"imagePath": "Aster.png",)"
+        R"( "subtextures": [{"name": "frame", "x": 1, "y": 2, "width": 10, "height": 20}]})";
+
+    auto spriteSheet = MakeShared<SpriteSheet2D>(context);
+    spriteSheet->SetName("Urho2D/Test.json");
+    MemoryBuffer buffer(data.data(), data.size());
+    buffer.SetName(spriteSheet->GetName());
+    REQUIRE(spriteSheet->Load(buffer));
+
+    REQUIRE(spriteSheet->GetSprite("frame"));
+    CHECK(spriteSheet->GetSprite("frame")->GetRectangle() == IntRect(1, 2, 11, 22));
+}
