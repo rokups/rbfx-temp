@@ -33,6 +33,16 @@ void DrawNode(DebugRenderer* debug, bool oriented, const Vector3& position, cons
     }
 }
 
+// IKSolver also collects the components of all child nodes.
+void MarkParentSolversDirty(Node* node)
+{
+    for (; node; node = node->GetParent())
+    {
+        if (auto solver = node->GetComponent<IKSolver>())
+            solver->MarkSolversDirty();
+    }
+}
+
 } // namespace
 
 IKSolverComponent::IKSolverComponent(Context* context)
@@ -51,16 +61,8 @@ void IKSolverComponent::RegisterObject(Context* context)
 
 void IKSolverComponent::OnNodeSet(Node* previousNode, Node* currentNode)
 {
-    if (previousNode)
-    {
-        if (auto solver = previousNode->GetComponent<IKSolver>())
-            solver->MarkSolversDirty();
-    }
-    if (currentNode)
-    {
-        if (auto solver = currentNode->GetComponent<IKSolver>())
-            solver->MarkSolversDirty();
-    }
+    MarkParentSolversDirty(previousNode);
+    MarkParentSolversDirty(currentNode);
 }
 
 bool IKSolverComponent::Initialize(IKNodeCache& nodeCache)
@@ -121,8 +123,7 @@ void IKSolverComponent::UpdateWorldOrigin(
 
 void IKSolverComponent::OnTreeDirty()
 {
-    if (auto solver = GetComponent<IKSolver>())
-        solver->MarkSolversDirty();
+    MarkParentSolversDirty(node_);
 }
 
 Matrix3x4 IKSolverComponent::GetParentTransform(Node* node, Node* parent)

@@ -84,7 +84,10 @@ void IKSolver::UpdateWorldOrigin(const IntVector3& oldOrigin, const IntVector3& 
     for (auto& [_, ikNode] : solverNodes_)
         ikNode.previousPosition_ -= delta.ToVector3();
     for (IKSolverComponent* solver : solvers_)
-        solver->UpdateWorldOrigin(oldOrigin, newOrigin, delta);
+    {
+        if (solver)
+            solver->UpdateWorldOrigin(oldOrigin, newOrigin, delta);
+    }
 }
 
 void IKSolver::Solve(float timeStep)
@@ -112,8 +115,9 @@ void IKSolver::Solve(float timeStep)
     ValidateSettings();
     for (IKSolverComponent* solver : solvers_)
     {
-        URHO3D_ASSERT(solver);
-        solver->Solve(settings_, timeStep);
+        // An E_IKPRESOLVE handler can remove a component.
+        if (solver)
+            solver->Solve(settings_, timeStep);
     }
     SendIKEvent(false);
 
@@ -132,6 +136,15 @@ void IKSolver::SendIKEvent(bool preSolve)
 bool IKSolver::IsChainTreeExpired() const
 {
     if (!solvers_.empty() && solverNodes_.empty())
+        return true;
+
+    // A component can be destroyed, or it can leave the subtree together with its node.
+    const auto isGone = [this](const WeakPtr<IKSolverComponent>& solver)
+    {
+        Node* node = solver ? solver->GetNode() : nullptr;
+        return !node || (node != node_ && !node->IsChildOf(node_));
+    };
+    if (ea::any_of(solvers_.begin(), solvers_.end(), isGone))
         return true;
 
     return ea::any_of(
