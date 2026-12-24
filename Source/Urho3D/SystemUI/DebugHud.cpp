@@ -38,7 +38,10 @@ static const char* filterModeTexts[] = {
     "Bilinear",
     "Trilinear",
     "Anisotropic",
+    "Nearest Anisotropic",
+    "Default",
 };
+static_assert(ea::size(filterModeTexts) == MAX_FILTERMODES);
 
 static const unsigned FPS_UPDATE_INTERVAL_MS = 500;
 
