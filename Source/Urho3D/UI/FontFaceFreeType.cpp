@@ -220,7 +220,7 @@ bool FontFaceFreeType::Load(const unsigned char* fontData, unsigned fontDataSize
         }
 
         // Convert big endian to little endian
-        for (unsigned i = 0; i < kerningTableSize; i += 2)
+        for (unsigned i = 0; i + 1 < kerningTableSize; i += 2)
             ea::swap(kerningTable[i], kerningTable[i + 1]);
         MemoryBuffer deserializer(kerningTable.get(), (unsigned)kerningTableSize);
 
