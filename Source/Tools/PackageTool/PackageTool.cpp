@@ -26,6 +26,7 @@
 
 using namespace Urho3D;
 
+// PackageTool.py writes the same format. Change both tools together, PackageToolTest.py compares them.
 static const unsigned COMPRESSED_BLOCK_SIZE = 32768;
 
 struct FileEntry

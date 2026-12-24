@@ -3,10 +3,11 @@
 # This work is licensed under the terms of the MIT license.
 # For a copy, see <https:#opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
+# PackageTool.cpp writes the same format. Change both tools together, PackageToolTest.py compares them.
+
 import os
 import sys
 import struct
-import lz4.block
 from typing import List, Dict, Tuple
 
 
@@ -91,7 +92,7 @@ def add_trailing_slash(path: str) -> str:
 def scan_dir_recursive(directory: str) -> List[str]:
     """Recursively scan directory for files."""
     files = []
-    for root, dirs, filenames in os.walk(directory):
+    for root, dirs, filenames in os.walk(directory, followlinks=True):
         dirs[:] = [d for d in dirs if not d[0] == '.']
 
         for filename in filenames:
@@ -135,6 +136,9 @@ def write_package_file(package_name: str, root_dir: str, entries: List[FileEntry
         print("Writing package")
 
     checksum = 0
+
+    if compress:
+        import lz4.block
 
     # Keep the old package until the new one is complete
     temp_name = package_name + '.tmp'
