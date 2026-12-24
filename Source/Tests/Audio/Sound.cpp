@@ -23,3 +23,46 @@ TEST_CASE("Sound stops its sources before it replaces the data")
     sound->SetSize(16);
     CHECK_FALSE(source->IsPlaying());
 }
+
+namespace
+{
+
+bool LoadWav(Sound* sound, unsigned short channels, unsigned short bits, unsigned dataLength, bool oddChunk = false)
+{
+    VectorBuffer file;
+    file.SetName("test.wav");
+    file.WriteFileID("RIFF");
+    file.WriteUInt(0);
+    file.WriteFileID("WAVE");
+    file.WriteFileID("fmt ");
+    file.WriteUInt(16);
+    file.WriteUShort(1);
+    file.WriteUShort(channels);
+    file.WriteUInt(44100);
+    file.WriteUInt(0);
+    file.WriteUShort(0);
+    file.WriteUShort(bits);
+    if (oddChunk)
+    {
+        file.WriteFileID("junk");
+        file.WriteUInt(1);
+        file.WriteUShort(0); // One byte of data and the pad byte
+    }
+    file.WriteFileID("data");
+    file.WriteUInt(dataLength);
+    for (unsigned i = 0; i < 8; ++i)
+        file.WriteUByte(0);
+    file.Seek(0);
+    return sound->Load(file);
+}
+
+} // namespace
+
+TEST_CASE("Sound rejects a WAV file with a wrong data length")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto sound = MakeShared<Sound>(context);
+    CHECK(LoadWav(sound, 1, 16, 8));
+    CHECK_FALSE(LoadWav(sound, 1, 16, 9));
+    CHECK_FALSE(LoadWav(sound, 1, 16, 0xfffffffe));
+}

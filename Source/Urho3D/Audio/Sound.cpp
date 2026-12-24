@@ -142,12 +142,13 @@ bool Sound::LoadWav(Deserializer& source)
         if (!memcmp("fmt ", &header.formatText_, 4))
             break;
 
-        source.Seek(source.GetPosition() + header.formatLength_);
-        if (!header.formatLength_ || source.GetPosition() >= source.GetSize())
+        // Compare with the rest of the file first, the sum with the position can wrap
+        if (!header.formatLength_ || header.formatLength_ >= source.GetSize() - source.GetPosition())
         {
             URHO3D_LOGERROR("Could not read WAV data from " + source.GetName());
             return false;
         }
+        source.Seek(source.GetPosition() + header.formatLength_);
     }
 
     // Read the FORMAT chunk
@@ -176,16 +177,22 @@ bool Sound::LoadWav(Deserializer& source)
         if (!memcmp("data", &header.dataText_, 4))
             break;
 
-        source.Seek(source.GetPosition() + header.dataLength_);
-        if (!header.dataLength_ || source.GetPosition() >= source.GetSize())
+        // Compare with the rest of the file first, the sum with the position can wrap
+        if (!header.dataLength_ || header.dataLength_ >= source.GetSize() - source.GetPosition())
         {
             URHO3D_LOGERROR("Could not read WAV data from " + source.GetName());
             return false;
         }
+        source.Seek(source.GetPosition() + header.dataLength_);
     }
 
     // Allocate sound and load audio data
     unsigned length = header.dataLength_;
+    if (length > source.GetSize() - source.GetPosition())
+    {
+        URHO3D_LOGERROR("WAV data is longer than the file " + source.GetName());
+        return false;
+    }
     SetSize(length);
     SetFormat(header.frequency_, header.bits_ == 16, header.channels_ == 2);
     source.Read(data_.get(), length);
