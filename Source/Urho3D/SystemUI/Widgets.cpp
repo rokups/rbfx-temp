@@ -728,7 +728,7 @@ bool EditStringVariantMap(StringVariantMap& value, bool resizable, bool dynamicT
         ui::SetNextItemWidth(ui::GetContentRegionAvail().x);
         const bool isTextClicked = ui::InputText("", &newKey, ImGuiInputTextFlags_EnterReturnsTrue);
 
-        if (isButtonClicked || isTextClicked)
+        if ((isButtonClicked || isTextClicked) && !value.contains(newKey))
         {
             value[newKey] = Variant{newElementType};
             modified = true;
