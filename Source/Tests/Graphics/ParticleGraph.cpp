@@ -1089,3 +1089,16 @@ TEST_CASE("Particle uniforms are separate for each name and each emitter")
     CHECK(GetValues<float>(layer2, "a")[0] == 2.0f);
     CHECK(GetValues<float>(layer2, "b")[0] == 0.0f);
 }
+
+TEST_CASE("Particle effect reports a failed save")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", "", "");
+    VectorBuffer buffer;
+    CHECK(effect->Save(buffer));
+
+    unsigned char data[16];
+    MemoryBuffer smallBuffer(data, sizeof(data));
+    CHECK_FALSE(effect->Save(smallBuffer));
+}

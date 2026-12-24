@@ -79,9 +79,7 @@ void ParticleGraphEffect::ResetToDefaults()
 bool ParticleGraphEffect::Save(Serializer& dest) const
 {
     const auto xmlFile = MakeShared<XMLFile>(context_);
-    xmlFile->SaveObject("particleGraphEffect", *this);
-    xmlFile->Save(dest);
-    return true;
+    return xmlFile->SaveObject("particleGraphEffect", *this) && xmlFile->Save(dest);
 }
 
 void ParticleGraphEffect::SerializeInBlock(Archive& archive)
