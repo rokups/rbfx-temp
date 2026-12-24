@@ -94,6 +94,8 @@ protected:
     ea::unordered_map<unsigned, float> kerningMapping_;
     /// Glyph texture pages.
     ea::vector<SharedPtr<Texture2D> > textures_;
+    /// Texture data size that this face added to the memory use of the font.
+    unsigned memoryUse_{};
     /// Point size.
     float pointSize_{};
     /// Row height.

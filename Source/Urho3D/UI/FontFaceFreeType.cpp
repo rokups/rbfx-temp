@@ -194,6 +194,7 @@ bool FontFaceFreeType::Load(const unsigned char* fontData, unsigned fontDataSize
         return false;
 
     textures_.push_back(texture);
+    memoryUse_ += textureWidth * textureHeight;
     font_->SetMemoryUse(font_->GetMemoryUse() + textureWidth * textureHeight);
 
     // Store kerning if face has kerning information
@@ -313,6 +314,7 @@ bool FontFaceFreeType::SetupNextTexture(int textureWidth, int textureHeight)
     textures_.push_back(texture);
     allocator_.Reset(FONT_TEXTURE_MIN_SIZE, FONT_TEXTURE_MIN_SIZE, textureWidth, textureHeight);
 
+    memoryUse_ += textureWidth * textureHeight;
     font_->SetMemoryUse(font_->GetMemoryUse() + textureWidth * textureHeight);
 
     return true;
