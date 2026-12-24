@@ -157,7 +157,7 @@ void Vehicle2::CreateEmitter(Vector3 place)
     auto* particleEmitter = emitter->CreateComponent<ParticleEmitter>();
     particleEmitter->SetEffect(cache->GetResource<ParticleEffect>("Particle/Dust.xml"));
     particleEmitter->SetEmitting(false);
-    particleEmitterNodeList_.push_back(emitter);
+    particleEmitterNodeList_.emplace_back(emitter);
     emitter->SetTemporary(true);
 }
 
@@ -172,6 +172,16 @@ void Vehicle2::ApplyAttributes()
         CreateEmitter(connectionPoint);
     }
     emittersCreated = true;
+}
+
+void Vehicle2::Stop()
+{
+    // The emitters are nodes of the scene root, so the vehicle node does not remove them
+    for (Node* emitter : particleEmitterNodeList_)
+    {
+        if (emitter)
+            emitter->Remove();
+    }
 }
 
 void Vehicle2::FixedUpdate(float timeStep)
@@ -213,6 +223,8 @@ void Vehicle2::PostUpdate(float timeStep)
     for (int i = 0; i < vehicle->GetNumWheels(); i++)
     {
         Node* emitter = particleEmitterNodeList_[i];
+        if (!emitter)
+            continue;
         auto* wheel = vehicle->GetWheel(i);
         auto* particleEmitter = emitter->GetComponent<ParticleEmitter>();
         if (wheel->IsInContact()

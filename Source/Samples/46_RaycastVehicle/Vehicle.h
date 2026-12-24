@@ -48,6 +48,8 @@ public :
     /// Initialize the vehicle. Create rendering and physics components. Called by the application.
     void Init();
 
+    /// Remove the particle emitters. Called by LogicComponent base class.
+    void Stop() override;
     /// Handle physics world update. Called by LogicComponent base class.
     void FixedUpdate(float timeStep) override;
     /// Updating wheel effects here.
@@ -99,7 +101,7 @@ private:
     /// Wheel roll influence (how much car will turn sidewise)
     float rollInfluence_;
     /// Emitter data for saving.
-    ea::vector<Node*> particleEmitterNodeList_;
+    ea::vector<WeakPtr<Node>> particleEmitterNodeList_;
     /// Value to calculate acceleration.
     Vector3 prevVelocity_;
     /// Storing points for emitters
