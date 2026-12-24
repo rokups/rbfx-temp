@@ -56,7 +56,7 @@ void SelectByVariantType(VariantType variantType, Args... args)
     case VAR_RESOURCEREF: { T<ResourceRef> fn; fn(args...); break; }
     case VAR_RESOURCEREFLIST: { T<ResourceRefList> fn; fn(args...); break; }
     case VAR_INTVECTOR2: { T<IntVector2> fn; fn(args...); break; }
-    case VAR_INTVECTOR3: { T<IntVector2> fn; fn(args...); break; }
+    case VAR_INTVECTOR3: { T<IntVector3> fn; fn(args...); break; }
     default:
         assert(!"Not implemented");
     }

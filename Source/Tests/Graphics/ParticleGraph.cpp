@@ -114,6 +114,19 @@ SharedPtr<ParticleGraphEffect> LoadBounceEffect(Context* context)
 }
 #endif
 
+/// Return the attribute that has the constant value after the init graph.
+template <class T> T CopyConstantToAttribute(Context* context, const ea::string& type, const ea::string& value)
+{
+    const auto effect = LoadEffect(context, "",
+        Format(R"(<node id="1" name="SetAttribute"><in><pin name="" type="{0}" value="{1}" /></in>
+            <out><pin name="attr" type="{0}" /></out></node>)", type, value), "");
+    const auto scene = MakeShared<Scene>(context);
+    auto layer = CreateEmitter(scene, effect)->GetLayer(0);
+    layer->EmitNewParticles(1);
+    REQUIRE(layer->GetNumActiveParticles() == 1);
+    return layer->GetAttributeValues<T>(0)[0];
+}
+
 } // namespace
 
 TEST_CASE("Test particle graph serialization")
@@ -1041,4 +1054,10 @@ TEST_CASE("Particle effect is applied again after a change")
     emitter->EmitNewParticle(0);
     emitter->Tick(0.1f);
     CHECK(emitter->GetLayer(0)->GetNumActiveParticles() == 1);
+}
+
+TEST_CASE("Particle attribute copies all components of IntVector3")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    CHECK(CopyConstantToAttribute<IntVector3>(context, "IntVector3", "1 2 3") == IntVector3(1, 2, 3));
 }
