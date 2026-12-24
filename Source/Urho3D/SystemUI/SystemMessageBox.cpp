@@ -62,8 +62,13 @@ const ea::string& SystemMessageBox::GetMessage() const
 void SystemMessageBox::RenderFrame(StringHash eventType, VariantMap& eventData)
 {
     using namespace MessageACK;
+    if (!isOpen_)
+        return;
+
     ui::SetNextWindowPos(windowPosition_, ImGuiCond_FirstUseEver);
     ui::SetNextWindowSize(windowSize_, ImGuiCond_Always);
+    bool closeWindow = false;
+    bool status = false;
     if (ui::Begin(titleText_.c_str(), &isOpen_, ImGuiWindowFlags_NoCollapse|
                      ImGuiWindowFlags_NoSavedSettings))
     {
@@ -71,27 +76,24 @@ void SystemMessageBox::RenderFrame(StringHash eventType, VariantMap& eventData)
         auto region = ui::GetContentRegionAvail();
         ui::SetCursorPos(ImVec2(region.x - 100 + 20, region.y + 20));
 
-        bool closeWindow = false;
-        bool status = false;
         if (ui::Button("Ok"))
         {
             closeWindow = true;
             status = true;
         }
         ui::SameLine();
-        if (ui::Button("Cancel") || !isOpen_)
-        {
+        if (ui::Button("Cancel"))
             closeWindow = true;
-            status = false;
-        }
-
-        if (closeWindow)
-        {
-            SendEvent(E_MESSAGEACK, ea::forward_as_tuple(P_OK, status));
-            isOpen_ = false;
-        }
     }
     ui::End();
+
+    // Begin returns false when the user closes an inactive dock tab
+    if (closeWindow || !isOpen_)
+    {
+        // A handler can delete this object, so do not use it after the event
+        isOpen_ = false;
+        SendEvent(E_MESSAGEACK, ea::forward_as_tuple(P_OK, status));
+    }
 }
 
 }
