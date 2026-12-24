@@ -153,8 +153,7 @@ void Decals::CreateUI()
     instructionText->SetText(
         "Use WASD keys to move\n"
         "LMB to paint decals, RMB to rotate view\n"
-        "Space to toggle debug geometry\n"
-        "7 to toggle occlusion culling"
+        "Space to toggle debug geometry"
     );
     instructionText->SetFont(cache->GetResource<Font>("Fonts/Anonymous Pro.ttf"), 15);
     // The text has multiple rows. Center them in relation to each other
