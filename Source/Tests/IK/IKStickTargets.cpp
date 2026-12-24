@@ -45,4 +45,25 @@ TEST_CASE("IKStickTargets recovers the targets in turn")
     CHECK(recovered == ea::vector<unsigned>{0, 1, 2, 0, 1, 2});
 }
 
+TEST_CASE("IKStickTargets ignores the sign of the rotation quaternion")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* root = scene->CreateChild("Root");
+    Node* foot = root->CreateChild("Foot");
+    auto solver = root->CreateComponent<IKSolver>();
+    auto stick = root->CreateComponent<IKStickTargets>();
+    stick->SetTargetNames({"Foot"});
+    stick->SetTimeThreshold(0.0f);
+    solver->Solve(0.1f);
+
+    for (int step = 0; step < 3; ++step)
+    {
+        foot->SetPosition({0.001f, 0.0f, 0.0f});
+        foot->SetRotation(Quaternion{-1.0f, 0.0f, 0.0f, 0.0f});
+        solver->Solve(0.1f);
+    }
+    CHECK(foot->GetPosition().Equals(Vector3::ZERO, 0.00001f));
+}
+
 #endif

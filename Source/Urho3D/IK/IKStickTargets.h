@@ -118,7 +118,9 @@ private:
             if (!overrideWorldTransform_ || state_ != TargetState::Stuck)
                 return 0.0f;
 
-            return (overrideWorldTransform_->rotation_ * desiredWorldTransform_.rotation_.Inverse()).Angle();
+            // Quaternions q and -q are the same rotation, thus take the short way.
+            const float angle = (overrideWorldTransform_->rotation_ * desiredWorldTransform_.rotation_.Inverse()).Angle();
+            return ea::min(angle, 360.0f - angle);
         }
 
         float GetStuckTime() const
