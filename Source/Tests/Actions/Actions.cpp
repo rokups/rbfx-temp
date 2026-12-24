@@ -698,3 +698,27 @@ TEST_CASE("Parallel action list can grow and shrink")
     CHECK(parallel->GetNumActions() == 1);
     CHECK(parallel->GetAction(0) == second);
 }
+
+TEST_CASE("Composite actions accept an inner action that cannot run")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+
+    const auto failed = ActionBuilder(context).MoveBy(1.0f, Vector3::ONE, "No Such Attribute").Build();
+    const auto irreversible = ActionBuilder(context).DelayTime(1.0f).Build()->Reverse();
+    for (const auto& inner : {failed, irreversible})
+    {
+        const auto node = MakeShared<Node>(context);
+        const auto move = ActionBuilder(context).MoveBy(1.0f, Vector3(10, 0, 0)).Build();
+        ActionBuilder(context).Then(inner).Then(move).Run(actionManager, node);
+        ActionBuilder(context).Then(inner).Repeat(2).Run(actionManager, node);
+        ActionBuilder(context).Then(inner).RepeatForever().Run(actionManager, node);
+        ActionBuilder(context).Then(inner).Also(inner).Run(actionManager, node);
+        ActionBuilder(context).Then(inner).SineIn().Run(actionManager, node);
+        actionManager->Update(0.0f);
+        for (int i = 0; i < 5; ++i)
+            actionManager->Update(0.5f);
+        CHECK(node->GetPosition().Equals(Vector3(10, 0, 0)));
+        CHECK(actionManager->GetNumActions(node) == 1);
+    }
+}

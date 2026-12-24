@@ -43,6 +43,9 @@ SharedPtr<FiniteTimeActionState> FiniteTimeActionState::StartAction(FiniteTimeAc
     {
         SharedPtr<FiniteTimeActionState> res;
         res.DynamicCast(ActionState::StartAction(action, target));
+        // The action cannot run on this target. Wait for its duration instead.
+        if (!res)
+            res = MakeShared<FiniteTimeActionState>(action, target);
         return res;
     }
     return {};
