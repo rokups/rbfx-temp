@@ -20,7 +20,6 @@ namespace Urho3D
 
 Microphone::Microphone(Context* ctx) : Object(ctx),
     micID_(0),
-    which_(0),
     frequency_(0u),
     enabled_(false)
 {
@@ -53,13 +52,12 @@ void Microphone::ClearData()
     buffer_.clear();
 }
 
-void Microphone::Init(const ea::string& name, SDL_AudioDeviceID id, int bufferSize, unsigned frequency, unsigned which)
+void Microphone::Init(const ea::string& name, SDL_AudioDeviceID id, int bufferSize, unsigned frequency)
 {
     MutexLock lockHandle(lock_);
 
     name_ = name;
     micID_ = id;
-    which_ = which;
     frequency_ = frequency;
     buffer_.reserve(bufferSize);
 

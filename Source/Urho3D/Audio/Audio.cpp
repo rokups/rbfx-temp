@@ -440,17 +440,7 @@ StringVector Audio::EnumerateMicrophones() const
     const int recordingDeviceCt = SDL_GetNumAudioDevices(SDL_TRUE);
     for (int i = 0; i < recordingDeviceCt; ++i)
     {
-        // also need to update "which" as this could change
         const char* deviceName = SDL_GetAudioDeviceName(i, SDL_TRUE);
-        for (auto mic : microphones_)
-        {
-            auto ptr = mic.Lock();
-            if (ptr)
-            {
-                if (Compare(ptr->name_, deviceName, false) == 0)
-                    ptr->which_ = i;
-            }
-        }
         ret.push_back(deviceName);
     }
 
@@ -466,21 +456,6 @@ void SDL_audioRecordingCallback(void* userdata, Uint8* stream, int len)
 SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSpeechRecog, unsigned wantedFreq, unsigned silenceLevelLimit)
 {
     const int recordingDeviceCt = SDL_GetNumAudioDevices(SDL_TRUE);
-
-    // update "which"
-    for (int deviceIdx = 0; deviceIdx < recordingDeviceCt; ++deviceIdx)
-    {
-        const char* deviceName = SDL_GetAudioDeviceName(deviceIdx, SDL_TRUE);
-        for (auto mic : microphones_)
-        {
-            auto ptr = mic.Lock();
-            if (ptr)
-            {
-                if (Compare(ptr->name_, deviceName, false) == 0)
-                    ptr->which_ = deviceIdx;
-            }
-        }
-    }
 
     for (int i = 0; i < recordingDeviceCt; ++i)
     {
@@ -521,7 +496,7 @@ SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSp
                 if (deviceID != 0)
                 {
                     mic->SetWakeThreshold(silenceLevelLimit);
-                    mic->Init(deviceName, deviceID, recordSpec.samples, recordSpec.freq, i);
+                    mic->Init(deviceName, deviceID, recordSpec.samples, recordSpec.freq);
                     microphones_.push_back(mic);
                     return mic;
                 }
@@ -534,17 +509,16 @@ SharedPtr<Microphone> Audio::CreateMicrophone(const ea::string& name, bool forSp
     return nullptr;
 }
 
-void Audio::CloseMicrophoneForLoss(unsigned which)
+void Audio::CloseMicrophoneForLoss(unsigned deviceId)
 {
     for (auto m : microphones_)
     {
         auto mic = m.Lock();
         if (mic)
         {
-            if (mic->which_ == which)
+            if (mic->micID_ == deviceId)
             {
                 SDL_CloseAudioDevice(mic->micID_);
-                mic->which_ = UINT_MAX;
                 mic->micID_ = 0;
             }
         }

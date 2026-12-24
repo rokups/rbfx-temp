@@ -76,7 +76,7 @@ public:
 
 private:
     /// Initializes the SDL audio device.
-    void Init(const ea::string& name, SDL_AudioDeviceID id, int bufferSize, unsigned frequency, unsigned which);
+    void Init(const ea::string& name, SDL_AudioDeviceID id, int bufferSize, unsigned frequency);
     /// Audio calls this to check if the SDL thread has appended data to us.
     void CheckDirtiness();
 
@@ -88,8 +88,6 @@ private:
     ea::vector<int16_t> buffer_;
     /// SDL identifier for the mic.
     SDL_AudioDeviceID micID_;
-    /// Last seen index by SDL.
-    unsigned which_;
     /// Lock object for thread safety, most operations on speech are going to want to be threaded.
     mutable Mutex lock_;
     /// HZ freq of the mic.

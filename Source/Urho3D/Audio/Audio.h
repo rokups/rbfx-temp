@@ -123,7 +123,7 @@ public:
     /// Constructs a microphone from a pretty-name (found via EnumerateMicrophones()).
     SharedPtr<Microphone> CreateMicrophone(const ea::string& name, bool forSpeechRecog, unsigned wantedFreq, unsigned silenceLevelLimit = 0);
     /// Disables a microphone that has been lost.
-    void CloseMicrophoneForLoss(unsigned which);
+    void CloseMicrophoneForLoss(unsigned deviceId);
 
 private:
     /// Handle render update event.
