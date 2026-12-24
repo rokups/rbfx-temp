@@ -1161,13 +1161,15 @@ bool Input::RemoveScreenJoystick(SDL_JoystickID id)
     }
 
     JoystickState& state = joysticks_[id];
-    if (!state.screenJoystick_)
+    if (state.joystick_)
     {
         URHO3D_LOGERRORF("Failed to remove joystick with ID #%d which is not a screen joystick", id);
         return false;
     }
 
-    state.screenJoystick_->Remove();
+    // UI::Clear() can free the element before this call.
+    if (state.screenJoystick_)
+        state.screenJoystick_->Remove();
     joysticks_.erase(id);
 
     return true;

@@ -115,7 +115,7 @@ struct URHO3D_API JoystickState
     /// SDL game controller.
     SDL_GameController* controller_{};
     /// UI element containing the screen joystick.
-    UIElement* screenJoystick_{};
+    WeakPtr<UIElement> screenJoystick_;
     /// Joystick name.
     ea::string name_;
     /// Button up/down state.
