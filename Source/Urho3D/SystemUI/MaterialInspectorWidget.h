@@ -74,7 +74,6 @@ private:
     void InitializePreviewScene();
     void ApplyPreviewSettings();
 
-    void UpdateCachedTechniques();
     void RenderPreview();
     void RenderTechniques();
     void RenderProperties();

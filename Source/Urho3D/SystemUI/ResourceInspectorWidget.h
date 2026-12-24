@@ -45,7 +45,6 @@ public:
 private:
     const ea::span<const PropertyDesc> properties;
 
-    void RenderProperties(const PropertyDesc& desc);
     void RenderProperty(const PropertyDesc& desc);
 
     ea::vector<ea::pair<const PropertyDesc*, Variant>> pendingSetProperties_;
