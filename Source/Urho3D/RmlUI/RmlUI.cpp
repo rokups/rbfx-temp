@@ -568,6 +568,8 @@ void RmlUI::HandleMouseMove(StringHash, VariantMap& eventData)
     OnMouseMoveEvent(this, pos);
     if (pos.x_ >= 0 && pos.y_ >= 0)
         rmlContext_->ProcessMouseMove(pos.x_, pos.y_, modifiers);
+    else
+        rmlContext_->ProcessMouseLeave();
 }
 
 void RmlUI::HandleMouseWheel(StringHash, VariantMap& eventData)
@@ -593,6 +595,8 @@ void RmlUI::HandleTouchBegin(StringHash, VariantMap& eventData)
     OnMouseMoveEvent(this, pos);
     if (pos.x_ >= 0 && pos.y_ >= 0)
         rmlContext_->ProcessMouseMove(pos.x_, pos.y_, modifiers);
+    else
+        rmlContext_->ProcessMouseLeave();
     rmlContext_->ProcessMouseButtonDown(button, modifiers);
 }
 
@@ -617,6 +621,8 @@ void RmlUI::HandleTouchMove(StringHash, VariantMap& eventData)
     OnMouseMoveEvent(this, pos);
     if (pos.x_ >= 0 && pos.y_ >= 0)
         rmlContext_->ProcessMouseMove(pos.x_, pos.y_, modifiers);
+    else
+        rmlContext_->ProcessMouseLeave();
 }
 
 void RmlUI::HandleKeyDown(StringHash, VariantMap& eventData)
