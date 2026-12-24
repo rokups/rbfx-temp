@@ -78,11 +78,14 @@ void Sample::Start()
 
 void Sample::Stop()
 {
-    if (screenJoystickIndex_ != M_MAX_UNSIGNED)
+    Input* input = GetSubsystem<Input>();
+    for (unsigned* index : {&screenJoystickIndex_, &screenJoystickSettingsIndex_})
     {
-        Input* input = GetSubsystem<Input>();
-        input->RemoveScreenJoystick((SDL_JoystickID)screenJoystickIndex_);
-        screenJoystickIndex_ = M_MAX_UNSIGNED;
+        if (*index != M_MAX_UNSIGNED)
+        {
+            input->RemoveScreenJoystick((SDL_JoystickID)*index);
+            *index = M_MAX_UNSIGNED;
+        }
     }
 }
 
