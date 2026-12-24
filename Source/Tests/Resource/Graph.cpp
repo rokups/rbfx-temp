@@ -232,6 +232,26 @@ TEST_CASE("Graph serialization roundtrip")
         CHECK(dstNode);
         CHECK(srcNode->GetName() == dstNode->GetName());
     }
+
+    const auto restoredA = restoredGraph->GetNode(nodeA->GetID());
+    const auto restoredB = restoredGraph->GetNode(nodeB->GetID());
+    const auto restoredC = restoredGraph->GetNode(nodeC->GetID());
+    REQUIRE((restoredA && restoredB && restoredC));
+
+    REQUIRE(restoredA->GetProperty("material"));
+    CHECK(*restoredA->GetProperty("material") == *nodeA->GetProperty("material"));
+    REQUIRE(restoredC->GetProperty("spline"));
+    CHECK(*restoredC->GetProperty("spline") == *nodeC->GetProperty("spline"));
+
+    REQUIRE(restoredB->GetInput("in"));
+    const auto connectedOut = restoredB->GetInput("in").GetConnectedPin<GraphOutPin>();
+    REQUIRE(connectedOut);
+    CHECK(connectedOut.GetPin() == restoredA->GetOutput("out").GetPin());
+
+    REQUIRE(restoredB->GetExit("exit"));
+    const auto connectedEnter = restoredB->GetExit("exit").GetConnectedPin<GraphEnterPin>();
+    REQUIRE(connectedEnter);
+    CHECK(connectedEnter.GetPin() == restoredC->GetEnter("enter").GetPin());
 }
 
 TEST_CASE("Graph pin reference stays valid after more pins are added")
