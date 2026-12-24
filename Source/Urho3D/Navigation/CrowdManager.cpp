@@ -646,6 +646,13 @@ void CrowdManager::FreeCrowd()
     pendingObstacleAvoidanceTypes_ = GetObstacleAvoidanceTypesAttr();
     dtFreeCrowd(crowd_);
     crowd_ = nullptr;
+
+    // The IDs belong to the freed crowd
+    if (GetScene())
+    {
+        for (CrowdAgent* agent : GetAgents(nullptr, false))
+            agent->agentCrowdId_ = -1;
+    }
 }
 
 int CrowdManager::AddAgent(CrowdAgent* agent, const Vector3& pos)

@@ -49,4 +49,21 @@ TEST_CASE("Crowd filter types set before the crowd exists are applied")
     CHECK(manager->GetAreaCost(0, 1) == 5.0f);
 }
 
+TEST_CASE("Agents which do not fit into a new crowd leave the crowd")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    REQUIRE(Tests::CreateNavMesh<NavigationMesh>(scene)->Rebuild());
+    auto* manager = scene->CreateComponent<CrowdManager>();
+
+    ea::vector<CrowdAgent*> agents;
+    for (unsigned i = 0; i < 3; ++i)
+        agents.push_back(scene->CreateChild("Agent")->CreateComponent<CrowdAgent>());
+
+    manager->SetMaxAgents(1);
+    CHECK(agents[0]->IsInCrowd());
+    CHECK_FALSE(agents[1]->IsInCrowd());
+    CHECK_FALSE(agents[2]->IsInCrowd());
+}
+
 #endif
