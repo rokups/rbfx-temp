@@ -132,3 +132,18 @@ TEST_CASE("ControllerAxisMapping Translate")
         CHECK(Equals(testRange.Translate(-1.3, 0.1f), 0.0f));
     }
 }
+
+TEST_CASE("InputMap rebind removes the old binding")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto map = MakeShared<InputMap>(context);
+
+    map->MapKeyboardKey("A", SCANCODE_W);
+    map->MapScreenButton("A", "Button0");
+    map->MapKeyboardKey("B", SCANCODE_W);
+    map->MapScreenButton("B", "Button0");
+
+    CHECK(map->GetMapping("A").keyboardKeys_.empty());
+    CHECK(map->GetMapping("A").screenButtons_.empty());
+    CHECK(map->GetMapping("B").keyboardKeys_.size() == 1);
+}

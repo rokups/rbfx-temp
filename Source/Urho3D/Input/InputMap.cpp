@@ -632,7 +632,7 @@ void InputMap::SetDeadZone(float deadZone)
 
 void InputMap::MapKeyboardKey(const ea::string& action, Scancode scancode)
 {
-    for (auto kv : actions_)
+    for (auto& kv : actions_)
     {
         ea::erase_if(
             kv.second.keyboardKeys_, [=](const Detail::KeyboardKeyMapping& m) { return m.scancode_ == scancode; });
@@ -643,7 +643,7 @@ void InputMap::MapKeyboardKey(const ea::string& action, Scancode scancode)
 
 void InputMap::MapControllerButton(const ea::string& action, ControllerButton button)
 {
-    for (auto kv : actions_)
+    for (auto& kv : actions_)
     {
         ea::erase_if(kv.second.controllerButtons_,
             [=](const Detail::ControllerButtonMapping& m) { return m.controller_ && m.button_ == button; });
@@ -654,7 +654,7 @@ void InputMap::MapControllerButton(const ea::string& action, ControllerButton bu
 
 void InputMap::MapJoystickButton(const ea::string& action, unsigned buttonIndex)
 {
-    for (auto kv : actions_)
+    for (auto& kv : actions_)
     {
         ea::erase_if(kv.second.controllerButtons_,
             [=](const Detail::ControllerButtonMapping& m) { return !m.controller_ && m.button_ == buttonIndex; });
@@ -666,7 +666,7 @@ void InputMap::MapJoystickButton(const ea::string& action, unsigned buttonIndex)
 void InputMap::MapControllerAxis(const ea::string& action, ControllerAxis axis, float neutral, float pressed)
 {
     const Detail::ControllerAxisMapping mapping{axis, neutral, pressed};
-    for (auto kv : actions_)
+    for (auto& kv : actions_)
     {
         ea::erase_if(kv.second.controllerAxes_,
             [=](const Detail::ControllerAxisMapping& m) { return m.OverlapsWith(mapping); });
@@ -678,7 +678,7 @@ void InputMap::MapControllerAxis(const ea::string& action, ControllerAxis axis, 
 void InputMap::MapJoystickAxis(const ea::string& action, unsigned axis, float neutral, float pressed)
 {
     const Detail::ControllerAxisMapping mapping{axis, neutral, pressed};
-    for (auto kv : actions_)
+    for (auto& kv : actions_)
     {
         ea::erase_if(
             kv.second.controllerAxes_, [=](const Detail::ControllerAxisMapping& m) { return m.OverlapsWith(mapping); });
@@ -689,7 +689,7 @@ void InputMap::MapJoystickAxis(const ea::string& action, unsigned axis, float ne
 
 void InputMap::MapHat(const ea::string& action, HatPosition hatPosition)
 {
-    for (auto kv : actions_)
+    for (auto& kv : actions_)
     {
         ea::erase_if(
             kv.second.controllerHats_, [=](const Detail::ControllerHatMapping& m) { return m.hatPosition_ == hatPosition; });
@@ -714,7 +714,7 @@ void InputMap::MapMouseButton(const ea::string& action, MouseButton mouseButton)
         return;
     }
 
-    for (auto kv : actions_)
+    for (auto& kv : actions_)
     {
         ea::erase_if(kv.second.mouseButtons_,
             [=](const Detail::MouseButtonMapping& m) { return m.mouseButton_ == mouseButton; });
@@ -725,7 +725,7 @@ void InputMap::MapMouseButton(const ea::string& action, MouseButton mouseButton)
 
 void InputMap::MapScreenButton(const ea::string& action, const ea::string& elementName)
 {
-    for (auto kv : actions_)
+    for (auto& kv : actions_)
     {
         ea::erase_if(kv.second.screenButtons_,
             [=](const Detail::ScreenButtonMapping& m) { return m.elementName_ == elementName; });
