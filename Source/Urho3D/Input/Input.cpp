@@ -2622,7 +2622,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
         state.touchedElement_ = element;
 
     // Prepare a fake SDL event
-    SDL_Event evt;
+    SDL_Event evt{};
 
     const ea::string& name = element->GetName();
     if (name.starts_with("Button"))
@@ -2654,7 +2654,7 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
                 bool oldTouchEmulation = touchEmulation_;
                 touchEmulation_ = false;
 
-                SDL_Event mouseEvent;
+                SDL_Event mouseEvent{};
                 mouseEvent.type = eventType == E_TOUCHBEGIN ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
                 mouseEvent.button.button = (Uint8)mouseButtonBindingVar.GetInt();
                 HandleSDLEvent(&mouseEvent);
@@ -2740,7 +2740,8 @@ void Input::HandleScreenJoystickTouch(StringHash eventType, VariantMap& eventDat
         return;
 
     // Handle the fake SDL event to turn it into Urho3D genuine event
-    HandleSDLEvent(&evt);
+    if (evt.type)
+        HandleSDLEvent(&evt);
 }
 
 IntVector2 Input::SystemToBackbuffer(const IntVector2& value) const
