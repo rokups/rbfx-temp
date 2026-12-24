@@ -689,13 +689,25 @@ void InputMap::MapJoystickAxis(const ea::string& action, unsigned axis, float ne
 
 void InputMap::MapHat(const ea::string& action, HatPosition hatPosition)
 {
+    unsigned value;
+
+    switch (hatPosition)
+    {
+    case HAT_UP: value = 0; break;
+    case HAT_RIGHT: value = 1; break;
+    case HAT_DOWN: value = 2; break;
+    case HAT_LEFT: value = 3; break;
+    default: URHO3D_LOGERROR("Can't map hat. Invalid HatPosition value.");
+        return;
+    }
+
     for (auto& kv : actions_)
     {
         ea::erase_if(
-            kv.second.controllerHats_, [=](const Detail::ControllerHatMapping& m) { return m.hatPosition_ == hatPosition; });
+            kv.second.controllerHats_, [=](const Detail::ControllerHatMapping& m) { return m.hatPosition_ == value; });
     }
     auto& map = GetOrAddMapping(action);
-    map.controllerHats_.emplace_back(hatPosition);
+    map.controllerHats_.emplace_back(value);
 }
 
 void InputMap::MapMouseButton(const ea::string& action, MouseButton mouseButton)

@@ -161,3 +161,15 @@ TEST_CASE("InputMap MapMouseButton stores the button index")
     map->MapMouseButton("B", MOUSEB_LEFT);
     CHECK(map->GetMapping("A").mouseButtons_.size() == 4);
 }
+
+TEST_CASE("InputMap MapHat stores the bit index")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto map = MakeShared<InputMap>(context);
+
+    for (const HatPosition position : {HAT_UP, HAT_RIGHT, HAT_DOWN, HAT_LEFT})
+    {
+        map->MapHat("A", position);
+        CHECK(1u << map->GetMapping("A").controllerHats_.back().hatPosition_ == position);
+    }
+}
