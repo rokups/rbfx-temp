@@ -46,7 +46,7 @@ protected:
     SharedPtr<ActionState> StartAction(Object* target) override;
 
 private:
-    unsigned times_;
+    unsigned times_{1};
     SharedPtr<FiniteTimeAction> innerAction_;
 };
 

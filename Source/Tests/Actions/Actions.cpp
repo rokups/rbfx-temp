@@ -11,7 +11,12 @@
 #include <Urho3D/Math/EaseMath.h>
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Actions/ActionManager.h>
+#include <Urho3D/Actions/Misc.h>
 #include <Urho3D/Actions/Move.h>
+#include <Urho3D/Actions/Parallel.h>
+#include <Urho3D/Actions/Repeat.h>
+#include <Urho3D/Actions/Sequence.h>
+#include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/Scene/Node.h>
 #include <Urho3D/UI/UIElement.h>
 
@@ -622,4 +627,47 @@ TEST_CASE("Repeat finishes after the given number of cycles")
     actionManager->Update(0.0f);
     actionManager->Update(3.5f);
     CHECK(node->GetPosition().Equals(Vector3(30, 5, 0), 0.0001f));
+}
+
+namespace
+{
+
+/// Save the action to a file and load it again.
+template <class T> SharedPtr<T> SaveAndLoadAction(T* action)
+{
+    const auto source = MakeShared<ActionSet>(action->GetContext());
+    source->SetDefaultAction(action);
+    VectorBuffer buffer;
+    source->Save(buffer);
+    buffer.Seek(0);
+
+    const auto result = MakeShared<ActionSet>(action->GetContext());
+    REQUIRE(result->Load(buffer));
+    auto* loadedAction = dynamic_cast<T*>(result->GetDefaultAction());
+    REQUIRE(loadedAction);
+    return SharedPtr<T>(loadedAction);
+}
+
+} // namespace
+
+TEST_CASE("Repeat count is serialized")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto action = MakeShared<Actions::Repeat>(context);
+    CHECK(action->GetTimes() == 1);
+    action->SetInnerAction(ActionBuilder(context).MoveBy(2.0f, Vector3(1, 2, 3)).Build());
+    action->SetTimes(5);
+    const auto loadedAction = SaveAndLoadAction(action.Get());
+    CHECK(loadedAction->GetTimes() == 5);
+    CHECK(loadedAction->GetDuration() == 10.0f);
+
+    // Old files do not have the count.
+    const ea::string oldFile = R"(<actions><default type="Repeat"><args><innerAction type="MoveBy"/></args></default></actions>)";
+    MemoryBuffer buffer(oldFile);
+    const auto actionSet = MakeShared<ActionSet>(context);
+    REQUIRE(actionSet->Load(buffer));
+    const auto oldAction = dynamic_cast<Actions::Repeat*>(actionSet->GetDefaultAction());
+    REQUIRE(oldAction);
+    CHECK(oldAction->GetTimes() == 1);
 }

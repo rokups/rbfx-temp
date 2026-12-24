@@ -5,6 +5,7 @@
 #include "Urho3D/Actions/Repeat.h"
 
 #include "Urho3D/Actions/FiniteTimeActionState.h"
+#include "Urho3D/IO/ArchiveSerializationBasic.h"
 
 namespace Urho3D
 {
@@ -105,6 +106,7 @@ void Repeat::SerializeInBlock(Archive& archive)
     // Skipping FiniteTimeAction::SerializeInBlock on purpose to skip duration serialization
     BaseAction::SerializeInBlock(archive);
     SerializeValue(archive, "innerAction", innerAction_);
+    SerializeOptionalValue(archive, "times", times_, 1u);
 }
 
 /// Create new action state from the action.
