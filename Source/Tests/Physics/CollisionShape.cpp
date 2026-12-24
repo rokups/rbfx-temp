@@ -1,0 +1,34 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+#include "../ModelUtils.h"
+
+#include <Urho3D/Graphics/CustomGeometry.h>
+#include <Urho3D/Graphics/Model.h>
+#include <Urho3D/Physics/CollisionShape.h>
+#include <Urho3D/Physics/PhysicsWorld.h>
+#include <Urho3D/Physics/RigidBody.h>
+#include <Urho3D/Scene/Scene.h>
+
+#include <Bullet/BulletCollision/CollisionShapes/btCollisionShape.h>
+
+TEST_CASE("Collision mesh without triangles gives no shape")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Mesh");
+    node->CreateComponent<RigidBody>();
+    auto custom = node->CreateComponent<CustomGeometry>();
+    auto shape = node->CreateComponent<CollisionShape>();
+
+    shape->SetCustomTriangleMesh(custom);
+    CHECK_FALSE(shape->GetCollisionShape());
+
+    shape->SetCustomGImpactMesh(custom);
+    CHECK_FALSE(shape->GetCollisionShape());
+
+    shape->SetTriangleMesh(MakeShared<Model>(context));
+    CHECK_FALSE(shape->GetCollisionShape());
+}

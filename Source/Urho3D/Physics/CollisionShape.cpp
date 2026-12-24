@@ -119,6 +119,7 @@ public:
         // Bullet will not work properly with quantized AABB compression, if the triangle count is too large. Use a conservative
         // threshold value
         useQuantize_ = totalTriangles <= QUANTIZE_MAX_TRIANGLES;
+        numTriangles_ = totalTriangles;
     }
 
     explicit TriangleMeshInterface(CustomGeometry* custom) :
@@ -167,7 +168,11 @@ public:
         }
 
         useQuantize_ = totalTriangles <= QUANTIZE_MAX_TRIANGLES;
+        numTriangles_ = totalTriangles;
     }
+
+    /// Number of triangles. Bullet cannot build a shape without triangles.
+    unsigned numTriangles_{};
 
     /// OK to use quantization flag.
     bool useQuantize_;
@@ -180,6 +185,9 @@ private:
 TriangleMeshData::TriangleMeshData(Model* model, unsigned lodLevel)
 {
     meshInterface_ = ea::make_unique<TriangleMeshInterface>(model, lodLevel);
+    if (!meshInterface_->numTriangles_)
+        return;
+
     shape_ = ea::make_unique<btBvhTriangleMeshShape>(meshInterface_.get(), meshInterface_->useQuantize_, true);
 
     infoMap_ = ea::make_unique<btTriangleInfoMap>();
@@ -189,6 +197,9 @@ TriangleMeshData::TriangleMeshData(Model* model, unsigned lodLevel)
 TriangleMeshData::TriangleMeshData(CustomGeometry* custom)
 {
     meshInterface_ = ea::make_unique<TriangleMeshInterface>(custom);
+    if (!meshInterface_->numTriangles_)
+        return;
+
     shape_ = ea::make_unique<btBvhTriangleMeshShape>(meshInterface_.get(), meshInterface_->useQuantize_, true);
 
     infoMap_ = ea::make_unique<btTriangleInfoMap>();
@@ -391,6 +402,8 @@ btCollisionShape* CreateCollisionGeometryDataShape(ShapeType shapeType, Collisio
     case SHAPE_TRIANGLEMESH:
         {
             auto* triMesh = static_cast<TriangleMeshData*>(geometry);
+            if (!triMesh->shape_)
+                return nullptr;
             return new btScaledBvhTriangleMeshShape(triMesh->shape_.get(), ToBtVector3(scale));
         }
     case SHAPE_CONVEXHULL:
@@ -403,6 +416,8 @@ btCollisionShape* CreateCollisionGeometryDataShape(ShapeType shapeType, Collisio
     case SHAPE_GIMPACTMESH:
         {
             auto* gimpactMesh = static_cast<GImpactMeshData*>(geometry);
+            if (!gimpactMesh->meshInterface_->numTriangles_)
+                return nullptr;
             auto* shape = new btGImpactMeshShape(gimpactMesh->meshInterface_.get());
             shape->setLocalScaling(ToBtVector3(scale));
             shape->updateBound();
@@ -1044,7 +1059,6 @@ void CollisionShape::UpdateCachedGeometryShape(CollisionGeometryDataCache& cache
             geometry_ = CreateCollisionGeometryData(shapeType_, custom);
             assert(geometry_);
             shape_.reset(CreateCollisionGeometryDataShape(shapeType_, geometry_, cachedWorldScale_ * size_));
-            assert(shape_);
         }
         else
             URHO3D_LOGWARNING("Could not find custom geometry component ID " + ea::to_string(customGeometryID_) +
@@ -1055,7 +1069,6 @@ void CollisionShape::UpdateCachedGeometryShape(CollisionGeometryDataCache& cache
         geometry_ = cache.GetOrCreateGeometry(model_, lodLevel_);
 
         shape_.reset(CreateCollisionGeometryDataShape(shapeType_, geometry_, cachedWorldScale_ * size_));
-        assert(shape_);
         // Watch for live reloads of the collision model to reload the geometry if necessary
         SubscribeToEvent(model_, E_RELOADFINISHED, URHO3D_HANDLER(CollisionShape, HandleModelReloadFinished));
     }
