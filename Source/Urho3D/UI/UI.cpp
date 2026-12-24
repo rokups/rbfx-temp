@@ -1214,7 +1214,7 @@ void UI::GetCursorPositionAndVisible(IntVector2& pos, bool& visible)
         visible = true;
     }
     else if (GetSubsystem<Input>()->GetMouseMode() == MM_RELATIVE)
-        visible = true;
+        visible = false;
     else
     {
         auto* input = GetSubsystem<Input>();
