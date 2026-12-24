@@ -546,7 +546,7 @@ void SceneHierarchyWidget::UpdateSearchResults(Scene* scene)
 
     const bool resultsExpired = sceneChanged
         || search_.lastResults_.empty()
-        || !search_.lastQuery_.contains(search_.currentQuery_);
+        || !search_.currentQuery_.contains(search_.lastQuery_);
     search_.lastQuery_ = search_.currentQuery_;
 
     if (resultsExpired)
