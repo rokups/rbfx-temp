@@ -1096,6 +1096,9 @@ void SceneViewTab::SavePageScene(SceneViewPage& page) const
 {
     const bool isLegacyScene = page.resource_->GetName().ends_with(".xml");
 
+    // PushAction ignores all edits until the simulation is complete
+    if (page.IsSimulationActive())
+        page.currentSimulationAction_->Complete(true);
     page.scene_->SetUpdateEnabled(false);
     RecalculateSceneNextIds(page.scene_);
 

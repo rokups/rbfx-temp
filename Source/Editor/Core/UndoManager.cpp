@@ -247,7 +247,9 @@ void UndoManager::CommitIncompleteAction(bool force)
 
     try
     {
-        incompleteAction_->Complete(force);
+        // The owner can complete the action earlier. Do not add later changes to it.
+        if (!incompleteAction_->IsComplete())
+            incompleteAction_->Complete(force);
     }
     catch (const UndoException& e)
     {
