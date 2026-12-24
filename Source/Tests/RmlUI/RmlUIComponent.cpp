@@ -32,6 +32,12 @@ private:
     Variant value_{1};
 };
 
+bool HasDataModel(Rml::Context* context)
+{
+    Rml::DataModelConstructor constructor = context->GetDataModel("test_model");
+    return static_cast<bool>(constructor);
+}
+
 float GetDocumentWidth(RmlUIComponent* component)
 {
     return component->GetDocument()->GetBox().GetSize(Rml::BoxArea::Content).x;
@@ -101,4 +107,25 @@ TEST_CASE("RmlUIComponent ignores a canvas resize after the document closes")
     REQUIRE_FALSE(component->GetDocument());
 
     component->GetUI()->SetRenderTarget(nullptr);
+}
+
+TEST_CASE("RmlUIComponent removes the data model of a document that closed itself")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedRmlFiles files(context);
+    if (!context->IsReflected<ModelComponent>())
+        context->AddFactoryReflection<ModelComponent>();
+
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild();
+    auto component = node->CreateComponent<ModelComponent>();
+    component->SetResource("rmltest://test.rml");
+    REQUIRE(component->GetDocument());
+    Rml::Context* rmlContext = component->GetUI()->GetRmlContext();
+    component->GetDocument()->Close();
+    REQUIRE(HasDataModel(rmlContext));
+
+    node->RemoveComponent(component);
+
+    CHECK_FALSE(HasDataModel(rmlContext));
 }

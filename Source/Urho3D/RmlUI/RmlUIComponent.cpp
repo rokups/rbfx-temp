@@ -311,28 +311,33 @@ void RmlUIComponent::OpenInternal()
 
 void RmlUIComponent::CloseInternal()
 {
-    if (document_ == nullptr)
-        return; // Already closed.
+    if (!ui_)
+        return; // Not open. A document that closed itself still has a UI and a data model.
 
-    RmlUI* ui = ui_;
-    ui->OnDestroyed.Unsubscribe(this);
-    ui->OnDocumentClosedEvent.Unsubscribe(this);
-    ui->OnCanvasResizedEvent.Unsubscribe(this);
-    ui->OnDocumentReloaded.Unsubscribe(this);
-    ui->OnUpdated.Unsubscribe(this);
+    ui_->OnDestroyed.Unsubscribe(this);
+    ui_->OnDocumentClosedEvent.Unsubscribe(this);
+    ui_->OnCanvasResizedEvent.Unsubscribe(this);
+    ui_->OnDocumentReloaded.Unsubscribe(this);
+    ui_->OnUpdated.Unsubscribe(this);
 
-    position_ = GetPosition();
-    if (!autoSize_)
-        size_ = GetSize();
+    const bool wasOpen = document_ != nullptr;
+    if (wasOpen)
+    {
+        position_ = GetPosition();
+        if (!autoSize_)
+            size_ = GetSize();
 
-    OnDocumentPreUnload();
-    document_->Close();
-    SetDocument(nullptr);
+        OnDocumentPreUnload();
+        document_->Close();
+        SetDocument(nullptr);
+    }
 
     if (dataModel_)
         RemoveDataModel();
+    ui_ = nullptr;
 
-    OnDocumentPostUnload();
+    if (wasOpen)
+        OnDocumentPostUnload();
 }
 
 void RmlUIComponent::OnDocumentClosed(Rml::ElementDocument* document)
@@ -348,6 +353,7 @@ void RmlUIComponent::OnUIDestroyed()
     SetDocument(nullptr);
     if (dataModel_)
         RemoveDataModel();
+    ui_ = nullptr;
 }
 
 Vector2 RmlUIComponent::GetPosition() const
@@ -594,7 +600,7 @@ void RmlUIComponent::UpdateDocumentOpen()
 
     if (shouldBeOpen && !isOpen)
         OpenInternal();
-    else if (!shouldBeOpen && isOpen)
+    else if (!shouldBeOpen)
         CloseInternal();
 }
 
