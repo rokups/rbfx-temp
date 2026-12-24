@@ -499,6 +499,11 @@ bool TmxFile2D::EndLoad()
 
         if (!ret)
         {
+            // Do not keep a part of the map. TileMap2D builds its layers from this list.
+            for (TmxLayer2D* layer : layers_)
+                delete layer;
+            layers_.clear();
+
             loadXMLFile_.Reset();
             tsxXMLFiles_.clear();
             return false;

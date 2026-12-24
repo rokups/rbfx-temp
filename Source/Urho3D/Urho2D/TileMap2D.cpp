@@ -8,6 +8,7 @@
 #include "Urho3D/Core/Context.h"
 #include "Urho3D/Graphics/DebugRenderer.h"
 #include "Urho3D/Resource/ResourceCache.h"
+#include "Urho3D/Resource/ResourceEvents.h"
 #include "Urho3D/Scene/Node.h"
 #include "Urho3D/Scene/Scene.h"
 #include "Urho3D/Urho2D/TileMap2D.h"
@@ -105,10 +106,30 @@ void TileMap2D::SetTmxFile(TmxFile2D* tmxFile)
 
     layers_.clear();
 
+    if (tmxFile_)
+        UnsubscribeFromEvents(tmxFile_);
+
     tmxFile_ = tmxFile;
     if (!tmxFile_)
         return;
 
+    // The layers point into the data of the file, and a reload deletes this data.
+    SubscribeToEvent(tmxFile_, E_RELOADSTARTED, [this]
+    {
+        for (TileMapLayer2D* layer : layers_)
+        {
+            if (layer)
+                layer->Initialize(this, nullptr);
+        }
+    });
+    SubscribeToEvent(tmxFile_, E_RELOADFINISHED, [this] { CreateLayers(); });
+    SubscribeToEvent(tmxFile_, E_RELOADFAILED, [this] { CreateLayers(); });
+
+    CreateLayers();
+}
+
+void TileMap2D::CreateLayers()
+{
     info_ = tmxFile_->GetInfo();
 
     if (!rootNode_)
@@ -116,20 +137,26 @@ void TileMap2D::SetTmxFile(TmxFile2D* tmxFile)
         rootNode_ = GetNode()->CreateTemporaryChild("_root_");
     }
 
-    unsigned numLayers = tmxFile_->GetNumLayers();
+    // Keep the existing layer components, a user can hold pointers to them.
+    const unsigned numLayers = tmxFile_->GetNumLayers();
+    for (unsigned i = numLayers; i < layers_.size(); ++i)
+    {
+        if (layers_[i])
+            layers_[i]->GetNode()->Remove();
+    }
     layers_.resize(numLayers);
 
     for (unsigned i = 0; i < numLayers; ++i)
     {
         const TmxLayer2D* tmxLayer = tmxFile_->GetLayer(i);
 
-        Node* layerNode(rootNode_->CreateTemporaryChild(tmxLayer->GetName()));
+        if (!layers_[i])
+            layers_[i] = rootNode_->CreateTemporaryChild()->CreateComponent<TileMapLayer2D>();
 
-        auto* layer = layerNode->CreateComponent<TileMapLayer2D>();
+        TileMapLayer2D* layer = layers_[i];
+        layer->GetNode()->SetName(tmxLayer->GetName());
         layer->Initialize(this, tmxLayer);
         layer->SetDrawOrder(i * 10);
-
-        layers_[i] = layer;
     }
 }
 

@@ -169,6 +169,7 @@ void TileMapLayer2D::Initialize(TileMap2D* tileMap, const TmxLayer2D* tmxLayer)
     tileLayer_ = nullptr;
     objectGroup_ = nullptr;
     imageLayer_ = nullptr;
+    visible_ = true;
 
     tileMap_ = tileMap;
     tmxLayer_ = tmxLayer;
@@ -396,6 +397,7 @@ void TileMapLayer2D::SetImageLayer(const TmxImageLayer2D* imageLayer)
 
     auto* staticSprite = imageNode->CreateComponent<StaticSprite2D>();
     staticSprite->SetSprite(imageLayer->GetSprite());
+    staticSprite->SetLayer(drawOrder_);
     staticSprite->SetOrderInLayer(0);
 
     nodes_.push_back(imageNode);

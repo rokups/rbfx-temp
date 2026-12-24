@@ -63,6 +63,9 @@ public:
     ///
     ea::vector<SharedPtr<TileMapObject2D> > GetTileCollisionShapes(unsigned gid) const;
 private:
+    /// Create or update the layers from the tmx file.
+    void CreateLayers();
+
     /// Tmx file.
     SharedPtr<TmxFile2D> tmxFile_;
     /// Tile map information.

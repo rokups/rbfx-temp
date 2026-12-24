@@ -1,0 +1,61 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/Resource/ResourceEvents.h>
+#include <Urho3D/Scene/Scene.h>
+#include <Urho3D/Urho2D/TileMap2D.h>
+#include <Urho3D/Urho2D/TileMapLayer2D.h>
+#include <Urho3D/Urho2D/TmxFile2D.h>
+
+using namespace Urho3D;
+
+namespace
+{
+
+/// Load a TMX map from memory. Aster.png is the tile set, so the tiles are 32x32 pixels.
+bool LoadTmx(TmxFile2D* tmxFile, const ea::string& layers, const char* orientation = "orthogonal", int width = 2,
+    int height = 2)
+{
+    const ea::string data = Format(
+        "<map version='1.0' orientation='{}' width='{}' height='{}' tilewidth='32' tileheight='32'>"
+        "<tileset firstgid='1' tilewidth='32' tileheight='32'><image source='Aster.png' width='32' height='32'/></tileset>"
+        "{}</map>",
+        orientation, width, height, layers);
+
+    tmxFile->SetName("Urho2D/Test.tmx");
+    MemoryBuffer buffer(data.data(), data.size());
+    buffer.SetName(tmxFile->GetName());
+    return tmxFile->Load(buffer);
+}
+
+const char* const tileLayer = "<layer name='tiles' width='2' height='2'><data encoding='csv'>1,1,1,1</data></layer>";
+
+} // namespace
+
+TEST_CASE("TileMap2D keeps the layer components on reload")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto tmxFile = MakeShared<TmxFile2D>(context);
+    REQUIRE(LoadTmx(tmxFile, tileLayer));
+
+    auto scene = MakeShared<Scene>(context);
+    auto tileMap = scene->CreateChild()->CreateComponent<TileMap2D>();
+    tileMap->SetTmxFile(tmxFile);
+    TileMapLayer2D* layer = tileMap->GetLayer(0);
+    REQUIRE(layer);
+
+    tmxFile->SendEvent(E_RELOADSTARTED);
+    REQUIRE(LoadTmx(tmxFile, "<layer name='other' width='2' height='1'><data encoding='csv'>0,1</data></layer>"));
+    tmxFile->SendEvent(E_RELOADFINISHED);
+
+    REQUIRE(tileMap->GetNumLayers() == 1);
+    CHECK(tileMap->GetLayer(0) == layer);
+    CHECK(layer->GetHeight() == 1);
+    CHECK(layer->GetNode()->GetName() == "other");
+    CHECK(layer->GetTileNode(1, 0));
+    CHECK(layer->GetNode()->GetNumChildren() == 1);
+}
