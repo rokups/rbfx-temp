@@ -1980,6 +1980,10 @@ void Input::HandleSDLEvent(void* sdlEvent)
 
     if (!enabled_)
     {
+        // SDL gives the ownership of the string to the receiver of the event.
+        if (evt.type == SDL_DROPFILE || evt.type == SDL_DROPTEXT)
+            SDL_free(evt.drop.file);
+
         switch (evt.type)
         {
         case SDL_KEYDOWN:
@@ -2541,6 +2545,10 @@ void Input::HandleSDLEvent(void* sdlEvent)
 
             SendEvent(E_DROPFILE, eventData);
         }
+        break;
+
+    case SDL_DROPTEXT:
+        SDL_free(evt.drop.file);
         break;
 
     case SDL_AUDIODEVICEADDED:
