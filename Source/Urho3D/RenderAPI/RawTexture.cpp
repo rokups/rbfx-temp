@@ -141,6 +141,8 @@ bool ValidateBindings(RawTextureParams& params)
 bool ValidateMultiSample(RawTextureParams& params)
 {
     params.multiSample_ = Clamp(params.multiSample_, 1u, 16u);
+    if (!IsPowerOfTwo(params.multiSample_))
+        params.multiSample_ = NextPowerOfTwo(params.multiSample_) / 2;
     if (params.multiSample_ == 1)
         params.flags_.Set(TextureFlag::NoMultiSampledAutoResolve);
 
