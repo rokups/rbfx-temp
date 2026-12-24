@@ -359,7 +359,7 @@ void WriteIES(unsigned char* data, unsigned width, unsigned height, ea::vector<f
                     {
                         // Accumulate for an average across the radial slices
                         for (unsigned i = 0; i < vertical.size(); ++i)
-                            value += luminance[vert + i * vertical.size()];
+                            value += luminance[vert + i * horizontal.size()];
                         value /= vertical.size();
                     }
                 }
