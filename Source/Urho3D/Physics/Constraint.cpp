@@ -276,7 +276,11 @@ void Constraint::SetERP(float erp)
     if (erp != erp_)
     {
         erp_ = erp;
-        ApplyLimits();
+        // Bullet cannot clear a parameter. A new constraint has the default of the world again.
+        if (erp_ == 0.0f && constraint_)
+            CreateConstraint();
+        else
+            ApplyLimits();
     }
 }
 
@@ -287,7 +291,11 @@ void Constraint::SetCFM(float cfm)
     if (cfm != cfm_)
     {
         cfm_ = cfm;
-        ApplyLimits();
+        // Bullet cannot clear a parameter. A new constraint has the default of the world again.
+        if (cfm_ == 0.0f && constraint_)
+            CreateConstraint();
+        else
+            ApplyLimits();
     }
 }
 
