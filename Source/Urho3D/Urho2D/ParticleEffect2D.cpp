@@ -73,7 +73,7 @@ ParticleEffect2D::ParticleEffect2D(Context* context) :
     startParticleSizeVariance_(40.0f),
     finishParticleSize_(5.0f),
     finishParticleSizeVariance_(5.0f),
-    duration_(-1.0f),
+    duration_(M_INFINITY),
     emitterType_(EMITTER_TYPE_GRAVITY),
     maxRadius_(100.0f),
     maxRadiusVariance_(0.0f),

@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Graphics/Texture2D.h>
 #include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Urho2D/ParticleEffect2D.h>
@@ -43,4 +44,22 @@ TEST_CASE("Life span of ParticleEffect2D stays positive")
     auto effect = MakeShared<ParticleEffect2D>(context);
     effect->SetParticleLifeSpan(0.0f);
     CHECK(effect->GetParticleLifeSpan() == 0.01f);
+}
+
+TEST_CASE("Code-created ParticleEffect2D emits")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto effect = MakeShared<ParticleEffect2D>(context);
+    auto scene = MakeShared<Scene>(context);
+    auto emitter = scene->CreateChild()->CreateComponent<ParticleEmitter2D>();
+    emitter->SetEffect(effect);
+    auto texture = MakeShared<Texture2D>(context);
+    texture->SetSize(32, 32, TextureFormat::TEX_FORMAT_RGBA8_UNORM);
+    auto sprite = MakeShared<Sprite2D>(context);
+    sprite->SetTexture(texture);
+    sprite->SetRectangle({0, 0, 32, 32});
+    emitter->SetSprite(sprite);
+    Tests::RunFrame(context, 0.5f);
+
+    CHECK_FALSE(emitter->GetSourceBatches()[0].vertices_.empty());
 }
