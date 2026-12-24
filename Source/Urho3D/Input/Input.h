@@ -526,6 +526,8 @@ private:
     bool suppressNextMouseMove_;
     /// Whether mouse move is accumulated in backbuffer scale or not (when using events directly).
     bool mouseMoveScaled_;
+    /// Audio closed because the output device was removed. The next device opens it again.
+    bool audioLost_{};
     /// Initialized flag.
     bool initialized_;
     /// Flag indicating that input subsystem is reporting events.

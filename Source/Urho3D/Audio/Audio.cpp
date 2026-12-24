@@ -170,6 +170,7 @@ bool Audio::SetMode(int bufferLengthMSec, int mixRate, SpeakerMode speakerMode, 
         }
     }
 
+    bufferLengthMSec_ = bufferLengthMSec;
     speakerMode_ = obtained.channels > 8 ? SPK_AUTO : CHANNELS_TO_MODE[obtained.channels];
     if (speakerMode_ == SPK_AUTO)
     {

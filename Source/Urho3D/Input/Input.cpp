@@ -2521,8 +2521,8 @@ void Input::HandleSDLEvent(void* sdlEvent)
             if (evt.adevice.iscapture == SDL_FALSE)
             {
                 auto audio = GetSubsystem<Audio>();
-                if (audio && audio->IsInitialized())
-                    audio->RefreshMode();
+                if (audio && (audio->IsInitialized() || audioLost_))
+                    audioLost_ = !audio->RefreshMode();
             }
         }
         break;
@@ -2531,8 +2531,13 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             if (evt.adevice.iscapture)
                 GetSubsystem<Audio>()->CloseMicrophoneForLoss(evt.adevice.which);
-            else
-                GetSubsystem<Audio>()->Close();
+            // SDL sends zero for a device that is not open.
+            else if (evt.adevice.which != 0)
+            {
+                auto audio = GetSubsystem<Audio>();
+                audioLost_ = audioLost_ || audio->IsInitialized();
+                audio->Close();
+            }
         }
         break;
 
