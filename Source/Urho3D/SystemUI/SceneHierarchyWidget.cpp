@@ -47,7 +47,7 @@ bool CanBeDroppedTo(Node* parentNode, NodeComponentDragDropPayload& payload)
         return false;
 
     const bool containsScene = ea::any_of(payload.nodes_.begin(), payload.nodes_.end(),
-        [](Node* node) { return node->GetScene() == node; });
+        [](Node* node) { return node && node->GetScene() == node; });
     const bool anyLoops = ea::any_of(payload.nodes_.begin(), payload.nodes_.end(),
         [&](Node* node) { return !node || parentNode->IsChildOf(node); });
     return !anyLoops && !containsScene;
