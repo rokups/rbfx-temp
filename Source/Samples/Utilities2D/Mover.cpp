@@ -42,9 +42,7 @@ void Mover::RegisterObject(Context* context)
 
 void Mover::SetPathAttr(const ea::vector<unsigned char>& value)
 {
-    if (value.empty())
-        return;
-
+    path_.clear();
     MemoryBuffer buffer(value);
     while (!buffer.IsEof())
         path_.push_back(buffer.ReadVector2());
@@ -64,6 +62,10 @@ void Mover::Update(float timeStep)
 {
     if (path_.size() < 2)
         return;
+
+    // A new path can be shorter than the old one
+    if (static_cast<unsigned>(currentPathID_) >= path_.size())
+        currentPathID_ = 1;
 
     // Handle Orc states (idle/wounded/fighting)
     if (node_->GetName() == "Orc")
