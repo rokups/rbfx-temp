@@ -24,7 +24,6 @@ endif ()
 add_subdirectory (Urho3D)
 add_subdirectory (Tools)
 add_subdirectory (Samples)
-add_subdirectory (Tests)
 
 # Check options outside so user can add Player and/or Editor explicitly afterwards.
 if (URHO3D_PLAYER)
@@ -33,6 +32,8 @@ endif ()
 if (URHO3D_EDITOR)
     add_subdirectory (Editor)
 endif ()
+# After the Editor, because the tests link EditorLibrary if it exists.
+add_subdirectory (Tests)
 
 # Generate CMake config files for tools export
 if (DESKTOP)

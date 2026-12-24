@@ -144,6 +144,8 @@ public:
     void SaveFileDelayed(const ea::string& fileName, const ea::string& resourceName, const SharedByteVector& bytes,
         const FileSavedCallback& onSaved = {});
     void SaveFileDelayed(Resource* resource, const FileSavedCallback& onSaved = {});
+    /// Return whether the last save of the resource failed. The save is repeated until it succeeds.
+    bool IsSaveFailed(const ea::string& resourceName) const;
     /// Mark files with specified name pattern as internal and ignore them in UI.
     void IgnoreFileNamePattern(const ea::string& pattern);
     /// Return whether the file name is ignored.
@@ -229,6 +231,8 @@ private:
         FileSavedCallback onSaved_;
         SharedPtr<Resource> resource_;
         Timer timer_;
+        unsigned delayMs_{3000};
+        bool failed_{};
 
         void Clear() { bytes_ = nullptr; resource_ = nullptr; }
         bool IsEmpty() const { return !bytes_ && !resource_; }
@@ -248,7 +252,9 @@ private:
     void ApplyPlugins();
     void SaveGitIgnore();
     void ProcessPendingRequests();
+    void QueueDelayedSave(const ea::string& resourceName, PendingFileSave delayedSave);
     void ProcessDelayedSaves(bool forceSave = false);
+    ea::vector<ea::string> GetUnsavedItems();
     void ProcessCommand(const ea::string& command, bool exitOnCompletion);
     void ProcessPendingRemoteCommands();
     void RenderAssetsToolbar();
@@ -260,7 +266,8 @@ private:
     const bool isHeadless_{};
     const ProjectFlags flags_{};
     const bool isXR_{};
-    const unsigned saveDelayMs_{3000};
+    /// Delay after a failed save, so that the log does not fill up.
+    const unsigned saveRetryDelayMs_{60000};
 
     const ea::string projectPath_;
 

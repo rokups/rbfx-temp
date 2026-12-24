@@ -1,0 +1,135 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+
+#include "../CommonUtils.h"
+
+#include <Editor/Core/EditorPluginManager.h>
+#include <Editor/Project/Project.h>
+
+#include <Urho3D/Core/ProcessUtils.h>
+#include <Urho3D/IO/File.h>
+#include <Urho3D/IO/FileSystem.h>
+
+#ifndef _WIN32
+    #include <sys/stat.h>
+    #include <unistd.h>
+#endif
+
+namespace
+{
+
+/// Headless project in a temporary directory. The context is not shared, because the project replaces subsystems.
+struct TestProject
+{
+    TestProject()
+        : context_((Tests::ResetContext(), Tests::CreateCompleteContext()))
+        , fs_(context_->GetSubsystem<FileSystem>())
+        , directory_(context_, fs_->GetProgramDir() + "rbfx-test-" + GenerateUUID() + "/")
+        , path_(directory_.GetPath())
+    {
+        context_->RegisterSubsystem<EditorPluginManager>();
+    }
+
+    ~TestProject() { Close(); }
+
+    void Open(ProjectFlags flags = {})
+    {
+        project_ = MakeShared<Project>(context_, path_, path_ + "Settings.json", flags);
+    }
+
+    void Close()
+    {
+        if (!project_)
+            return;
+        project_->Destroy();
+        project_ = nullptr;
+        context_->RemoveSubsystem<Project>();
+    }
+
+    void Write(const ea::string& name, const ea::string& text)
+    {
+        fs_->CreateDirsRecursive(GetPath(path_ + name));
+        File file(context_, path_ + name, FILE_WRITE);
+        REQUIRE(file.Write(text.data(), text.size()) == text.size());
+    }
+
+    ea::string Read(const ea::string& name) { return File(context_, path_ + name).ReadText(); }
+
+    SharedPtr<Context> context_;
+    FileSystem* fs_;
+    TemporaryDir directory_;
+    ea::string path_;
+    SharedPtr<Project> project_;
+};
+
+    static inline unsigned numCalls{};
+};
+
+SharedByteVector ToBytes(const ea::string& text)
+{
+    return ea::make_shared<ByteVector>(text.begin(), text.end());
+}
+
+} // namespace
+
+TEST_CASE("Project keeps a failed save and repeats it")
+{
+    TestProject test;
+    test.Open();
+    test.Write("Data/Saved.txt", "old");
+    test.fs_->CreateDir(test.path_ + "Data/Blocked.txt"); // A directory in the place of the file blocks the save
+
+    test.project_->SaveFileDelayed(test.path_ + "Data/Saved.txt", "Saved.txt", ToBytes("new"));
+    test.project_->SaveFileDelayed(test.path_ + "Data/Blocked.txt", "Blocked.txt", ToBytes("new"));
+    test.project_->SaveResourcesOnly();
+
+    CHECK(test.Read("Data/Saved.txt") == "new");
+    CHECK_FALSE(test.project_->IsSaveFailed("Saved.txt"));
+    CHECK(test.project_->IsSaveFailed("Blocked.txt"));
+    CHECK_FALSE(test.fs_->FileExists(test.path_ + "Data/Blocked.txt.tmp"));
+
+    test.fs_->RemoveDir(test.path_ + "Data/Blocked.txt", true);
+    test.project_->SaveResourcesOnly();
+    CHECK_FALSE(test.project_->IsSaveFailed("Blocked.txt"));
+    CHECK(test.Read("Data/Blocked.txt") == "new");
+}
+
+TEST_CASE("Project does not close while a waiting save cannot finish")
+{
+    TestProject test;
+    test.Open();
+    test.fs_->CreateDirsRecursive(test.path_ + "Data/Blocked.txt");
+    test.project_->SaveFileDelayed(test.path_ + "Data/Blocked.txt", "Blocked.txt", ToBytes("new"));
+    CHECK(test.project_->CloseGracefully() != CloseProjectResult::Closed);
+
+    // A new save of the same file does not clear the mark
+    test.project_->SaveFileDelayed(test.path_ + "Data/Blocked.txt", "Blocked.txt", ToBytes("newer"));
+    CHECK(test.project_->IsSaveFailed("Blocked.txt"));
+}
+
+#ifndef _WIN32
+TEST_CASE("Project save keeps links, permissions and read-only files")
+{
+    TestProject test;
+    test.Open();
+    test.Write("Data/Real.txt", "old");
+    test.Write("Data/ReadOnly.txt", "old");
+    const ea::string realName = test.path_ + "Data/Real.txt";
+    const ea::string linkName = test.path_ + "Data/Link.txt";
+    const ea::string readOnlyName = test.path_ + "Data/ReadOnly.txt";
+    REQUIRE(symlink(realName.c_str(), linkName.c_str()) == 0);
+    chmod(realName.c_str(), 0640);
+    chmod(readOnlyName.c_str(), 0444);
+
+    test.project_->SaveFileDelayed(linkName, "Link.txt", ToBytes("new"));
+    test.project_->SaveFileDelayed(readOnlyName, "ReadOnly.txt", ToBytes("new"));
+    test.project_->SaveResourcesOnly();
+
+    struct stat info{};
+    CHECK((lstat(linkName.c_str(), &info) == 0 && S_ISLNK(info.st_mode)));
+    CHECK((stat(realName.c_str(), &info) == 0 && (info.st_mode & 07777) == 0640));
+    CHECK(test.Read("Data/Real.txt") == "new");
+    if (geteuid() != 0)
+        CHECK(test.Read("Data/ReadOnly.txt") == "old");
+}
+#endif

@@ -20,6 +20,8 @@
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/IO/MountedDirectory.h>
+#include <Urho3D/IO/TemporaryFile.h>
+#include <Urho3D/IO/VectorBuffer.h>
 #include <Urho3D/IO/VirtualFileSystem.h>
 #include <Urho3D/Resource/JSONArchive.h>
 #include <Urho3D/Resource/JSONFile.h>
@@ -368,6 +370,21 @@ Project::~Project()
         ui::GetIO().IniFilename = nullptr;
 }
 
+ea::vector<ea::string> Project::GetUnsavedItems()
+{
+    ea::vector<ea::string> unsavedItems;
+    if (hasUnsavedChanges_)
+        unsavedItems.push_back("[Project]");
+    for (EditorTab* tab : tabs_)
+        tab->EnumerateUnsavedItems(unsavedItems);
+    for (const auto& [resourceName, delayedSave] : delayedFileSaves_)
+    {
+        if (delayedSave.failed_ && !unsavedItems.contains(resourceName))
+            unsavedItems.push_back(resourceName);
+    }
+    return unsavedItems;
+}
+
 CloseProjectResult Project::CloseGracefully()
 {
     // If result is ready, return it now and reset state
@@ -382,16 +399,15 @@ CloseProjectResult Project::CloseGracefully()
     if (closeDialog_->IsActive())
         return CloseProjectResult::Undefined;
 
+    // Write the waiting files now, so that a failed save is an unsaved item
+    ProcessDelayedSaves(true);
+
     // Collect unsaved items
     const bool hasUnsavedCookedAssets = assetManager_->IsProcessing();
 
-    ea::vector<ea::string> unsavedItems;
-    if (hasUnsavedChanges_)
-        unsavedItems.push_back("[Project]");
+    ea::vector<ea::string> unsavedItems = GetUnsavedItems();
     if (hasUnsavedCookedAssets)
         unsavedItems.push_back("[Cooked Assets]");
-    for (EditorTab* tab : tabs_)
-        tab->EnumerateUnsavedItems(unsavedItems);
 
     // If nothing to save, close immediately
     if (unsavedItems.empty())
@@ -403,10 +419,13 @@ CloseProjectResult Project::CloseGracefully()
     request.onSave_ = [this]()
     {
         Save();
-        closeProjectResult_ = CloseProjectResult::Closed;
+
+        // Stay open if something could not be saved
+        closeProjectResult_ = GetUnsavedItems().empty() ? CloseProjectResult::Closed : CloseProjectResult::Canceled;
     };
     request.onDiscard_ = [this]()
     {
+        ea::erase_if(delayedFileSaves_, [](const auto& pair) { return pair.second.failed_; });
         closeProjectResult_ = CloseProjectResult::Closed;
     };
     request.onCancel_ = [this]()
@@ -476,13 +495,26 @@ ResourceFileDescriptor Project::GetResourceDescriptor(const ea::string& resource
 void Project::SaveFileDelayed(const ea::string& fileName, const ea::string& resourceName, const SharedByteVector& bytes,
     const FileSavedCallback& onSaved)
 {
-    delayedFileSaves_[resourceName] = PendingFileSave{fileName, bytes, onSaved};
+    QueueDelayedSave(resourceName, PendingFileSave{fileName, bytes, onSaved});
 }
 
 void Project::SaveFileDelayed(Resource* resource, const FileSavedCallback& onSaved)
 {
-    delayedFileSaves_[resource->GetName()] =
-        PendingFileSave{resource->GetAbsoluteFileName(), nullptr, onSaved, SharedPtr<Resource>(resource)};
+    QueueDelayedSave(resource->GetName(),
+        PendingFileSave{resource->GetAbsoluteFileName(), nullptr, onSaved, SharedPtr<Resource>(resource)});
+}
+
+void Project::QueueDelayedSave(const ea::string& resourceName, PendingFileSave delayedSave)
+{
+    // The resource stays unsaved until a save succeeds
+    delayedSave.failed_ = IsSaveFailed(resourceName);
+    delayedFileSaves_[resourceName] = ea::move(delayedSave);
+}
+
+bool Project::IsSaveFailed(const ea::string& resourceName) const
+{
+    const auto iter = delayedFileSaves_.find(resourceName);
+    return iter != delayedFileSaves_.end() && iter->second.failed_;
 }
 
 void Project::IgnoreFileNamePattern(const ea::string& pattern)
@@ -844,20 +876,29 @@ void Project::ProcessDelayedSaves(bool forceSave)
     auto fs = GetSubsystem<FileSystem>();
     for (auto& [resourceName, delayedSave] : delayedFileSaves_)
     {
-        if (!forceSave && delayedSave.timer_.GetMSec(false) < saveDelayMs_)
+        if (!forceSave && delayedSave.timer_.GetMSec(false) < delayedSave.delayMs_)
             continue;
 
         const bool fileExists = fs->FileExists(delayedSave.fileName_);
 
-        if (delayedSave.bytes_)
+        VectorBuffer buffer;
+        if (!delayedSave.bytes_ && !delayedSave.resource_->Save(buffer))
         {
-            auto file = MakeShared<File>(context_, delayedSave.fileName_, FILE_WRITE);
-            if (file->IsOpen())
-                file->Write(delayedSave.bytes_->data(), delayedSave.bytes_->size());
+            URHO3D_LOGERROR("Cannot save '{}'", delayedSave.fileName_);
+            delayedSave.Clear();
+            continue;
         }
-        else
+
+        fs->CreateDirsRecursive(GetPath(delayedSave.fileName_));
+        const ByteVector& bytes = delayedSave.bytes_ ? *delayedSave.bytes_ : buffer.GetBuffer();
+        if (!WriteFileThroughTemporary(context_, delayedSave.fileName_, bytes))
         {
-            delayedSave.resource_->SaveFile(delayedSave.fileName_);
+            // Keep the data and try again later
+            URHO3D_LOGERROR("Cannot write '{}'", delayedSave.fileName_);
+            delayedSave.failed_ = true;
+            delayedSave.delayMs_ = saveRetryDelayMs_;
+            delayedSave.timer_.Reset();
+            continue;
         }
 
         bool needReload = !fileExists;
@@ -974,8 +1015,14 @@ void Project::RenderSavePendingToolbar()
     if (delayedFileSaves_.empty())
         return;
 
+    const bool anyFailed = ea::any_of(
+        delayedFileSaves_.begin(), delayedFileSaves_.end(), [](const auto& pair) { return pair.second.failed_; });
+
     Widgets::ToolbarSeparator();
-    ui::Text(ICON_FA_FLOPPY_DISK " Save in progress...");
+    if (anyFailed)
+        ui::Text(ICON_FA_TRIANGLE_EXCLAMATION " Save failed, see Console");
+    else
+        ui::Text(ICON_FA_FLOPPY_DISK " Save in progress...");
 }
 
 void Project::RenderProjectMenu()
@@ -1037,14 +1084,17 @@ void Project::SaveProjectOnly()
     JSONFile projectJsonFile(context_);
     JSONOutputArchive archive{&projectJsonFile};
     SerializeOptionalValue(archive, "Project", *this, AlwaysSerialize{});
-    projectJsonFile.SaveFile(projectJsonPath_);
+
+    VectorBuffer buffer;
+    hasUnsavedChanges_ =
+        !projectJsonFile.Save(buffer) || !WriteFileThroughTemporary(context_, projectJsonPath_, buffer.GetBuffer());
+    if (hasUnsavedChanges_)
+        URHO3D_LOGERROR("Cannot write '{}'", projectJsonPath_);
 
     // Save .gitignore file once so user can edit it
     auto fs = GetSubsystem<FileSystem>();
     if (!fs->FileExists(gitIgnorePath_))
         SaveGitIgnore();
-
-    hasUnsavedChanges_ = false;
 }
 
 void Project::SaveResourcesOnly(bool forceSave)

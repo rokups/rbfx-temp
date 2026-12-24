@@ -50,7 +50,7 @@ void ResourceEditorTab::EnumerateUnsavedItems(ea::vector<ea::string>& items)
 {
     for (const auto& [resourceName, data] : resources_)
     {
-        if (data.IsUnsaved())
+        if (IsResourceUnsaved(resourceName))
             items.push_back(resourceName);
     }
 }
@@ -317,14 +317,14 @@ ea::optional<EditorActionFrame> ResourceEditorTab::PushAction(SharedPtr<EditorAc
 bool ResourceEditorTab::IsResourceUnsaved(const ea::string& resourceName) const
 {
     const auto iter = resources_.find(resourceName);
-    return iter != resources_.end() && iter->second.IsUnsaved();
+    return iter != resources_.end() && (iter->second.IsUnsaved() || GetProject()->IsSaveFailed(resourceName));
 }
 
 bool ResourceEditorTab::IsAnyResourceUnsaved() const
 {
     for (const auto& [resourceName, data] : resources_)
     {
-        if (data.IsUnsaved())
+        if (IsResourceUnsaved(resourceName))
             return true;
     }
     return false;
@@ -364,7 +364,7 @@ void ResourceEditorTab::RenderContextMenuItems()
             ui::SameLine();
 
             ea::string title;
-            if (data.IsUnsaved())
+            if (IsResourceUnsaved(resourceName))
                 title += "* ";
             title += resourceName;
 

@@ -10,6 +10,9 @@ include (../ThirdParty/catch2/Catch.cmake)
 
 file (GLOB_RECURSE TEST_SOURCE_CODE RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" *.cpp *.h)
 list (REMOVE_ITEM TEST_SOURCE_CODE MainDll.cpp MainExe.cpp)
+if (NOT TARGET EditorLibrary)
+    list (FILTER TEST_SOURCE_CODE EXCLUDE REGEX "^Editor/")
+endif ()
 
 # Group source code in VS solution
 group_sources()
@@ -19,6 +22,9 @@ set (TARGET_NAME Tests)
 # Target which contains test code.
 add_library(${TARGET_NAME}Lib SHARED MainDll.cpp ${TEST_SOURCE_CODE})
 target_link_libraries(${TARGET_NAME}Lib PRIVATE Urho3D catch2)
+if (TARGET EditorLibrary)
+    target_link_libraries(${TARGET_NAME}Lib PRIVATE EditorLibrary)
+endif ()
 
 # Executable test runner. Does not contain test code, only invokes actual main from the dll.
 add_executable(${TARGET_NAME} MainExe.cpp)
