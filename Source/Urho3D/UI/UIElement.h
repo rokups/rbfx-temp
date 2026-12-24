@@ -393,6 +393,7 @@ public:
     void SetParent(UIElement* parent, unsigned index = M_MAX_UNSIGNED);
     /// Set a user variable.
     void SetVar(const ea::string& key, const Variant& value);
+    /// Change an existing user variable. A hash has no name, so this cannot add a new variable.
     void SetVarByHash(StringHash hash, const Variant& value);
     /// Mark as internally (programmatically) created. Used when an element composes itself out of child elements.
     /// @property
