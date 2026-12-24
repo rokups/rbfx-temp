@@ -130,11 +130,11 @@ bool UndoManager::Undo()
 {
     try
     {
-        if (undoStack_.empty())
-            return false;
-
         ClearCanUndoRedo();
         CommitIncompleteAction(true);
+
+        if (undoStack_.empty())
+            return false;
 
         ActionGroup& group = undoStack_.back();
         if (!group.CanUndo())
@@ -163,11 +163,11 @@ bool UndoManager::Redo()
 {
     try
     {
-        if (redoStack_.empty())
-            return false;
-
         ClearCanUndoRedo();
         CommitIncompleteAction(true);
+
+        if (redoStack_.empty())
+            return false;
 
         ActionGroup& group = redoStack_.back();
         if (!group.CanRedo())
@@ -203,6 +203,21 @@ bool UndoManager::CanRedo() const
     return *canRedo_;
 }
 
+void UndoManager::RemoveActions(const ea::function<bool(const EditorAction&)>& predicate)
+{
+    ClearCanUndoRedo();
+
+    if (incompleteAction_ && predicate(*incompleteAction_))
+        incompleteAction_ = nullptr;
+
+    for (auto* stack : {&undoStack_, &redoStack_})
+    {
+        for (ActionGroup& group : *stack)
+            ea::erase_if(group.actions_, [&](const EditorActionPtr& action) { return predicate(*action); });
+        ea::erase_if(*stack, [](const ActionGroup& group) { return group.actions_.empty(); });
+    }
+}
+
 void UndoManager::ClearCanUndoRedo()
 {
     canRedo_ = ea::nullopt;
@@ -230,7 +245,18 @@ void UndoManager::CommitIncompleteAction(bool force)
     if (!incompleteAction_)
         return;
 
-    incompleteAction_->Complete(force);
+    try
+    {
+        incompleteAction_->Complete(force);
+    }
+    catch (const UndoException& e)
+    {
+        URHO3D_LOGERROR("Action is dropped from the undo history: {}", e.what());
+        const EditorActionPtr failedAction = ea::move(incompleteAction_);
+        RemoveActions([&](const EditorAction& action) { return &action == failedAction; });
+        return;
+    }
+
     if (incompleteAction_->IsComplete())
         incompleteAction_ = nullptr;
     else if (force)

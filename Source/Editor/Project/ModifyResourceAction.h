@@ -22,7 +22,7 @@ public:
 
     /// Implement EditorAction.
     /// @{
-    bool IsComplete() const override { return !newData_.empty(); }
+    bool IsComplete() const override { return isComplete_; }
     void Complete(bool force) override;
     void Redo() const override;
     void Undo() const override;
@@ -44,6 +44,7 @@ private:
 
     bool autoComplete_{true};
     bool saveOnComplete_{};
+    bool isComplete_{};
 
     ea::unordered_map<ea::string, ResourceData> oldData_;
     ea::unordered_map<ea::string, ResourceData> newData_;

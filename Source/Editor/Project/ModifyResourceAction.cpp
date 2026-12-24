@@ -65,8 +65,15 @@ void ModifyResourceAction::Complete(bool force)
         }
     }
 
+    isComplete_ = true;
     if (oldData_.size() != newData_.size())
-        throw UndoException("ModifyResourceAction failed to complete action creation");
+    {
+        // A resource is gone. The inspectors call this function too, so do not throw. Undo and redo do nothing.
+        URHO3D_LOGERROR("Modified resource is not found, the change is not saved and cannot be undone");
+        oldData_.clear();
+        newData_.clear();
+        return;
+    }
 
     if (saveOnComplete_)
     {

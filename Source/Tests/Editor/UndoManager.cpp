@@ -61,3 +61,52 @@ TEST_CASE("Undo of Is Enabled restores a selected parent and child")
     CHECK(scene->GetNode(parentId)->IsEnabled());
     CHECK(scene->GetNode(childId)->IsEnabled());
 }
+
+namespace
+{
+
+/// Action that stays incomplete until the completion is forced.
+class PendingTestAction : public EditorAction
+{
+public:
+    explicit PendingTestAction(bool fail = false)
+        : fail_(fail)
+    {
+    }
+
+    bool IsComplete() const override { return complete_; }
+    void Complete(bool force) override
+    {
+        if (force && fail_)
+            throw UndoException("Test");
+        complete_ = complete_ || force;
+    }
+    void Redo() const override {}
+    void Undo() const override { ++numUndo_; }
+
+    const bool fail_{};
+    bool complete_{};
+    mutable unsigned numUndo_{};
+};
+
+} // namespace
+
+TEST_CASE("Undo history drops an action that fails to complete")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto undoManager = MakeShared<UndoManager>(context);
+    const auto first = MakeShared<PendingTestAction>();
+    const auto second = MakeShared<PendingTestAction>();
+
+    undoManager->PushAction(first);
+    undoManager->NewFrame();
+    undoManager->PushAction(MakeShared<PendingTestAction>(true));
+    undoManager->NewFrame();
+    CHECK_NOTHROW(undoManager->PushAction(second));
+
+    CHECK(undoManager->Undo());
+    CHECK(second->numUndo_ == 1);
+    CHECK(undoManager->Undo());
+    CHECK(first->numUndo_ == 1);
+    CHECK_FALSE(undoManager->Undo());
+}

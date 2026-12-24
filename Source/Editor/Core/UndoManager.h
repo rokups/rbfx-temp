@@ -97,6 +97,9 @@ public:
     /// Try to redo action. May fail if external state changed.
     bool Redo();
 
+    /// Remove the matching actions from the undo and redo history.
+    void RemoveActions(const ea::function<bool(const EditorAction&)>& predicate);
+
     /// Return whether can undo.
     bool CanUndo() const;
     /// Return whether can redo.
