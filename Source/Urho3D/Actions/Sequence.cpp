@@ -66,12 +66,9 @@ struct SequenceState : public FiniteTimeActionState
         }
         else if (found == 0 && last == 1)
         {
-            // Reverse mode ?
-            // XXX: Bug. this case doesn't contemplate when _last==-1, found=0 and in "reverse mode"
-            // since it will require a hack to know if an action is on reverse mode or not.
-            // "step" should be overriden, and the "reverseMode" value propagated to inner Sequences.
+            // An ease can move the time back. The first action is over, so hold the second action at its start.
             innerActionStates_[1]->Update(0);
-            innerActionStates_[1]->Stop();
+            return;
         }
 
         // Last action found and it is done.
@@ -82,8 +79,8 @@ struct SequenceState : public FiniteTimeActionState
         if (found != last)
             innerActionStates_[found].DynamicCast(StartAction(innerActions_[found], GetTarget()));
 
-        innerActionStates_[found]->Update(new_t);
         last = found;
+        innerActionStates_[found]->Update(new_t);
     }
 
     void Stop() override

@@ -898,3 +898,56 @@ TEST_CASE("Callbacks can change the actions while actions complete")
         actionManager->CompleteAllActions();
     }
 }
+
+TEST_CASE("CallFunc and SendEvent run one time in each cycle")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto callback = MakeShared<ActionCallback>(context);
+    const auto node = MakeShared<Node>(context);
+    unsigned events = 0;
+    callback->SubscribeToEvent(node, "Event", [&](VariantMap&) { ++events; });
+
+    const auto call = ActionBuilder(context).Then(callback->MakeAction()).SendEvent("Event", {}).Build();
+    const auto move = [&] { return ActionBuilder(context).MoveBy(1.0f, Vector3(10, 0, 0)).Build(); };
+    const auto builder = [&] { return ActionBuilder(context); };
+
+    const auto parallel = builder().Then(move()).Also(call).Build();
+    const auto first = builder().Then(call).Then(move()).Build();
+    const auto last = builder().Then(move()).Then(call).Build();
+    const auto middle = builder().Then(move()).Then(call).Then(move()).Build();
+    const auto longParallel = builder().Then(last).Also(builder().DelayTime(3.0f).Build()).Build();
+
+    const ea::pair<SharedPtr<Actions::FiniteTimeAction>, float> actions[] = {
+        {call, 0.0f}, {parallel, 10.0f}, {first, 10.0f}, {last, 10.0f}, {middle, 20.0f}, {longParallel, 10.0f}};
+    for (const float timeStep : {0.01f, 0.13f, 1.0f, 100.0f})
+    {
+        const auto check = [&](const SharedPtr<Actions::FiniteTimeAction>& action, unsigned cycles, float distance)
+        {
+            callback->calls_ = 0;
+            events = 0;
+            node->SetPosition(Vector3::ZERO);
+            actionManager->AddAction(action, node);
+            actionManager->Update(timeStep);
+            for (float time = 0.0f; time < action->GetDuration() + 0.1f; time += timeStep)
+                actionManager->Update(timeStep);
+            CHECK(actionManager->GetNumActions(node) == 0);
+            CHECK(callback->calls_ == cycles);
+            CHECK(events == cycles);
+            CHECK(node->GetPosition().Equals(Vector3(distance, 0, 0), 0.001f));
+        };
+
+        for (const auto& [action, distance] : actions)
+        {
+            check(action, 1, distance);
+            check(builder().Then(action).Repeat(3).Build(), 3, distance * 3);
+            check(builder().Then(action).SineIn().Build(), 1, distance);
+            check(builder().Then(action).BackIn().Build(), 1, distance);
+            check(builder().Then(action).BackOut().Build(), 1, distance);
+            check(builder().Then(action).ElasticOut().Build(), 1, distance);
+            check(builder().Then(action).BounceInOut().Build(), 1, distance);
+            check(builder().Then(action).Repeat(3).ElasticInOut().Build(), 3, distance * 3);
+            check(builder().DelayTime(0.5f).Then(action).DelayTime(0.5f).Build(), 1, distance);
+        }
+    }
+}

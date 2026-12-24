@@ -28,12 +28,16 @@ public:
 
     void Update(float time) override
     {
+        if (triggered_)
+            return;
+        triggered_ = true;
         if (callHandler_)
             callHandler_->Invoke(GetTarget());
     }
 
 private:
     SharedPtr<ActionCallHandler> callHandler_;
+    bool triggered_{};
 };
 } // namespace
 
@@ -64,11 +68,15 @@ public:
 
     void Update(float time) override
     {
+        if (triggered_)
+            return;
+        triggered_ = true;
         GetTarget()->SendEvent(eventType_, eventArgs_);
     }
 
     StringHash eventType_;
     VariantMap eventArgs_;
+    bool triggered_{};
 };
 } // namespace
 
