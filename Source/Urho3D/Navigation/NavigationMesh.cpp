@@ -1588,6 +1588,12 @@ void NavigationMesh::OffsetTilesGeometry(const IntVector2& tileOffset, int offse
         buildData->pendingOffsetY_ -= offsetY;
     }
 
+    // The keys are the current tile indices
+    decltype(asyncTileBuilds_) builds;
+    for (const auto& [_, buildData] : asyncTileBuilds_)
+        builds[buildData->tileIndex_ + buildData->pendingTileOffset_] = buildData;
+    asyncTileBuilds_ = ea::move(builds);
+
     ea::vector<const dtMeshTile*> tilesToRemove;
     for (int i = 0; i < navMesh_->getMaxTiles(); ++i)
     {
@@ -1674,14 +1680,15 @@ void NavigationMesh::BuildTilesFromGeometryAsync(const NavigationGeometryInfoVec
                     else
                     {
                         // Remove the old tile, unless a newer build or a cancel replaced this one
-                        const auto iter = self->asyncTileBuilds_.find(build->tileIndex_);
+                        const IntVector2 index = build->tileIndex_ + build->pendingTileOffset_;
+                        const auto iter = self->asyncTileBuilds_.find(index);
                         if (iter != self->asyncTileBuilds_.end() && iter->second == build)
-                            self->RemoveTile(build->tileIndex_ + build->pendingTileOffset_);
+                            self->RemoveTile(index);
                     }
                 }
 
                 if (callback)
-                    callback(build->tileIndex_, success);
+                    callback(build->tileIndex_ + build->pendingTileOffset_, success);
             });
         });
     }
@@ -1691,13 +1698,14 @@ void NavigationMesh::CompleteAsyncTileBuild(const NavBuildDataPtr& build)
 {
     URHO3D_PROFILE("BuildTileAsyncComplete");
 
-    const auto iter = asyncTileBuilds_.find(build->tileIndex_);
+    const IntVector2 tileIndex = build->tileIndex_ + build->pendingTileOffset_;
+    const auto iter = asyncTileBuilds_.find(tileIndex);
     if (iter == asyncTileBuilds_.end() || iter->second != build)
         return;
 
     asyncTileBuilds_.erase(iter);
     ReplaceTileData(*build);
-    SendTileAddedEvent(build->tileIndex_);
+    SendTileAddedEvent(tileIndex);
 }
 
 bool NavigationMesh::InitializeQuery()

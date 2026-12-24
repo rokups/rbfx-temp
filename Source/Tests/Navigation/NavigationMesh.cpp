@@ -238,4 +238,24 @@ TEMPLATE_TEST_CASE("Paths report nav areas after a load of navigation data", "",
     CHECK(path.front().areaID_ == 3);
 }
 
+TEST_CASE("Async tile build reports the new index after an origin shift")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<NavigationMesh>(scene);
+    mesh->SetCellSize(0.25f);
+    REQUIRE(mesh->Allocate());
+
+    ea::vector<IntVector2> built;
+    mesh->BuildTilesAsync({0, 0}, {0, 0}, nullptr, [&](const IntVector2& index, bool) { built.push_back(index); });
+
+    VariantMap eventData;
+    eventData[WorldOriginUpdate::P_DELTA] = IntVector3{8, 0, 0};
+    scene->SendEvent(E_WORLDORIGINUPDATE, eventData);
+    context->GetSubsystem<WorkQueue>()->CompleteAll();
+
+    CHECK(built == ea::vector<IntVector2>{{-1, 0}});
+    CHECK(mesh->HasTile({-1, 0}));
+}
+
 #endif
