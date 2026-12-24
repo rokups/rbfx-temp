@@ -340,6 +340,8 @@ VertexShaderAttributeVector GetVertexAttributesFromSpirV(const SpirVShader& shad
                 result.push_back(*vertexInput);
                 result.back().inputIndex_ = location;
             }
+            else
+                URHO3D_LOGWARNING("Unknown vertex element semantic: {}", input.name.c_str());
         }
     }
     return result;

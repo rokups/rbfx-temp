@@ -150,6 +150,10 @@ ea::optional<VertexShaderAttribute> ParseVertexAttribute(ea::string_view name)
         const ea::string& semanticName = shaderInputsNames[index];
         VertexElementSemantic semanticValue = static_cast<VertexElementSemantic>(index);
 
+        // An empty name matches any string
+        if (semanticName.empty())
+            continue;
+
         const auto semanticPos = name.find(semanticName);
         if (semanticPos == ea::string_view::npos)
             continue;

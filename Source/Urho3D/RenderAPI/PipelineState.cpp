@@ -220,12 +220,13 @@ VertexShaderAttributeVector GetGLVertexAttributes(GLuint programObject)
         glGetActiveAttrib(
             programObject, attribIndex, maxNameLength, nullptr, &attributeSize, &attributeType, attributeName.data());
 
+        // Built-in inputs such as gl_VertexID have no location
+        const int location = glGetAttribLocation(programObject, attributeName.c_str());
+        if (location == -1)
+            continue;
+
         if (const auto element = ParseVertexAttribute(attributeName.c_str()))
         {
-            const int location = glGetAttribLocation(programObject, attributeName.c_str());
-            if (location == -1)
-                continue;
-
             result.push_back({element->semantic_, element->semanticIndex_, static_cast<unsigned>(location)});
         }
         else
