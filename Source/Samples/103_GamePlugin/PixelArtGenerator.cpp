@@ -148,10 +148,14 @@ bool PixelArtGenerator::Execute(const AssetTransformerInput& input, AssetTransfo
     if (!scene->SaveXML(xmlRoot))
         return false;
 
-    xmlFile->SaveFile(sceneFileName);
+    if (!xmlFile->SaveFile(sceneFileName))
+        return false;
 
     for (Material* material : materials)
-        material->SaveFile(input.tempPath_ + material->GetName());
+    {
+        if (!material->SaveFile(input.tempPath_ + material->GetName()))
+            return false;
+    }
 
     return true;
 }
