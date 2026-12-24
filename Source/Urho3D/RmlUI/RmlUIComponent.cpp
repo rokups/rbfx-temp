@@ -276,6 +276,8 @@ void RmlUIComponent::OpenInternal()
     }
 
     RmlUI* ui = GetUI();
+    ui_ = ui;
+    ui->OnDestroyed.Subscribe(this, &RmlUIComponent::OnUIDestroyed);
     ui->OnDocumentClosedEvent.Subscribe(this, &RmlUIComponent::OnDocumentClosed);
     ui->OnCanvasResizedEvent.Subscribe(this, &RmlUIComponent::OnUICanvasResized);
     ui->OnDocumentReloaded.Subscribe(this, &RmlUIComponent::OnDocumentReloaded);
@@ -312,7 +314,8 @@ void RmlUIComponent::CloseInternal()
     if (document_ == nullptr)
         return; // Already closed.
 
-    RmlUI* ui = static_cast<Detail::RmlContext*>(document_->GetContext())->GetOwnerSubsystem();
+    RmlUI* ui = ui_;
+    ui->OnDestroyed.Unsubscribe(this);
     ui->OnDocumentClosedEvent.Unsubscribe(this);
     ui->OnCanvasResizedEvent.Unsubscribe(this);
     ui->OnDocumentReloaded.Unsubscribe(this);
@@ -338,6 +341,13 @@ void RmlUIComponent::OnDocumentClosed(Rml::ElementDocument* document)
     {
         SetDocument(nullptr);
     }
+}
+
+void RmlUIComponent::OnUIDestroyed()
+{
+    SetDocument(nullptr);
+    if (dataModel_)
+        RemoveDataModel();
 }
 
 Vector2 RmlUIComponent::GetPosition() const
@@ -569,8 +579,7 @@ void RmlUIComponent::CreateDataModel()
 
 void RmlUIComponent::RemoveDataModel()
 {
-    RmlUI* ui = GetUI();
-    Rml::Context* context = ui->GetRmlContext();
+    Rml::Context* context = ui_->GetRmlContext();
     context->RemoveDataModel(dataModelName_);
 
     dataModel_ = nullptr;

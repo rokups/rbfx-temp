@@ -179,6 +179,7 @@ private:
     /// Handle subsystem events
     /// @{
     void OnDocumentClosed(Rml::ElementDocument* document);
+    void OnUIDestroyed();
     void OnUICanvasResized(const RmlCanvasResizedArgs& size);
     void OnDocumentReloaded(const RmlDocumentReloadedArgs& args);
     /// @}
@@ -209,6 +210,8 @@ private:
     /// Component which holds RmlUI instance containing UI managed by this component. May be null if UI is rendered into
     /// default RmlUI subsystem.
     WeakPtr<RmlCanvasComponent> canvasComponent_;
+    /// UI that owns the document and the data model. OnUIDestroyed is called before it expires.
+    RmlUI* ui_{};
 
     /// Type registry for the data model.
     ea::optional<Rml::DataTypeRegister> typeRegister_;

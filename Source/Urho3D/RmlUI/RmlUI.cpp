@@ -437,6 +437,8 @@ RmlUI::RmlUI(Context* context, const char* name)
 
 RmlUI::~RmlUI()
 {
+    OnDestroyed(this);
+
     if (auto* ui = GetSubsystem<RmlUI>())
         ui->siblingSubsystems_.erase_first(WeakPtr(this));
 

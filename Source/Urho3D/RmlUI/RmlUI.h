@@ -109,6 +109,8 @@ public:
     Signal<void(const RmlDocumentReloadedArgs&)> OnDocumentReloaded;
     /// Emitted when documents are updated.
     Signal<void()> OnUpdated;
+    /// The RML context is about to be destroyed.
+    Signal<void()> OnDestroyed;
 
 private:
     /// Returns a size that this UI screen will cover.

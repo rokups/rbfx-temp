@@ -5,14 +5,32 @@
 #include "RmlUtils.h"
 
 #include <Urho3D/Resource/XMLFile.h>
+#include <Urho3D/RmlUI/RmlCanvasComponent.h>
 #include <Urho3D/RmlUI/RmlUI.h>
 #include <Urho3D/RmlUI/RmlUIComponent.h>
 #include <Urho3D/Scene/Scene.h>
 
+#include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/ElementDocument.h>
 
 namespace
 {
+
+class ModelComponent : public RmlUIComponent
+{
+    URHO3D_OBJECT(ModelComponent, RmlUIComponent);
+
+public:
+    using RmlUIComponent::RmlUIComponent;
+    using RmlUIComponent::DirtyVariable;
+    using RmlUIComponent::IsVariableDirty;
+
+private:
+    ea::string GetDataModelName() override { return "test_model"; }
+    void OnDataModelInitialized() override { BindDataModelVariant("value", &value_); }
+
+    Variant value_{1};
+};
 
 float GetDocumentWidth(RmlUIComponent* component)
 {
@@ -45,4 +63,26 @@ TEST_CASE("RmlUIComponent keeps the size on scene load")
     CHECK_FALSE(loaded->GetAutoSize());
     REQUIRE(loaded->GetDocument());
     CHECK(GetDocumentWidth(loaded) == 200.0f);
+}
+
+TEST_CASE("RmlUIComponent drops the data model when the canvas is removed")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedRmlFiles files(context);
+    if (!context->IsReflected<ModelComponent>())
+        context->AddFactoryReflection<ModelComponent>();
+
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("UI");
+    node->CreateComponent<RmlCanvasComponent>();
+    auto component = node->CreateComponent<ModelComponent>();
+    component->SetResource("rmltest://test.rml");
+    REQUIRE(component->GetDocument());
+    component->DirtyVariable("value");
+    REQUIRE(component->IsVariableDirty("value"));
+
+    node->RemoveComponent<RmlCanvasComponent>();
+
+    CHECK_FALSE(component->GetDocument());
+    CHECK_FALSE(component->IsVariableDirty("value"));
 }
