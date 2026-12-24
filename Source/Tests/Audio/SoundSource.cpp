@@ -1,0 +1,68 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "AudioTestUtils.h"
+
+#include <Urho3D/Audio/Sound.h>
+#include <Urho3D/Audio/SoundSource.h>
+#include <Urho3D/Scene/Scene.h>
+
+namespace
+{
+
+/// A source that plays a constant signal of 100 frames. The left value is 1000, the right value is 2000.
+struct TestSource
+{
+    TestSource(Context* context, bool stereo, bool sixteenBit, bool looped)
+        : audio_(context->GetSubsystem<Audio>())
+        , scene_(MakeShared<Scene>(context))
+        , sound_(MakeShared<Sound>(context))
+    {
+        ea::vector<short> wide;
+        ea::vector<signed char> narrow;
+        for (unsigned i = 0; i < 100; ++i)
+        {
+            wide.push_back(1000);
+            narrow.push_back(10);
+            if (stereo)
+            {
+                wide.push_back(2000);
+                narrow.push_back(20);
+            }
+        }
+        if (sixteenBit)
+            sound_->SetData(wide.data(), wide.size() * sizeof(short));
+        else
+            sound_->SetData(narrow.data(), narrow.size());
+        sound_->SetFormat(44100, sixteenBit, stereo);
+        sound_->SetLooped(looped);
+        source_ = scene_->CreateChild()->CreateComponent<SoundSource>();
+    }
+
+    /// Play and mix in one lock, so the audio thread does not advance the source.
+    ea::vector<short> Mix(unsigned samples)
+    {
+        ea::vector<short> output(samples * audio_->GetSampleSize() / sizeof(short));
+        MutexLock lock(audio_->GetMutex());
+        source_->Play(sound_);
+        audio_->MixOutput(output.data(), samples);
+        return output;
+    }
+
+    Audio* audio_{};
+    SharedPtr<Scene> scene_;
+    SharedPtr<Sound> sound_;
+    SoundSource* source_{};
+};
+
+} // namespace
+
+TEST_CASE("Mono low frequency source ends without a low frequency channel")
+{
+    auto context = Tests::CreateAudioContext(SPK_STEREO);
+    TestSource test(context, false, true, false);
+    test.source_->SetLowFrequency(true);
+    test.Mix(1000);
+    CHECK_FALSE(test.source_->IsPlaying());
+}

@@ -399,7 +399,10 @@ void SoundSource::Mix(int dest[], unsigned samples, int mixRate, SpeakerMode mod
     // Choose the correct mixing routine
     if (!sound->IsStereo())
     {
-        if (interpolation)
+        // Only 5.1 has a low frequency channel. The source must still advance and end.
+        if (lowFrequency_ && mode != SPK_SURROUND_5_1)
+            MixZeroVolume(sound, samples, mixRate, effectiveFrequency);
+        else if (interpolation)
         {
             switch (mode)
             {
@@ -407,16 +410,13 @@ void SoundSource::Mix(int dest[], unsigned samples, int mixRate, SpeakerMode mod
                 assert(!"SPK_AUTO");
                 break;
             case SPK_MONO:
-                if (!lowFrequency_)
-                    MixMonoToMonoIP(sound, dest, samples, mixRate, effectiveFrequency);
+                MixMonoToMonoIP(sound, dest, samples, mixRate, effectiveFrequency);
                 break;
             case SPK_STEREO:
-                if (!lowFrequency_)
-                    MixMonoToStereoIP(sound, dest, samples, mixRate, effectiveFrequency);
+                MixMonoToStereoIP(sound, dest, samples, mixRate, effectiveFrequency);
                 break;
             case SPK_QUADROPHONIC:
-                if (!lowFrequency_)
-                    MixMonoToSurroundIP(sound, dest, samples, mixRate, effectiveFrequency, mode);
+                MixMonoToSurroundIP(sound, dest, samples, mixRate, effectiveFrequency, mode);
                 break;
             case SPK_SURROUND_5_1:
                 if (lowFrequency_)
@@ -434,16 +434,13 @@ void SoundSource::Mix(int dest[], unsigned samples, int mixRate, SpeakerMode mod
                 assert(!"SPK_AUTO");
                 break;
             case SPK_MONO:
-                if (!lowFrequency_)
-                    MixMonoToMono(sound, dest, samples, mixRate, effectiveFrequency);
+                MixMonoToMono(sound, dest, samples, mixRate, effectiveFrequency);
                 break;
             case SPK_STEREO:
-                if (!lowFrequency_)
-                    MixMonoToStereo(sound, dest, samples, mixRate, effectiveFrequency);
+                MixMonoToStereo(sound, dest, samples, mixRate, effectiveFrequency);
                 break;
             case SPK_QUADROPHONIC:
-                if (!lowFrequency_)
-                    MixMonoToSurround(sound, dest, samples, mixRate, effectiveFrequency, mode);
+                MixMonoToSurround(sound, dest, samples, mixRate, effectiveFrequency, mode);
                 break;
             case SPK_SURROUND_5_1:
                 if (lowFrequency_)
