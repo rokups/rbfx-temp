@@ -106,7 +106,9 @@ void Slider::OnDragBegin(const IntVector2& position, const IntVector2& screenPos
 void Slider::OnDragMove(const IntVector2& position, const IntVector2& screenPosition, const IntVector2& deltaPos, MouseButtonFlags buttons,
     QualifierFlags qualifiers, Cursor* cursor)
 {
-    if (!editable_ || !dragSlider_ || GetSize() == knob_->GetSize())
+    const int freeLength =
+        orientation_ == O_HORIZONTAL ? GetWidth() - knob_->GetWidth() : GetHeight() - knob_->GetHeight();
+    if (!editable_ || !dragSlider_ || freeLength <= 0)
         return;
 
     float newValue;
@@ -114,15 +116,15 @@ void Slider::OnDragMove(const IntVector2& position, const IntVector2& screenPosi
 
     if (orientation_ == O_HORIZONTAL)
     {
-        int newX = Clamp(dragBeginPosition_.x_ + delta.x_, 0, GetWidth() - knob_->GetWidth());
+        int newX = Clamp(dragBeginPosition_.x_ + delta.x_, 0, freeLength);
         knob_->SetPosition(newX, 0);
-        newValue = (float)newX * range_ / (float)(GetWidth() - knob_->GetWidth());
+        newValue = (float)newX * range_ / (float)freeLength;
     }
     else
     {
-        int newY = Clamp(dragBeginPosition_.y_ + delta.y_, 0, GetHeight() - knob_->GetHeight());
+        int newY = Clamp(dragBeginPosition_.y_ + delta.y_, 0, freeLength);
         knob_->SetPosition(0, newY);
-        newValue = (float)newY * range_ / (float)(GetHeight() - knob_->GetHeight());
+        newValue = (float)newY * range_ / (float)freeLength;
     }
 
     SetValue(newValue);
