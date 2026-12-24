@@ -432,7 +432,7 @@ void DirectionalPadAdapter::UpdateSubscriptions(DirectionalPadAdapterFlags flags
     {
         SubscribeToEvent(E_UPDATE, &DirectionalPadAdapter::HandleUpdate);
     }
-    else if (toUnsubscribe & DirectionalPadAdapterMask::Keyboard)
+    else if (toUnsubscribe & DirectionalPadAdapterMask::KeyRepeat)
     {
         UnsubscribeFromEvent(E_UPDATE);
     }

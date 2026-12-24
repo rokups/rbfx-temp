@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Core/CoreEvents.h>
 #include <Urho3D/Scene/Node.h>
 #include <Urho3D/Input/Input.h>
 #include <Urho3D/Input/DirectionalPadAdapter.h>
@@ -109,4 +110,15 @@ TEST_CASE("DirectionalPadAdapter tests")
         CHECK(eventCounter == 3); // Time 6.0, no new events arrive since "key" is released
         CHECK(!adapter.GetScancodeDown(SCANCODE_RIGHT));
     }
+}
+
+TEST_CASE("DirectionalPadAdapter removes the update event with KeyRepeat")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    DirectionalPadAdapter adapter(context);
+    adapter.SetEnabled(true);
+    REQUIRE(adapter.HasSubscribedToEvent(E_UPDATE));
+
+    adapter.SetSubscriptionMask(DirectionalPadAdapterMask::Keyboard);
+    CHECK_FALSE(adapter.HasSubscribedToEvent(E_UPDATE));
 }
