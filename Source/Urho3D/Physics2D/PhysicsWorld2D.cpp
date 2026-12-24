@@ -541,12 +541,12 @@ public:
     // Called for each fixture found in the query.
     float32 ReportFixture(b2Fixture* fixture, const b2Vec2& point, const b2Vec2& normal, float32 fraction) override
     {
-        // Ignore sensor
+        // Ignore sensor. -1 keeps the current ray length
         if (fixture->IsSensor() || !fixture->GetUserData())
-            return true;
+            return -1;
 
         if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
-            return true;
+            return -1;
 
         float distance = (ToVector2(point) - startPoint_).Length();
         if (distance < minDistance_)
@@ -559,7 +559,8 @@ public:
             result_.body_ = (RigidBody2D*)(fixture->GetBody()->GetUserData());
         }
 
-        return true;
+        // Clip the ray at this hit
+        return fraction;
     }
 
 private:
@@ -576,7 +577,7 @@ private:
 void PhysicsWorld2D::RaycastSingle(PhysicsRaycastResult2D& result, const Vector2& startPoint, const Vector2& endPoint,
     unsigned collisionMask)
 {
-    result.body_ = nullptr;
+    result = {};
 
     SingleRayCastCallback callback(result, startPoint, collisionMask);
     world_->RayCast(&callback, ToB2Vec2(startPoint), ToB2Vec2(endPoint));

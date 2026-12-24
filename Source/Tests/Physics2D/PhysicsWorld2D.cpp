@@ -189,3 +189,21 @@ TEST_CASE("2D contact handler can remove and disable during the step")
         }
     }
 }
+
+TEST_CASE("2D single raycast returns the nearest hit and no old data")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* farBody = CreateBox(scene, Vector2(4.0f, 0.0f));
+    RigidBody2D* nearBody = CreateBox(scene, Vector2::ZERO);
+    auto world = scene->GetComponent<PhysicsWorld2D>();
+
+    PhysicsRaycastResult2D result;
+    world->RaycastSingle(result, Vector2(-2.0f, 0.0f), Vector2(6.0f, 0.0f));
+    CHECK(result.body_ == nearBody);
+    CHECK(result.distance_ == Catch::Approx(1.5f).margin(0.05f));
+    CHECK(farBody != nearBody);
+
+    world->RaycastSingle(result, Vector2(-2.0f, 5.0f), Vector2(6.0f, 5.0f));
+    CHECK(!(result != PhysicsRaycastResult2D{}));
+}
