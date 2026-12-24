@@ -181,3 +181,42 @@ TEST_CASE("Collision handler can remove or disable a body")
     CHECK(events.start_ == 2);
     CHECK_FALSE(second->IsEnabled());
 }
+
+TEST_CASE("Collision events of a body that rests, sleeps, wakes and leaves")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = CreatePhysicsScene(context);
+    auto body = CreateBox(scene, {0.0f, 0.6f, 0.0f});
+    EventCounter events(scene);
+
+    Step(scene, 300);
+    REQUIRE_FALSE(body->IsActive());
+    CHECK(events.start_ == 1);
+    CHECK(events.end_ == 0);
+    ea::vector<RigidBody*> touching;
+    body->GetCollidingBodies(touching);
+    CHECK(touching.size() == 1);
+
+    body->Activate();
+    Step(scene, 10);
+    CHECK(events.start_ == 1);
+    CHECK(events.end_ == 0);
+
+    body->GetNode()->SetPosition({0.0f, 10.0f, 0.0f});
+    Step(scene, 5);
+    CHECK(events.end_ == 1);
+}
+
+TEST_CASE("Sleeping body that is disabled ends its collision")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = CreatePhysicsScene(context);
+    auto body = CreateBox(scene, {0.0f, 0.55f, 0.0f});
+    EventCounter events(scene);
+
+    Step(scene, 300);
+    REQUIRE_FALSE(body->IsActive());
+    body->SetEnabled(false);
+    Step(scene, 2);
+    CHECK(events.end_ == 1);
+}

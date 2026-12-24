@@ -1045,10 +1045,6 @@ void PhysicsWorld::SendCollisionEvents()
                 continue;
             if (bodyA->GetCollisionEventMode() == COLLISION_NEVER || bodyB->GetCollisionEventMode() == COLLISION_NEVER)
                 continue;
-            if (bodyA->GetCollisionEventMode() == COLLISION_ACTIVE && bodyB->GetCollisionEventMode() == COLLISION_ACTIVE &&
-                !bodyA->IsActive() && !bodyB->IsActive())
-                continue;
-
             WeakPtr<RigidBody> bodyWeakA(bodyA);
             WeakPtr<RigidBody> bodyWeakB(bodyB);
 
@@ -1057,6 +1053,16 @@ void PhysicsWorld::SendCollisionEvents()
             const bool flipped = !(bodyA < bodyB);
             const auto bodyPair =
                 flipped ? ea::make_pair(bodyWeakB, bodyWeakA) : ea::make_pair(bodyWeakA, bodyWeakB);
+
+            if (bodyA->GetCollisionEventMode() == COLLISION_ACTIVE && bodyB->GetCollisionEventMode() == COLLISION_ACTIVE &&
+                !bodyA->IsActive() && !bodyB->IsActive())
+            {
+                // A pair that falls asleep does not end, so it does not start again when it wakes
+                if (previousCollisions_.contains(bodyPair))
+                    currentCollisions_[bodyPair].sleeping_ = true;
+                continue;
+            }
+
             auto& contacts = currentCollisions_[bodyPair].contacts_;
             for (int j = 0; j < contactManifold->getNumContacts(); ++j)
             {
@@ -1072,7 +1078,7 @@ void PhysicsWorld::SendCollisionEvents()
         {
             RigidBody* bodyA = i->first.first;
             RigidBody* bodyB = i->first.second;
-            if (!bodyA || !bodyB)
+            if (!bodyA || !bodyB || i->second.sleeping_)
                 continue;
 
             Node* nodeA = bodyA->GetNode();
@@ -1166,9 +1172,6 @@ void PhysicsWorld::SendCollisionEvents()
                 if (bodyA->GetMass() == 0.0f && bodyB->GetMass() == 0.0f)
                     continue;
                 if (bodyA->GetCollisionEventMode() == COLLISION_NEVER || bodyB->GetCollisionEventMode() == COLLISION_NEVER)
-                    continue;
-                if (bodyA->GetCollisionEventMode() == COLLISION_ACTIVE && bodyB->GetCollisionEventMode() == COLLISION_ACTIVE &&
-                    !bodyA->IsActive() && !bodyB->IsActive())
                     continue;
 
                 Node* nodeA = bodyA->GetNode();

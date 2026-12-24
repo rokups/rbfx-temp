@@ -336,6 +336,8 @@ private:
     {
         /// Copied before the first event. An event handler can release the manifolds.
         ea::vector<CollisionContact> contacts_;
+        /// Both bodies sleep. The pair stays in the map and sends no events.
+        bool sleeping_{};
     };
     /// Write the contacts of a pair, with the normals as the first or the second body sees them.
     static void WriteContacts(VectorBuffer& dest, const CollisionPair& pair, bool secondBody);
