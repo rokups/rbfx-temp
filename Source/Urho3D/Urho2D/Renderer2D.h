@@ -96,8 +96,6 @@ private:
     void HandleWorldOriginUpdate(StringHash eventType, VariantMap& eventData);
     /// Handle world origin post-update event.
     void HandleWorldOriginPostUpdate(StringHash eventType, VariantMap& eventData);
-    /// Get all drawables in node.
-    void GetDrawables(ea::vector<Drawable2D*>& drawables, Node* node);
     /// Update view batch info.
     void UpdateViewBatchInfo(ViewBatchInfo2D& viewBatchInfo, Camera* camera);
     /// Erase cached materials of textures that nobody else uses.

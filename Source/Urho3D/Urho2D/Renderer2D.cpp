@@ -423,24 +423,6 @@ void Renderer2D::HandleWorldOriginPostUpdate(StringHash eventType, VariantMap& e
     }
 }
 
-void Renderer2D::GetDrawables(ea::vector<Drawable2D*>& drawables, Node* node)
-{
-    if (!node || !node->IsEnabled())
-        return;
-
-    const ea::vector<SharedPtr<Component> >& components = node->GetComponents();
-    for (auto i = components.begin(); i != components.end(); ++i)
-    {
-        auto* drawable = dynamic_cast<Drawable2D*>(i->Get());
-        if (drawable && drawable->IsEnabled())
-            drawables.push_back(drawable);
-    }
-
-    const ea::vector<SharedPtr<Node> >& children = node->GetChildren();
-    for (auto i = children.begin(); i != children.end(); ++i)
-        GetDrawables(drawables, i->Get());
-}
-
 static inline bool CompareSourceBatch2Ds(const SourceBatch2D* lhs, const SourceBatch2D* rhs)
 {
     if (lhs->drawOrder_ != rhs->drawOrder_)
