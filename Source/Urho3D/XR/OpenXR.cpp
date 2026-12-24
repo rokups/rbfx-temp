@@ -1920,7 +1920,7 @@ void OpenXR::TriggerHaptic(VRHand hand, float durationSeconds, float cyclesPerSe
         XrHapticVibration vibration = {XR_TYPE_HAPTIC_VIBRATION};
         vibration.amplitude = amplitude;
         vibration.frequency = cyclesPerSec;
-        vibration.duration = durationSeconds * 1000.0f;
+        vibration.duration = static_cast<XrDuration>(durationSeconds * 1e9);
 
         xrApplyHapticFeedback(session_.Raw(), &info, reinterpret_cast<XrHapticBaseHeader*>(&vibration));
     }
