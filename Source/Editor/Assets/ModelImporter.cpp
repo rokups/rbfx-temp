@@ -360,8 +360,9 @@ void ModelImporter::ResetRootMotion(Animation& animation, const ResetRootMotionI
     if (!rootTrack)
         return;
 
-    const AnimationKeyFrame& firstFrame = rootTrack->keyFrames_.front();
-    const AnimationKeyFrame& lastFrame = rootTrack->keyFrames_.back();
+    // Copy, because the loop below overwrites the key frames
+    const AnimationKeyFrame firstFrame = rootTrack->keyFrames_.front();
+    const AnimationKeyFrame lastFrame = rootTrack->keyFrames_.back();
     if (firstFrame.time_ == lastFrame.time_)
         return;
 
@@ -401,7 +402,8 @@ void ModelImporter::ResetRootMotion(Animation& animation, const ResetRootMotionI
 
     for (AnimationKeyFrame& frame : rootTrack->keyFrames_)
     {
-        const Transform interpolatedTransform = firstFrame.Lerp(lastFrame, frame.time_);
+        const Transform interpolatedTransform = firstFrame.Lerp(
+            lastFrame, InverseLerp(firstFrame.time_, lastFrame.time_, frame.time_));
         const Transform deltaTransform = frame * interpolatedTransform.Inverse();
         const Transform filteredTransform = deltaTransform * resetTransform;
 
