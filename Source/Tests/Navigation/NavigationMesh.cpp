@@ -258,4 +258,20 @@ TEST_CASE("Async tile build reports the new index after an origin shift")
     CHECK(mesh->HasTile({-1, 0}));
 }
 
+TEST_CASE("Region minimum size is the side of a square in cells")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<NavigationMesh>(scene);
+    // The agent radius removes 2 cells on each side: 36 and 256 cells stay, the limit is 64 cells
+    const float size = GENERATE(2.0f, 4.0f);
+    Tests::CreateNavBox(mesh->GetNode(), {3.2f, 3.0f, 3.2f}, {size, 0.2f, size});
+    REQUIRE(mesh->Rebuild());
+
+    const Vector3 top{3.2f, 3.1f, 3.2f};
+    dtPolyRef ref{};
+    mesh->FindNearestPoint(top, {0.2f, 0.5f, 0.2f}, nullptr, &ref);
+    CHECK((ref != 0) == (size == 4.0f));
+}
+
 #endif

@@ -105,10 +105,10 @@ public:
     /// Set navigation agent max slope.
     /// @property
     void SetAgentMaxSlope(float maxSlope);
-    /// Set region minimum size.
+    /// Set region minimum size: the side of a square in cells. Smaller regions are removed.
     /// @property
     void SetRegionMinSize(float size);
-    /// Set region merge size.
+    /// Set region merge size: the side of a square in cells. Smaller regions are merged with neighbors.
     /// @property
     void SetRegionMergeSize(float size);
     /// Set edge max length.

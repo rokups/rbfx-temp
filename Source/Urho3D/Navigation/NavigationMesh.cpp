@@ -1337,8 +1337,9 @@ void NavigationMesh::InitializeBuildData(
     cfg.walkableRadius = CeilToInt(agentRadius_ / cfg.cs);
     cfg.maxEdgeLen = FloorToInt(edgeMaxLength_ / cellSize_);
     cfg.maxSimplificationError = edgeMaxError_;
-    cfg.minRegionArea = (int)sqrtf(regionMinSize_);
-    cfg.mergeRegionArea = (int)sqrtf(regionMergeSize_);
+    // Recast takes areas in cells, the sizes are sides of square regions
+    cfg.minRegionArea = (int)(regionMinSize_ * regionMinSize_);
+    cfg.mergeRegionArea = (int)(regionMergeSize_ * regionMergeSize_);
     cfg.maxVertsPerPoly = 6;
     cfg.tileSize = tileSize_;
     cfg.borderSize = cfg.walkableRadius + 3; // Add padding
