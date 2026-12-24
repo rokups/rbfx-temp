@@ -916,7 +916,7 @@ void RawTexture::Update(unsigned level, const IntVector3& offset, const IntVecto
     Diligent::TextureSubResData resourceData;
     resourceData.pData = data;
     resourceData.Stride = rowStride ? rowStride : widthInBlocks * formatInfo.GetElementSize();
-    resourceData.DepthStride = sliceStride ? sliceStride : heightInBlocks * widthInBlocks * formatInfo.GetElementSize();
+    resourceData.DepthStride = sliceStride ? sliceStride : heightInBlocks * resourceData.Stride;
 
     static constexpr unsigned alignment = 4;
     const bool isAligned = (resourceData.Stride % alignment == 0) && (resourceData.DepthStride % alignment == 0);
@@ -934,9 +934,9 @@ void RawTexture::Update(unsigned level, const IntVector3& offset, const IntVecto
         dataCopy.resize(static_cast<unsigned>(newDepthStride * size.z_));
 
         auto dest = dataCopy.data();
-        auto src = static_cast<const unsigned char*>(data);
         for (unsigned z = 0; z < size.z_; ++z)
         {
+            auto src = static_cast<const unsigned char*>(data) + z * resourceData.DepthStride;
             for (unsigned y = 0; y < heightInBlocks; ++y)
             {
                 memcpy(dest, src, resourceData.Stride);
