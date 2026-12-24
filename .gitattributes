@@ -24,3 +24,6 @@ bin/Data/Fonts/* linguist-vendored
 *.py text
 *.glsl text
 *.hlsl text
+
+# The SDL subtree keeps the upstream line endings.
+Source/ThirdParty/SDL/** -text
