@@ -317,11 +317,15 @@ void GameViewTab::RenderContextMenuItems()
 
 void GameViewTab::WriteIniSettings(ImGuiTextBuffer& output)
 {
+    BaseClassName::WriteIniSettings(output);
+
     WriteIntToIni(output, "IsHudVisible", hudVisible_ ? 1 : 0);
 }
 
 void GameViewTab::ReadIniSettings(const char* line)
 {
+    BaseClassName::ReadIniSettings(line);
+
     if (const auto isHudVisible = ReadIntFromIni(line, "IsHudVisible"))
         hudVisible_ = *isHudVisible != 0;
 }
