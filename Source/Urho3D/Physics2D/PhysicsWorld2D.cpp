@@ -98,6 +98,12 @@ bool IsAttached(b2Contact* contact)
     return contact->GetFixtureA()->GetUserData() && contact->GetFixtureB()->GetUserData();
 }
 
+bool HasReceivers(Object* sender, StringHash eventType)
+{
+    Context* context = sender->GetContext();
+    return context->GetEventReceivers(sender, eventType) || context->GetEventReceivers(eventType);
+}
+
 /// Return the object, or null if it is being destroyed and must not get a new reference.
 template <class T> T* IfAlive(T* object)
 {
@@ -141,6 +147,14 @@ void PhysicsWorld2D::EndContact(b2Contact* contact)
 void PhysicsWorld2D::PreSolve(b2Contact* contact, const b2Manifold* oldManifold)
 {
     if (!IsAttached(contact))
+        return;
+
+    // The event data is expensive, and this runs for each contact in each step
+    Node* nodeA = static_cast<RigidBody2D*>(contact->GetFixtureA()->GetBody()->GetUserData())->GetNode();
+    Node* nodeB = static_cast<RigidBody2D*>(contact->GetFixtureB()->GetBody()->GetUserData())->GetNode();
+    if (!HasReceivers(this, E_PHYSICSUPDATECONTACT2D)
+        && !(nodeA && HasReceivers(nodeA, E_NODEUPDATECONTACT2D))
+        && !(nodeB && HasReceivers(nodeB, E_NODEUPDATECONTACT2D)))
         return;
 
     ContactInfo contactInfo(contact);

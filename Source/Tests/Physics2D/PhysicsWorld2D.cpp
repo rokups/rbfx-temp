@@ -214,3 +214,25 @@ TEST_CASE("2D screen query without a renderer returns null")
     auto world = MakeShared<PhysicsWorld2D>(context);
     CHECK(world->GetRigidBody(0, 0) == nullptr);
 }
+
+TEST_CASE("2D pre-solve event reaches a global and a world receiver")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    CreateBox(scene, Vector2::ZERO, BT_STATIC);
+    RigidBody2D* body = CreateBox(scene, Vector2(0.0f, 0.9f));
+    auto world = scene->GetComponent<PhysicsWorld2D>();
+
+    int events = 0;
+    SECTION("global receiver")
+    {
+        scene->SubscribeToEvent(E_PHYSICSUPDATECONTACT2D, [&](VariantMap&) { ++events; });
+    }
+    SECTION("world receiver")
+    {
+        scene->SubscribeToEvent(world, E_PHYSICSUPDATECONTACT2D, [&](VariantMap&) { ++events; });
+    }
+    scene->Update(1.0f / 60.0f);
+    CHECK(events > 0);
+    scene->UnsubscribeFromEvent(E_PHYSICSUPDATECONTACT2D);
+}
