@@ -70,8 +70,6 @@ void Sample::Start()
 
     // Subscribe key down event
     SubscribeToEvent(input, E_KEYDOWN, URHO3D_HANDLER(Sample, HandleKeyDown));
-    // Subscribe key up event
-    SubscribeToEvent(input, E_KEYUP, URHO3D_HANDLER(Sample, HandleKeyUp));
     // Subscribe scene update event
     SubscribeToEvent(E_SCENEUPDATE, URHO3D_HANDLER(Sample, HandleSceneUpdate));
 }
@@ -115,7 +113,6 @@ void Sample::InitTouchInput()
             layout->Patch(patchFile);
     }
     screenJoystickIndex_ = (unsigned)input->AddScreenJoystick(layout, cache->GetResource<XMLFile>("UI/DefaultStyle.xml"));
-    input->SetScreenJoystickVisible(screenJoystickSettingsIndex_, true);
 }
 
 void Sample::SetLogoVisible(bool enable)
@@ -179,10 +176,6 @@ void Sample::CreateConsoleAndDebugHud()
     DebugHud* debugHud = context_->GetSubsystem<Engine>()->CreateDebugHud();
 }
 
-
-void Sample::HandleKeyUp(StringHash /*eventType*/, VariantMap& eventData)
-{
-}
 
 void Sample::HandleKeyDown(StringHash /*eventType*/, VariantMap& eventData)
 {

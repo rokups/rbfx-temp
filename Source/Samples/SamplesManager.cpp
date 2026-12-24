@@ -460,13 +460,11 @@ int SamplesManager::GetSelectedIndex() const
         const eastl_size_t numButtons = children.size();
         if (numButtons > 0)
         {
-            eastl_size_t currentIndex = numButtons - 1;
             for (eastl_size_t i = 0; i < numButtons; ++i)
             {
                 if (children.at(i)->IsSelected())
                 {
                     return static_cast<int>(i);
-                    break;
                 }
             }
         }
