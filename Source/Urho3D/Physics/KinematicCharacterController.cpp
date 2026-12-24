@@ -340,12 +340,8 @@ void KinematicCharacterController::ApplySettings(bool readdToWorld)
     kinematicController_->setJumpSpeed(jumpSpeed_);
     kinematicController_->setFallSpeed(fallSpeed_);
 
-    if (readdToWorld && pairCachingGhostObject_)
-    {
-        btDiscreteDynamicsWorld *phyicsWorld = physicsWorld_->GetWorld();
-        phyicsWorld->removeCollisionObject(pairCachingGhostObject_.get());
-        phyicsWorld->addCollisionObject(pairCachingGhostObject_.get(), colLayer_, colMask_);
-    }
+    if (readdToWorld)
+        ReAddToWorld();
 
     WarpKinematic(node_->GetWorldPosition());
 }
@@ -371,44 +367,33 @@ bool KinematicCharacterController::IsAddedToWorld() const
 
 void KinematicCharacterController::SetCollisionLayer(unsigned layer)
 {
-    if (physicsWorld_)
-    {
-        if (layer != colLayer_)
-        {
-            colLayer_ = layer;
-            btDiscreteDynamicsWorld *phyicsWorld = physicsWorld_->GetWorld();
-            phyicsWorld->removeCollisionObject(pairCachingGhostObject_.get());
-            phyicsWorld->addCollisionObject(pairCachingGhostObject_.get(), static_cast<int>(colLayer_), static_cast<int>(colMask_));
-        }
-    }
+    SetCollisionLayerAndMask(layer, colMask_);
 }
 
 void KinematicCharacterController::SetCollisionMask(unsigned mask)
 {
-    if (physicsWorld_)
-    {
-        if (mask != colMask_)
-        {
-            colMask_ = mask;
-            btDiscreteDynamicsWorld *phyicsWorld = physicsWorld_->GetWorld();
-            phyicsWorld->removeCollisionObject(pairCachingGhostObject_.get());
-            phyicsWorld->addCollisionObject(pairCachingGhostObject_.get(), static_cast<int>(colLayer_), static_cast<int>(colMask_));
-        }
-    }
+    SetCollisionLayerAndMask(colLayer_, mask);
 }
 
 void KinematicCharacterController::SetCollisionLayerAndMask(unsigned layer, unsigned mask)
 {
-    if (physicsWorld_)
+    if (layer != colLayer_ || mask != colMask_)
     {
-        if (layer != colLayer_ || mask != colMask_)
-        {
-            colLayer_ = layer;
-            colMask_ = mask;
-            btDiscreteDynamicsWorld *phyicsWorld = physicsWorld_->GetWorld();
-            phyicsWorld->removeCollisionObject(pairCachingGhostObject_.get());
-            phyicsWorld->addCollisionObject(pairCachingGhostObject_.get(), static_cast<int>(colLayer_), static_cast<int>(colMask_));
-        }
+        colLayer_ = layer;
+        colMask_ = mask;
+        ReAddToWorld();
+    }
+}
+
+void KinematicCharacterController::ReAddToWorld()
+{
+    // Bullet reads the filter only when the object is added. A disabled character stays out of the world.
+    if (physicsWorld_ && IsAddedToWorld())
+    {
+        btDiscreteDynamicsWorld* world = physicsWorld_->GetWorld();
+        world->removeCollisionObject(pairCachingGhostObject_.get());
+        world->addCollisionObject(
+            pairCachingGhostObject_.get(), static_cast<int>(colLayer_), static_cast<int>(colMask_));
     }
 }
 

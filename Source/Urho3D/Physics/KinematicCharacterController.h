@@ -137,6 +137,7 @@ protected:
     void AddKinematicToWorld();
     void RemoveKinematicFromWorld();
     bool IsAddedToWorld() const;
+    void ReAddToWorld();
 
     /// Instantly reset character position to new value.
     void WarpKinematic(const Vector3& position);

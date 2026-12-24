@@ -8,6 +8,8 @@
 #include <Urho3D/Physics/PhysicsWorld.h>
 #include <Urho3D/Scene/Scene.h>
 
+#include <Bullet/BulletDynamics/Dynamics/btDiscreteDynamicsWorld.h>
+
 TEST_CASE("Kinematic controller that was never enabled accepts settings")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
@@ -29,4 +31,24 @@ TEST_CASE("Kinematic controller that was never enabled accepts settings")
 
     node->SetEnabled(true);
     CHECK(controller->GetGravity() == Vector3{0.0f, -1.0f, 0.0f});
+}
+
+TEST_CASE("Layer setters keep a disabled character out of the world")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto world = scene->CreateComponent<PhysicsWorld>();
+    Node* node = scene->CreateChild("Character");
+    auto controller = node->CreateComponent<KinematicCharacterController>();
+
+    node->SetEnabled(false);
+    const int numObjects = world->GetWorld()->getNumCollisionObjects();
+
+    controller->SetCollisionLayer(2);
+    controller->SetCollisionMask(4);
+    controller->SetCollisionLayerAndMask(8, 16);
+    CHECK(world->GetWorld()->getNumCollisionObjects() == numObjects);
+    controller->ApplyAttributes();
+
+    CHECK(world->GetWorld()->getNumCollisionObjects() == numObjects);
 }
