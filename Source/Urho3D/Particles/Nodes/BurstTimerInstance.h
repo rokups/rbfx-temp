@@ -16,10 +16,9 @@ namespace ParticleGraphNodes
 class BurstTimerInstance final : public BurstTimer::InstanceBase
 {
 public:
-    void Init(ParticleGraphNode* node, ParticleGraphLayerInstance* layer) override
+    void Reset() override
     {
-        InstanceBase::Init(node, layer);
-        BurstTimer* burstTimer = static_cast<BurstTimer*>(node);
+        const auto* burstTimer = static_cast<BurstTimer*>(GetGraphNode());
         timeToBurst_ = burstTimer->GetDelay();
         counter_ = burstTimer->GetCycles();
     }

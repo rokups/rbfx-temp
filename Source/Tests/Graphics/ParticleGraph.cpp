@@ -854,3 +854,25 @@ TEST_CASE("Particle layer uses Loop and Duration")
     CHECK_FALSE(loadedEffect->GetLayer(0)->IsLoop());
     CHECK(runFor5Seconds(loadedEffect)->GetNumActiveParticles() == 2);
 }
+
+TEST_CASE("BurstTimer starts again after a reset")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, R"(
+        <node id="1" name="BurstTimer"><properties><property name="Delay" type="Float" value="0.15" />
+            <property name="Interval" type="Float" value="0.1" /><property name="Cycles" type="Int" value="1" /></properties>
+            <in><pin name="count" type="Float" value="3" /></in><out><pin name="out" type="Float" /></out></node>
+        <node id="2" name="Emit"><in><pin name="count" type="Float" node="1" pin="out" /></in></node>)", "", "");
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        emitter->Tick(0.1f);
+        CHECK(emitter->GetLayer(0)->GetNumActiveParticles() == 0);
+        emitter->Tick(0.1f);
+        emitter->Tick(0.1f);
+        CHECK(emitter->GetLayer(0)->GetNumActiveParticles() == 3);
+        emitter->Reset();
+    }
+}
