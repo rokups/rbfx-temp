@@ -9,6 +9,7 @@
 #include "Urho3D/Graphics/DebugRenderer.h"
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Scene/Node.h"
+#include "Urho3D/Urho2D/Sprite2D.h"
 #include "Urho3D/Urho2D/StaticSprite2D.h"
 #include "Urho3D/Urho2D/TileMap2D.h"
 #include "Urho3D/Urho2D/TileMapLayer2D.h"
@@ -36,6 +37,20 @@ static Vector2 TransformNode2D(const Matrix3x4& transform, Vector2 local)
 {
     Vector3 transformed = transform * Vector4(local.x_, local.y_, 0.f, 1.f);
     return Vector2(transformed.x_, transformed.y_);
+}
+
+// A tile flips inside its cell. A mirrored hot spot prevents that the flip moves the tile.
+static void SetTileFlip(StaticSprite2D* staticSprite, bool flipX, bool flipY, bool swapXY)
+{
+    staticSprite->SetFlip(flipX, flipY, swapXY);
+
+    Sprite2D* sprite = staticSprite->GetSprite();
+    if (sprite && (flipX || flipY))
+    {
+        const Vector2& hotSpot = sprite->GetHotSpot();
+        staticSprite->SetHotSpot({flipX ? 1.0f - hotSpot.x_ : hotSpot.x_, flipY ? 1.0f - hotSpot.y_ : hotSpot.y_});
+        staticSprite->SetUseHotSpot(true);
+    }
 }
 
 void TileMapLayer2D::DrawDebugGeometry(DebugRenderer* debug, bool depthTest)
@@ -346,7 +361,7 @@ void TileMapLayer2D::SetTileLayer(const TmxTileLayer2D* tileLayer)
 
             auto* staticSprite = tileNode->CreateComponent<StaticSprite2D>();
             staticSprite->SetSprite(tile->GetSprite());
-            staticSprite->SetFlip(tile->GetFlipX(), tile->GetFlipY(), tile->GetSwapXY());
+            SetTileFlip(staticSprite, tile->GetFlipX(), tile->GetFlipY(), tile->GetSwapXY());
             staticSprite->SetLayer(drawOrder_);
             staticSprite->SetOrderInLayer(getOrder(y * width + x));
 
@@ -375,7 +390,7 @@ void TileMapLayer2D::SetObjectGroup(const TmxObjectGroup2D* objectGroup)
         {
             auto* staticSprite = objectNode->CreateComponent<StaticSprite2D>();
             staticSprite->SetSprite(object->GetTileSprite());
-            staticSprite->SetFlip(object->GetTileFlipX(), object->GetTileFlipY(), object->GetTileSwapXY());
+            SetTileFlip(staticSprite, object->GetTileFlipX(), object->GetTileFlipY(), object->GetTileSwapXY());
             staticSprite->SetLayer(drawOrder_);
             staticSprite->SetOrderInLayer((int)((10.0f - object->GetPosition().y_) * 100));
 

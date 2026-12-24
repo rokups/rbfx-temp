@@ -48,3 +48,15 @@ TEST_CASE("Draw order of 2D drawables keeps the layers")
     CHECK(GetBatchDrawOrder(sprite, 10, -100) < GetBatchDrawOrder(sprite, 10, 0));
     CHECK(GetBatchDrawOrder(sprite, 0, 70000) > GetBatchDrawOrder(sprite, 0, 1));
 }
+
+TEST_CASE("Flip of StaticSprite2D moves a custom hot spot")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto sprite = CreateSprite(scene);
+    sprite->SetUseHotSpot(true);
+    sprite->SetHotSpot(Vector2::ZERO);
+    sprite->SetFlipX(true);
+
+    CHECK(sprite->GetSourceBatches()[0].vertices_[0].position_.Equals(Vector3(-0.32f, 0.0f, 0.0f)));
+}

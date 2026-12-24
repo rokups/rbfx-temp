@@ -7,6 +7,7 @@
 #include <Urho3D/IO/MemoryBuffer.h>
 #include <Urho3D/Resource/ResourceEvents.h>
 #include <Urho3D/Scene/Scene.h>
+#include <Urho3D/Urho2D/StaticSprite2D.h>
 #include <Urho3D/Urho2D/TileMap2D.h>
 #include <Urho3D/Urho2D/TileMapLayer2D.h>
 #include <Urho3D/Urho2D/TmxFile2D.h>
@@ -98,4 +99,23 @@ TEST_CASE("Removal of TileMap2D removes the tiles")
     tmxFile->SendEvent(E_RELOADSTARTED);
     tmxFile->SendEvent(E_RELOADFINISHED);
     CHECK(node->GetNumChildren() == 0);
+}
+
+TEST_CASE("Flipped tile stays in its cell")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto tmxFile = MakeShared<TmxFile2D>(context);
+    // Tile 1 with the horizontal and vertical flip bits.
+    REQUIRE(LoadTmx(tmxFile, "<layer name='tiles' width='1' height='1'><data encoding='csv'>3221225473</data></layer>",
+        "orthogonal", 1, 1));
+
+    auto scene = MakeShared<Scene>(context);
+    auto tileMap = scene->CreateChild()->CreateComponent<TileMap2D>();
+    tileMap->SetTmxFile(tmxFile);
+    Node* tileNode = tileMap->GetLayer(0)->GetTileNode(0, 0);
+    REQUIRE(tileNode);
+
+    const auto& vertices = tileNode->GetComponent<StaticSprite2D>()->GetSourceBatches()[0].vertices_;
+    CHECK(vertices[0].position_.Equals(Vector3::ZERO));
+    CHECK(vertices[2].position_.Equals(Vector3(0.32f, 0.32f, 0.0f)));
 }

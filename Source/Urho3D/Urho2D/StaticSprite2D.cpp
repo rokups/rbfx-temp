@@ -114,6 +114,7 @@ void StaticSprite2D::SetFlip(bool flipX, bool flipY, bool swapXY)
     flipY_ = flipY;
     swapXY_ = swapXY;
     sourceBatchesDirty_ = true;
+    UpdateDrawRect();
 }
 
 void StaticSprite2D::SetFlipX(bool flipX)
