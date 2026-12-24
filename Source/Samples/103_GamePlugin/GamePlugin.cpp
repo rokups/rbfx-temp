@@ -97,11 +97,11 @@ void GamePlugin::Start(bool isMain)
 
     // Create objects
     RandomEngine random{0u};
-    const unsigned numObjects = 3000;
+    const unsigned numObjects = materialList.empty() ? 0 : 3000;
     for (unsigned i = 0; i < numObjects; ++i)
     {
-        const ea::string materialName = materialFolder + materialList[random.GetUInt(0, materialList.size() - 1)];
-        const ea::string modelName = modelFolder + modelList[random.GetUInt(0, modelList.size() - 1)];
+        const ea::string materialName = materialFolder + materialList[random.GetUInt(materialList.size())];
+        const ea::string modelName = modelFolder + modelList[random.GetUInt(modelList.size())];
 
         Node* node = scene_->CreateChild("Box");
         node->SetPosition(random.GetVector3(-40.0f * Vector3::ONE, 40.0f * Vector3::ONE));
