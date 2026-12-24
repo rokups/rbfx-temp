@@ -927,6 +927,11 @@ void CollisionShape::OnMarkedDirty(Node* node)
             shape_->setLocalScaling(ToBtVector3(newWorldScale * size_));
             break;
 
+        case SHAPE_GIMPACTMESH:
+            // The quantized tree of Bullet cannot grow by a refit, so build a new shape
+            UpdateShape();
+            break;
+
         case SHAPE_TERRAIN:
             {
                 auto* heightfield = static_cast<HeightfieldData*>(geometry_.Get());

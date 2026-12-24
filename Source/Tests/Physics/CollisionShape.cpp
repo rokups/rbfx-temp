@@ -32,3 +32,17 @@ TEST_CASE("Collision mesh without triangles gives no shape")
     shape->SetTriangleMesh(MakeShared<Model>(context));
     CHECK_FALSE(shape->GetCollisionShape());
 }
+
+TEST_CASE("GImpact mesh shape follows the node scale")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* node = scene->CreateChild("Mesh");
+    auto model = Tests::CreateSkinnedQuad_Model(context)->ExportModel();
+    auto shape = node->CreateComponent<CollisionShape>();
+    shape->SetGImpactMesh(model);
+
+    const Vector3 size = shape->GetWorldBoundingBox().Size();
+    node->SetScale(10.0f);
+    CHECK(shape->GetWorldBoundingBox().Size().y_ > 9.0f * size.y_);
+}
