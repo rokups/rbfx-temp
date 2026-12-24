@@ -23,7 +23,8 @@ namespace Urho3D
 DropDownList::DropDownList(Context* context) :
     Menu(context),
     resizePopup_(false),
-    selectionAttr_(0)
+    selectionAttr_(0),
+    applySelectionAttr_(false)
 {
     focusMode_ = FM_FOCUSABLE_DEFOCUSABLE;
 
@@ -61,8 +62,10 @@ void DropDownList::RegisterObject(Context* context)
 
 void DropDownList::ApplyAttributes()
 {
-    // Reapply selection after possible items have been loaded
-    SetSelection(selectionAttr_);
+    // Reapply selection after possible items have been loaded. Do not replace a later selection.
+    if (applySelectionAttr_ || GetSelection() == M_MAX_UNSIGNED)
+        SetSelection(selectionAttr_);
+    applySelectionAttr_ = false;
 }
 
 void DropDownList::GetBatches(ea::vector<UIBatch>& batches, ea::vector<float>& vertexData, const IntRect& currentScissor)
@@ -212,6 +215,7 @@ void DropDownList::SetSelectionAttr(unsigned index)
 
     // We may not have the list items yet. Apply the index again in ApplyAttributes().
     SetSelection(index);
+    applySelectionAttr_ = GetSelection() != index;
 }
 
 bool DropDownList::FilterImplicitAttributes(XMLElement& dest) const

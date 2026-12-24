@@ -114,6 +114,8 @@ private:
 
     /// Selected item index attribute.
     unsigned selectionAttr_;
+    /// Whether selectionAttr_ waits for the list items.
+    bool applySelectionAttr_;
 };
 
 }
