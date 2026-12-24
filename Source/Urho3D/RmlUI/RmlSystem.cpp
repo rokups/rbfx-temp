@@ -78,7 +78,9 @@ void RmlSystem::SetClipboardText(const Rml::String& text)
 
 void RmlSystem::GetClipboardText(Rml::String& text)
 {
-    text = SDL_GetClipboardText();
+    char* clipboardText = SDL_GetClipboardText();
+    text = clipboardText ? clipboardText : "";
+    SDL_free(clipboardText);
 }
 
 void RmlSystem::ActivateKeyboard(Rml::Vector2f caret_position, float line_height)

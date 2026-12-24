@@ -12,39 +12,43 @@
 namespace Urho3D
 {
 
-/// Template wrapper class for using Serializer / Deserializer or their subclasses through SDL's RWOps structure.
+/// Template wrapper class for using Serializer / Deserializer or their subclasses through SDL_IOStream.
+/// The stream does not close the object. Do not pass it to SDL functions that close the stream.
 template <class T> class RWOpsWrapper
 {
 public:
     /// Construct with object reference.
     explicit RWOpsWrapper(T& object)
     {
-        ops_.type = dynamic_cast<File*>(&object) ? SDL_RWOPS_STDFILE : SDL_RWOPS_MEMORY;
-        ops_.hidden.unknown.data1 = &object;
-        ops_.size = &Size;
-        ops_.seek = &Seek;
-        ops_.close = &Close;
-        ops_.read = &Read;
-        ops_.write = &Write;
+        SDL_IOStreamInterface iface;
+        SDL_INIT_INTERFACE(&iface);
+        iface.size = &Size;
+        iface.seek = &Seek;
+        iface.read = &Read;
+        iface.write = &Write;
+        stream_ = SDL_OpenIO(&iface, &object);
     }
 
-    /// Return the RWOps structure.
-    SDL_IOStream* GetRWOps() { return &ops_; }
+    ~RWOpsWrapper() { SDL_CloseIO(stream_); }
+
+    RWOpsWrapper(const RWOpsWrapper&) = delete;
+    RWOpsWrapper& operator=(const RWOpsWrapper&) = delete;
+
+    /// Return the SDL stream.
+    SDL_IOStream* GetRWOps() { return stream_; }
 
 private:
     /// Return data size of the object.
-    static Sint64 Size(SDL_IOStream* context)
+    static Sint64 SDLCALL Size(void* userdata)
     {
-        auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
-        auto* des = dynamic_cast<Deserializer*>(object);
+        auto* des = dynamic_cast<Deserializer*>(static_cast<T*>(userdata));
         return des ? (Sint64)des->GetSize() : 0;
     }
 
     /// Seek within the object's data.
-    static Sint64 Seek(SDL_IOStream* context, Sint64 offset, int whence)
+    static Sint64 SDLCALL Seek(void* userdata, Sint64 offset, SDL_IOWhence whence)
     {
-        auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
-        auto* des = dynamic_cast<Deserializer*>(object);
+        auto* des = dynamic_cast<Deserializer*>(static_cast<T*>(userdata));
         if (!des)
             return 0;
 
@@ -70,34 +74,40 @@ private:
         return (Sint64)des->GetPosition();
     }
 
-    /// Close the object. Only meaningful for files, no-op otherwise.
-    static int Close(SDL_IOStream* context)
+    /// Read from the object. Return number of bytes read.
+    static size_t SDLCALL Read(void* userdata, void* ptr, size_t size, SDL_IOStatus* status)
     {
-        auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
-        auto* file = dynamic_cast<File*>(object);
-        if (file)
-            file->Close();
-        return 0;
+        auto* des = dynamic_cast<Deserializer*>(static_cast<T*>(userdata));
+        if (!des)
+        {
+            *status = SDL_IO_STATUS_WRITEONLY;
+            return 0;
+        }
+
+        const unsigned numBytes = des->Read(ptr, (unsigned)size);
+        if (numBytes < size)
+            *status = des->IsEof() ? SDL_IO_STATUS_EOF : SDL_IO_STATUS_ERROR;
+        return numBytes;
     }
 
-    /// Read from the object. Return number of "packets" read.
-    static size_t Read(SDL_IOStream* context, void* ptr, size_t size, size_t maxNum)
+    /// Write to the object. Return number of bytes written.
+    static size_t SDLCALL Write(void* userdata, const void* ptr, size_t size, SDL_IOStatus* status)
     {
-        auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
-        auto* des = dynamic_cast<Deserializer*>(object);
-        return des ? (size_t)(des->Read(ptr, (unsigned)(size * maxNum)) / size) : 0;
+        auto* ser = dynamic_cast<Serializer*>(static_cast<T*>(userdata));
+        if (!ser)
+        {
+            *status = SDL_IO_STATUS_READONLY;
+            return 0;
+        }
+
+        const unsigned numBytes = ser->Write(ptr, (unsigned)size);
+        if (numBytes < size)
+            *status = SDL_IO_STATUS_ERROR;
+        return numBytes;
     }
 
-    /// Write to the object. Return number of "packets" written.
-    static size_t Write(SDL_IOStream* context, const void* ptr, size_t size, size_t maxNum)
-    {
-        auto* object = reinterpret_cast<T*>(context->hidden.unknown.data1);
-        auto* ser = dynamic_cast<Serializer*>(object);
-        return ser ? (size_t)(ser->Write(ptr, (unsigned)(size * maxNum)) / size) : 0;
-    }
-
-    /// SDL RWOps structure associated with the object.
-    SDL_IOStream ops_;
+    /// SDL stream associated with the object.
+    SDL_IOStream* stream_{};
 };
 
 }

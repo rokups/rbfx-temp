@@ -58,17 +58,9 @@
 #define environ (*_NSGetEnviron())
 #endif
 
-extern "C"
-{
 #ifdef __ANDROID__
-const char* SDL_Android_GetFilesDir();
-char** SDL_Android_GetFileList(const char* path, int* count);
-void SDL_Android_FreeFileList(char*** array, int* count);
-#elif defined(IOS) || defined(TVOS)
-const char* SDL_IOS_GetResourceDir();
-const char* SDL_IOS_GetDocumentsDir();
+#include <SDL3/SDL_system.h>
 #endif
-}
 
 #include "Urho3D/DebugNew.h"
 
@@ -882,28 +874,9 @@ bool FileSystem::DirExists(const ea::string& pathName) const
 #ifdef __ANDROID__
     if (URHO3D_IS_ASSET(fixedName))
     {
-        // Split the pathname into two components: the longest parent directory path and the last name component
-        ea::string assetPath(URHO3D_ASSET((fixedName + "/")));
-        ea::string parentPath;
-        unsigned pos = assetPath.find_last_of('/', assetPath.length() - 2);
-        if (pos != ea::string::npos)
-        {
-            parentPath = assetPath.substr(0, pos);
-            assetPath = assetPath.substr(pos + 1);
-        }
-        assetPath.resize(assetPath.length() - 1);
-
-        bool exist = false;
-        int count;
-        char** list = SDL_Android_GetFileList(parentPath.c_str(), &count);
-        for (int i = 0; i < count; ++i)
-        {
-            exist = assetPath == list[i];
-            if (exist)
-                break;
-        }
-        SDL_Android_FreeFileList(&list, &count);
-        return exist;
+        const ea::string assetPath(URHO3D_ASSET(fixedName));
+        SDL_PathInfo info;
+        return SDL_GetPathInfo(assetPath.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY;
     }
 #endif
 
@@ -940,7 +913,8 @@ ea::string FileSystem::GetProgramDir() const
     // Files from this directory will be opened using special handling
     return APK;
 #elif defined(IOS) || defined(TVOS)
-    return AddTrailingSlash(SDL_IOS_GetResourceDir());
+    // SDL owns the string
+    return AddTrailingSlash(SDL_GetBasePath());
 #elif DESKTOP
     return GetPath(GetProgramFileName());
 #else
@@ -977,9 +951,13 @@ ea::string FileSystem::GetProgramFileName() const
 ea::string FileSystem::GetUserDocumentsDir() const
 {
 #if defined(__ANDROID__)
-    return AddTrailingSlash(SDL_Android_GetFilesDir());
-#elif defined(IOS) || defined(TVOS)
-    return AddTrailingSlash(SDL_IOS_GetDocumentsDir());
+    return AddTrailingSlash(SDL_GetAndroidInternalStoragePath());
+#elif defined(IOS)
+    const char* documentsDir = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+    return documentsDir ? AddTrailingSlash(documentsDir) : EMPTY_STRING;
+#elif defined(TVOS)
+    // tvOS has no documents folder
+    return GetAppPreferencesDir("urho3d", "documents");
 #elif defined(_WIN32)
     wchar_t pathName[MAX_PATH];
     pathName[0] = 0;
@@ -1072,33 +1050,36 @@ void FileSystem::ScanDirInternal(ea::vector<ea::string>& result, ea::string path
     {
         ea::string assetPath(URHO3D_ASSET(path));
         assetPath = RemoveTrailingSlash(assetPath);       // AssetManager.list() does not like trailing slash
-        int count;
-        char** list = SDL_Android_GetFileList(assetPath.c_str(), &count);
-        for (int i = 0; i < count; ++i)
+        // shortcut: SDL reads internal storage first, so the APK root (empty path) lists that storage.
+        // Use AAssetManager if a scan of the APK root is necessary.
+        ea::vector<ea::string> fileNames;
+        const auto addName = [](void* userdata, const char*, const char* name)
         {
-            ea::string fileName(list[i]);
+            static_cast<ea::vector<ea::string>*>(userdata)->emplace_back(name);
+            return SDL_ENUM_CONTINUE;
+        };
+        SDL_EnumerateDirectory(assetPath.c_str(), addName, &fileNames);
+
+        for (const ea::string& fileName : fileNames)
+        {
             if (!(flags & SCAN_HIDDEN) && fileName.starts_with("."))
                 continue;
 
-#ifdef ASSET_DIR_INDICATOR
-            // Patch the directory name back after retrieving the directory flag
-            bool isDirectory = fileName.ends_with(ASSET_DIR_INDICATOR);
-            if (isDirectory)
+            const ea::string entryPath = assetPath.empty() ? fileName : assetPath + "/" + fileName;
+            SDL_PathInfo info;
+            if (SDL_GetPathInfo(entryPath.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY)
             {
-                fileName.resize(fileName.length() - sizeof(ASSET_DIR_INDICATOR) / sizeof(char) + 1);
                 if (flags & SCAN_DIRS)
                     result.push_back(deltaPath + fileName);
                 if (recursive)
                     ScanDirInternal(result, path + fileName, startPath, filter, flags);
             }
             else if (flags & SCAN_FILES)
-#endif
             {
                 if (filterExtension.empty() || fileName.ends_with(filterExtension))
                     result.push_back(deltaPath + fileName);
             }
         }
-        SDL_Android_FreeFileList(&list, &count);
         return;
     }
 #endif

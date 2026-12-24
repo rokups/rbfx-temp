@@ -59,7 +59,7 @@ DWORD WINAPI Thread::ThreadFunctionStatic(void* data)
         THREADNAME_INFO inf;
 
         /* C# and friends will try to catch this Exception, let's avoid it. */
-        if (!SDL_GetHintBoolean(SDL_HINT_WINDOWS_DISABLE_THREAD_NAMING, true))
+        if (!SDL_GetHintBoolean("SDL_WINDOWS_DISABLE_THREAD_NAMING", true))
         {
             // This magic tells the debugger to name a thread if it's listening.
             SDL_zero(inf);

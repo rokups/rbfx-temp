@@ -516,7 +516,7 @@ bool File::ReadInternal(void* dest, unsigned size)
 #ifdef __ANDROID__
     if (assetHandle_)
     {
-        return SDL_ReadIO(assetHandle_, dest, size, 1) == 1;
+        return SDL_ReadIO(assetHandle_, dest, size) == size;
     }
     else
 #endif
@@ -528,7 +528,7 @@ void File::SeekInternal(unsigned newPosition)
 #ifdef __ANDROID__
     if (assetHandle_)
     {
-        SDL_SeekIO(assetHandle_, newPosition, SEEK_SET);
+        SDL_SeekIO(assetHandle_, newPosition, SDL_IO_SEEK_SET);
         // Reset buffering after seek
         readBufferOffset_ = 0;
         readBufferSize_ = 0;

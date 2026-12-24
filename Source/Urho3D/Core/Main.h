@@ -50,14 +50,28 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE prevInstance, PSTR cmdLine, in
     Urho3D::ParseArguments(GetCommandLineW()); \
     return function; \
 }
-// Android or iOS or tvOS: use SDL_main
-#elif defined(__ANDROID__) || defined(IOS) || defined(TVOS)
+// Android: SDL calls the exported SDL_main
+#elif defined(__ANDROID__)
 #define URHO3D_DEFINE_MAIN(function) \
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv); \
 int SDL_main(int argc, char** argv) \
 { \
     Urho3D::ParseArguments(argc, argv); \
     return function; \
+}
+// iOS or tvOS: SDL_RunApp starts the application and calls SDL_main
+#elif defined(IOS) || defined(TVOS)
+extern "C" int SDL_RunApp(int argc, char** argv, int (*mainFunction)(int, char**), void* reserved);
+#define URHO3D_DEFINE_MAIN(function) \
+extern "C" int SDL_main(int argc, char** argv); \
+int SDL_main(int argc, char** argv) \
+{ \
+    Urho3D::ParseArguments(argc, argv); \
+    return function; \
+} \
+int main(int argc, char** argv) \
+{ \
+    return SDL_RunApp(argc, argv, SDL_main, nullptr); \
 }
 // Linux or OS X: use main
 #else

@@ -1897,7 +1897,8 @@ SDL_Surface* Image::GetSDLSurface(const IntRect& rect) const
     unsigned bMask = 0x00ff0000;
     unsigned aMask = 0xff000000;
 
-    SDL_Surface* surface = SDL_CreateRGBSurface(0, width, height, components_ * 8, rMask, gMask, bMask, aMask);
+    SDL_Surface* surface = SDL_CreateSurface(
+        width, height, SDL_GetPixelFormatForMasks(components_ * 8, rMask, gMask, bMask, aMask));
     if (surface)
     {
         SDL_LockSurface(surface);

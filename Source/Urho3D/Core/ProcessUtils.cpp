@@ -24,8 +24,6 @@
 
 #if defined(IOS)
 #include <mach/mach_host.h>
-#elif defined(TVOS)
-extern "C" unsigned SDL_TVOS_GetActiveProcessorCount();
 #endif
 
 #if defined(_WIN32)
@@ -435,7 +433,7 @@ unsigned GetNumPhysicalCPUs()
     host_info(mach_host_self(), HOST_BASIC_INFO, (host_info_t)&data, &infoCount);
     cpuCount = data.physical_cpu;
 #elif defined(URHO3D_PLATFORM_TVOS)
-    cpuCount = SDL_TVOS_GetActiveProcessorCount();
+    cpuCount = SDL_GetNumLogicalCPUCores();
 #elif defined(URHO3D_PLATFORM_MACOS)
     size_t size = sizeof(cpuCount);
     sysctlbyname("hw.physicalcpu", &cpuCount, &size, nullptr, 0);
@@ -799,12 +797,12 @@ URHO3D_API unsigned GetCurrentProcessID()
 
 URHO3D_API bool OpenURL(const ea::string& url)
 {
-    const int error = SDL_OpenURL(url.c_str());
-    if (error != 0)
+    const bool success = SDL_OpenURL(url.c_str());
+    if (!success)
     {
         URHO3D_LOGERROR(SDL_GetError());
     }
-    return !error;
+    return success;
 }
 
 }

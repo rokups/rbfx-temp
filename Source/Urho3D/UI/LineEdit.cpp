@@ -6,6 +6,7 @@
 #include "Urho3D/Precompiled.h"
 
 #include "Urho3D/Core/Context.h"
+#include "Urho3D/Graphics/Graphics.h"
 #include "Urho3D/Input/Input.h"
 #include "Urho3D/UI/LineEdit.h"
 #include "Urho3D/UI/Text.h"
@@ -590,7 +591,8 @@ void LineEdit::UpdateCursor()
 
     IntVector2 screenPosition = ElementToScreen(cursor_->GetPosition());
     SDL_Rect rect = {screenPosition.x_, screenPosition.y_, cursor_->GetSize().x_, cursor_->GetSize().y_};
-    SDL_SetTextInputRect(&rect);
+    if (auto* graphics = GetSubsystem<Graphics>())
+        SDL_SetTextInputArea(graphics->GetWindow(), &rect, 0);
 
     // Scroll if necessary
     int sx = -GetChildOffset().x_;

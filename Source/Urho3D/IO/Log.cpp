@@ -33,7 +33,7 @@
 #include <spdlog/sinks/android_sink.h>
 #endif
 #if defined(IOS) || defined(TVOS)
-extern "C" void SDL_IOS_LogMessage(const char* message);
+#include <SDL3/SDL_log.h>
 #endif
 
 #include "Urho3D/DebugNew.h"
@@ -172,7 +172,7 @@ class IOSSink : public spdlog::sinks::base_sink<Mutex>
 protected:
     void sink_it_(const spdlog::details::log_msg& msg) override
     {
-        SDL_IOS_LogMessage(ea::string(msg.payload.begin(), msg.payload.end()).c_str());
+        SDL_Log("%s", ea::string(msg.payload.begin(), msg.payload.end()).c_str());
     }
 
     void flush_() override { }

@@ -9,7 +9,6 @@
 #include "Urho3D/IO/AbstractFile.h"
 
 #ifdef __ANDROID__
-#include <SDL3/SDL_iostream.h>
 #endif
 
 namespace Urho3D

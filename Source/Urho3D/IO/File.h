@@ -21,12 +21,8 @@ namespace Urho3D
 inline const char* APK = "/apk/";
 // Macro for checking if a given pathname is inside APK's assets directory
 #define URHO3D_IS_ASSET(p) p.starts_with(APK)
-// Macro for truncating the APK prefix string from the asset pathname and at the same time patching the directory name components (see custom_rules.xml)
-#ifdef ASSET_DIR_INDICATOR
-#define URHO3D_ASSET(p) p.Substring(5).Replaced("/", ASSET_DIR_INDICATOR "/").c_str()
-#else
+// Macro for truncating the APK prefix string from the asset pathname
 #define URHO3D_ASSET(p) p.substr(5).c_str()
-#endif
 #else
 inline const char* APK = "";
 #endif
@@ -102,11 +98,11 @@ public:
     bool Copy(File* srcFile);
 
 private:
-    /// Open file internally using either C standard IO functions or SDL RWops for Android asset files. Return true if successful.
+    /// Open file internally using either C standard IO functions or SDL_IOStream for Android asset files. Return true if successful.
     bool OpenInternal(const ea::string& fileName, FileMode mode, bool fromPackage = false);
-    /// Perform the file read internally using either C standard IO functions or SDL RWops for Android asset files. Return true if successful. This does not handle compressed package file reading.
+    /// Perform the file read internally using either C standard IO functions or SDL_IOStream for Android asset files. Return true if successful. This does not handle compressed package file reading.
     bool ReadInternal(void* dest, unsigned size);
-    /// Seek in file internally using either C standard IO functions or SDL RWops for Android asset files.
+    /// Seek in file internally using either C standard IO functions or SDL_IOStream for Android asset files.
     void SeekInternal(unsigned newPosition);
 
     /// Absolute file name.
@@ -116,7 +112,7 @@ private:
     /// File handle.
     void* handle_;
 #ifdef __ANDROID__
-    /// SDL RWops context for Android asset loading.
+    /// SDL_IOStream context for Android asset loading.
     SDL_IOStream* assetHandle_;
 #endif
     /// Read buffer for Android asset or compressed file loading.

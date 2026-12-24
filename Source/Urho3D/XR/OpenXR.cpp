@@ -50,12 +50,6 @@
 
 #include "Urho3D/DebugNew.h"
 
-#if URHO3D_PLATFORM_ANDROID
-// TODO: This is a hack to get EGLConfig in SDL2.
-// Replace with SDL_EGL_GetCurrentEGLConfig in SDL3.
-extern "C" EGLConfig SDL_EGL_GetConfig();
-#endif
-
 namespace Urho3D
 {
 
@@ -472,7 +466,7 @@ XrSessionPtr CreateSessionXR(RenderDevice* renderDevice, XrInstance instance, Xr
     #if URHO3D_PLATFORM_ANDROID
         XrGraphicsBindingOpenGLESAndroidKHR binding = {XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR};
         binding.display = eglGetCurrentDisplay();
-        binding.config = SDL_EGL_GetConfig();
+        binding.config = SDL_EGL_GetCurrentConfig();
         binding.context = eglGetCurrentContext();
         sessionCreateInfo.next = &binding;
     #else
