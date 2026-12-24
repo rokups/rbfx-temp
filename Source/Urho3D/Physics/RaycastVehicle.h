@@ -17,6 +17,7 @@ struct RaycastVehicleData;
 class URHO3D_API RaycastVehicle : public LogicComponent
 {
     URHO3D_OBJECT(RaycastVehicle, LogicComponent);
+    friend class RigidBody;
 
 public:
     constexpr static float DefaultBrakingForce = 50.0f;
@@ -133,8 +134,12 @@ protected:
     void OnNodeSet(Node* previousNode, Node* currentNode) override;
     /// Handle node transform being dirtied.
     void OnMarkedDirty(Node* node) override;
+    void OnSceneSet(Scene* previousScene, Scene* scene) override;
 
 private:
+    /// Delete the Bullet vehicle when the hull body or the scene goes away.
+    void ReleaseVehicle();
+
     /// If the RigidBody should be activated.
     bool activate_;
     /// Hull RigidBody.

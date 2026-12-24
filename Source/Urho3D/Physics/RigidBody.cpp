@@ -13,6 +13,7 @@
 #include "Urho3D/Physics/Constraint.h"
 #include "Urho3D/Physics/PhysicsUtils.h"
 #include "Urho3D/Physics/PhysicsWorld.h"
+#include "Urho3D/Physics/RaycastVehicle.h"
 #include "Urho3D/Physics/RigidBody.h"
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/Resource/ResourceEvents.h"
@@ -804,6 +805,9 @@ void RigidBody::ReleaseBody()
         ea::vector<Constraint*> constraints = constraints_;
         for (auto i = constraints.begin(); i != constraints.end(); ++i)
             (*i)->ReleaseConstraint();
+
+        if (auto* vehicle = node_ ? node_->GetDerivedComponent<RaycastVehicle>() : nullptr)
+            vehicle->ReleaseVehicle();
 
         RemoveBodyFromWorld();
 

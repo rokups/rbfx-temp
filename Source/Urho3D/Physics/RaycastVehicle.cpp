@@ -68,6 +68,15 @@ struct RaycastVehicleData
         return vehicle_;
     }
 
+    /// Delete the Bullet vehicle. It points to the hull body, so it cannot outlive the body.
+    void Release()
+    {
+        SetEnabled(false);
+        delete vehicle_;
+        vehicle_ = nullptr;
+        added_ = false;
+    }
+
     void Init(Scene* scene, RigidBody* body, bool enabled, const IntVector3& coordinateSystem)
     {
         auto* pPhysWorld = scene->GetComponent<PhysicsWorld>();
@@ -307,6 +316,18 @@ void RaycastVehicle::OnSetEnabled()
         vehicleData_->SetEnabled(IsEnabledEffective());
 }
 
+void RaycastVehicle::OnSceneSet(Scene* previousScene, Scene* scene)
+{
+    LogicComponent::OnSceneSet(previousScene, scene);
+    if (!scene)
+        ReleaseVehicle();
+}
+
+void RaycastVehicle::ReleaseVehicle()
+{
+    vehicleData_->Release();
+}
+
 void RaycastVehicle::ApplyAttributes()
 {
     int index = 0;
@@ -394,6 +415,8 @@ void RaycastVehicle::PostUpdate(float timeStep)
 void RaycastVehicle::FixedPostUpdate(float timeStep)
 {
     btRaycastVehicle* vehicle = vehicleData_->Get();
+    if (!vehicle || !hullBody_)
+        return;
     const Vector3 velocity = hullBody_->GetLinearVelocity();
     for (int i = 0; i < GetNumWheels(); i++)
     {
