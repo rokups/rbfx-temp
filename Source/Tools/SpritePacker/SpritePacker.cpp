@@ -223,6 +223,10 @@ void Run(ea::vector<ea::string>& arguments)
                 }
             }
 
+            // A fully transparent image keeps one pixel
+            if (maxX < minX)
+                minX = minY = maxX = maxY = 0;
+
             trimOffsetX = minX;
             trimOffsetY = minY;
             adjustedWidth = maxX - minX + 1;
