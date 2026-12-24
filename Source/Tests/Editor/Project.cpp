@@ -5,6 +5,8 @@
 
 #include <Editor/Core/EditorPluginManager.h>
 #include <Editor/Foundation/ResourceBrowserTab.h>
+#include <Editor/Project/AssetManager.h>
+#include <Editor/Project/CloseDialog.h>
 #include <Editor/Project/Project.h>
 #include <Editor/Project/ResourceEditorTab.h>
 #include <Editor/Project/ToolManager.h>
@@ -14,8 +16,11 @@
 #include <Urho3D/IO/File.h>
 #include <Urho3D/IO/FileSystem.h>
 #include <Urho3D/Resource/JSONFile.h>
+#include <Urho3D/SystemUI/SystemUI.h>
 #include <Urho3D/Utility/AssetPipeline.h>
 #include <Urho3D/Utility/AssetTransformer.h>
+
+#include <IconFontCppHeaders/IconsFontAwesome6.h>
 
 #ifndef _WIN32
     #include <sys/stat.h>
@@ -474,4 +479,156 @@ TEST_CASE("Project gives the context to the file analysis")
         [&](ResourceFileDescriptor&, const AnalyzeFileContext& ctx) { context = ctx.context_; });
     test.project_->GetResourceDescriptor("Test.txt");
     CHECK(context == test.context_);
+}
+
+TEST_CASE("Project imports an asset again after a close during the import")
+{
+    TestProject test;
+    test.context_->AddFactoryReflection<FailingTransformer>();
+    FailingTransformer::fail = false;
+    FailingTransformer::numCalls = 0;
+    test.Write("Project.json", "{}");
+    test.Write("Data/Asset.txt", "asset");
+    AssetPipeline pipeline(test.context_);
+    pipeline.AddTransformer(MakeShared<FailingTransformer>(test.context_));
+    REQUIRE(pipeline.SaveFile(FileIdentifier{test.path_ + "Data/Default.assetpipeline"}));
+
+    test.Open();
+    bool started = false;
+    test.project_->GetAssetManager()->SetProcessCallback(
+        [&](const AssetTransformerInputVector&, const AssetManager::OnProcessAssetCompleted&) { started = true; });
+    REQUIRE(test.RenderUntil([&] { return started; }));
+    CHECK(test.project_->GetAssetManager()->IsProcessing());
+    test.Close();
+    CHECK(FailingTransformer::numCalls == 0);
+
+    test.Open();
+    CHECK(test.RenderUntil([&] { return FailingTransformer::numCalls == 1; }));
+}
+
+namespace
+{
+
+/// User interface without a window for one dialog.
+struct TestDialogUI
+{
+    TestDialogUI()
+        : oldContext_(ui::GetCurrentContext())
+        , context_(ui::CreateContext())
+    {
+        ui::SetCurrentContext(context_);
+        ImGuiIO& io = ui::GetIO();
+        io.IniFilename = nullptr;
+        io.DisplaySize = ImVec2{800.0f, 600.0f};
+        unsigned char* pixels{};
+        int width{};
+        int height{};
+        io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    }
+
+    ~TestDialogUI()
+    {
+        ui::DestroyContext(context_);
+        ui::SetCurrentContext(oldContext_);
+    }
+
+    void Render(CloseDialog& dialog)
+    {
+        ui::NewFrame();
+        dialog.Render();
+        saveSize_ = ui::CalcTextSize(saveLabel.c_str()).x;
+        discardSize_ = ui::CalcTextSize(discardLabel.c_str()).x;
+        ui::EndFrame();
+    }
+
+    /// Click a button in the last row: save, discard or cancel.
+    void Click(CloseDialog& dialog, unsigned button)
+    {
+        // The size of the window is known after some frames
+        for (unsigned i = 0; i < 3; ++i)
+            Render(dialog);
+
+        const ImGuiWindow* window = ui::FindWindowByName("Close?");
+        REQUIRE(window);
+        const ImGuiStyle& style = ui::GetStyle();
+        const float padding = style.FramePadding.x * 2.0f + style.ItemSpacing.x;
+        const float offsets[]{0.0f, saveSize_ + padding, saveSize_ + discardSize_ + padding * 2.0f};
+        const float x = window->Pos.x + style.WindowPadding.x + 5.0f + offsets[button];
+
+        ImGuiIO& io = ui::GetIO();
+        io.AddMousePosEvent(x, window->Pos.y + window->Size.y - style.WindowPadding.y - 5.0f);
+        Render(dialog);
+        io.AddMouseButtonEvent(0, true);
+        Render(dialog);
+        io.AddMouseButtonEvent(0, false);
+        Render(dialog);
+    }
+
+    static inline const ea::string saveLabel{ICON_FA_FLOPPY_DISK " Save & Close"};
+    static inline const ea::string discardLabel{ICON_FA_TRIANGLE_EXCLAMATION " Discard & Close"};
+    float saveSize_{};
+    float discardSize_{};
+    ImGuiContext* oldContext_{};
+    ImGuiContext* context_{};
+};
+
+} // namespace
+
+TEST_CASE("Close dialog runs only the callbacks of the selected button")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto dialog = MakeShared<CloseDialog>(context);
+    TestDialogUI testUI;
+
+    StringVector events;
+    const auto request = [&](const ea::string& name)
+    {
+        CloseResourceRequest result;
+        result.resourceNames_ = {name};
+        result.onSave_ = [&events, name] { events.push_back("save " + name); };
+        result.onDiscard_ = [&events, name] { events.push_back("discard " + name); };
+        result.onCancel_ = [&events, name] { events.push_back("cancel " + name); };
+        return result;
+    };
+    dialog->RequestClose(request("A"));
+    dialog->RequestClose(request("B"));
+
+    SECTION("Save")
+    {
+        testUI.Click(*dialog, 0);
+        CHECK(events == StringVector{"save A", "save B"});
+    }
+    SECTION("Discard")
+    {
+        testUI.Click(*dialog, 1);
+        CHECK(events == StringVector{"discard A", "discard B"});
+    }
+    SECTION("Cancel")
+    {
+        testUI.Click(*dialog, 2);
+        CHECK(events == StringVector{"cancel A", "cancel B"});
+    }
+    SECTION("Save is disabled")
+    {
+        dialog->SetSaveEnabled(false);
+        testUI.Click(*dialog, 0);
+        CHECK(events.empty());
+        CHECK(dialog->IsActive());
+        return;
+    }
+    SECTION("Callback adds a request")
+    {
+        CloseResourceRequest last = request("C");
+        last.onSave_ = [&] { dialog->RequestClose(request("D")); };
+        dialog->RequestClose(last);
+
+        testUI.Click(*dialog, 0);
+        CHECK(events == StringVector{"save A", "save B"});
+        CHECK(dialog->IsActive());
+
+        events.clear();
+        testUI.Click(*dialog, 1);
+        CHECK(events == StringVector{"discard D"});
+    }
+    CHECK_FALSE(dialog->IsActive());
 }
