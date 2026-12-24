@@ -56,3 +56,22 @@ TEST_CASE("2D physics world saves the disabled flags")
     CHECK(!world2->GetWarmStarting());
     CHECK(!world2->GetAutoClearForces());
 }
+
+TEST_CASE("2D queries filter by the category of a fixture")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    RigidBody2D* body = CreateBox(scene, Vector2::ZERO);
+    body->GetNode()->GetComponent<CollisionBox2D>()->SetCategoryBits(4);
+    auto world = scene->GetComponent<PhysicsWorld2D>();
+
+    CHECK(world->GetRigidBody(Vector2::ZERO, 4) == body);
+    CHECK(world->GetRigidBody(Vector2::ZERO, 2) == nullptr);
+
+    PhysicsRaycastResult2D result;
+    world->RaycastSingle(result, Vector2(-2.0f, 0.0f), Vector2(2.0f, 0.0f), 2);
+    CHECK(result.body_ == nullptr);
+    ea::vector<PhysicsRaycastResult2D> results;
+    world->Raycast(results, Vector2(-2.0f, 0.0f), Vector2(2.0f, 0.0f), 4);
+    CHECK(results.size() == 1);
+}

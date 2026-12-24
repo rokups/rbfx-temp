@@ -468,7 +468,7 @@ public:
         if (fixture->IsSensor())
             return true;
 
-        if ((fixture->GetFilterData().maskBits & collisionMask_) == 0)
+        if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
             return true;
 
         PhysicsRaycastResult2D result;
@@ -519,7 +519,7 @@ public:
         if (fixture->IsSensor())
             return true;
 
-        if ((fixture->GetFilterData().maskBits & collisionMask_) == 0)
+        if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
             return true;
 
         float distance = (ToVector2(point) - startPoint_).Length();
@@ -575,7 +575,7 @@ public:
         if (fixture->IsSensor())
             return true;
 
-        if ((fixture->GetFilterData().maskBits & collisionMask_) == 0)
+        if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
             return true;
 
         if (fixture->TestPoint(point_))
@@ -647,7 +647,7 @@ public:
         if (fixture->IsSensor())
             return true;
 
-        if ((fixture->GetFilterData().maskBits & collisionMask_) == 0)
+        if ((fixture->GetFilterData().categoryBits & collisionMask_) == 0)
             return true;
 
         results_.push_back((RigidBody2D*) (fixture->GetBody()->GetUserData()));
