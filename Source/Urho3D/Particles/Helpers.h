@@ -69,6 +69,20 @@ void SelectByVariantType(VariantType variantType, Args... args)
     }
 }
 
+/// Interpolate values with the same result as Variant::Lerp.
+template <typename T> T LerpValues(const T& lhs, const T& rhs, float t)
+{
+    if constexpr (std::is_arithmetic_v<T> && !std::is_same_v<T, bool>)
+        return Urho3D::Lerp(lhs, rhs, t);
+    else if constexpr (std::is_same_v<T, Quaternion>)
+        return lhs.Slerp(rhs, t);
+    else if constexpr (std::is_same_v<T, Vector2> || std::is_same_v<T, Vector3> || std::is_same_v<T, Vector4>
+        || std::is_same_v<T, Color>)
+        return lhs.Lerp(rhs, t);
+    else
+        return Variant(lhs).Lerp(Variant(rhs), t).template Get<T>();
+}
+
 } // namespace ParticleGraphNodes
 
 template <typename Value0> struct SpanVariantTuple<Value0>

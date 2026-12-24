@@ -1216,3 +1216,51 @@ TEST_CASE("Particle layer limits the duration from a file")
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
     CHECK(LoadEffect(context, "", "", "", "duration=\"0\"")->GetLayer(0)->GetDuration() > 0.0f);
 }
+
+TEST_CASE("Curve node gives the same values as its curve")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto interpolation =
+        GENERATE(KeyFrameInterpolation::None, KeyFrameInterpolation::Linear, KeyFrameInterpolation::TensionSpline);
+    const bool isLooped = GENERATE(false, true);
+    const auto testCurve = [&](auto first, auto second, auto third)
+    {
+        using T = decltype(first);
+        VariantCurve curve;
+        curve.interpolation_ = interpolation;
+        curve.AddKeyFrame({0.2f, first});
+        curve.AddKeyFrame({0.5f, second});
+        curve.AddKeyFrame({0.9f, third});
+        curve.Commit();
+
+        const auto effect = LoadEffect(context, "", "", GetAttributeNode(1, "t", "Float"));
+        auto& graph = effect->GetLayer(0)->GetUpdateGraph();
+        auto node = MakeShared<ParticleGraphNodes::Curve>(context);
+        node->SetCurve(curve);
+        node->SetLooped(isLooped);
+        node->SetPinSource(0, 0);
+        const unsigned nodeIndex = graph.Add(node);
+        auto set = MakeShared<ParticleGraphNodes::SetAttribute>(context);
+        set->SetAttributeName("out");
+        set->SetAttributeType(GetVariantType<T>());
+        set->SetPinSource(1, nodeIndex, 1);
+        graph.Add(set);
+        effect->GetLayer(0)->Invalidate();
+
+        const auto scene = MakeShared<Scene>(context);
+        auto layer = CreateEmitter(scene, effect)->GetLayer(0);
+        layer->EmitNewParticles(12);
+        for (unsigned i = 0; i < 12; ++i)
+            layer->GetAttributeValues<float>(0)[i] = 0.1f * i;
+        layer->Update(0.1f, false);
+        REQUIRE(layer->GetNumActiveParticles() == 12);
+        for (unsigned i = 0; i < 12; ++i)
+            CHECK(Variant(layer->GetAttributeValues<T>(1)[i]) == node->Sample(0.1f * i));
+    };
+    testCurve(1.0f, 5.0f, 2.0f);
+    testCurve(Vector3::ZERO, Vector3::ONE, Vector3::UP);
+    testCurve(Color::RED, Color::GREEN, Color::BLUE);
+    testCurve(Quaternion::IDENTITY, Quaternion(90.0f, Vector3::UP), Quaternion(90.0f, Vector3::RIGHT));
+    testCurve(IntVector2(0, 1), IntVector2(10, 20), IntVector2(5, 5));
+}

@@ -8,6 +8,8 @@
 #include "Urho3D/Particles/ParticleGraphNodeInstance.h"
 #include "Urho3D/Graphics/AnimationTrack.h"
 
+#include <EASTL/fixed_vector.h>
+
 namespace Urho3D
 {
 class ParticleGraphSystem;
@@ -32,6 +34,27 @@ public:
             const UpdateContext& context, unsigned numParticles, const SparseSpan<float>& t, const SparseSpan<Out>& out)
         {
             auto* node = GetNodeInstace();
+            const VariantCurve& curve = node->GetCurve();
+            const bool isLinear = curve.interpolation_ == KeyFrameInterpolation::Linear;
+            if (curve.GetType() == GetVariantType<Out>() && (isLinear || curve.interpolation_ == KeyFrameInterpolation::None))
+            {
+                ea::fixed_vector<Out, 16> values;
+                for (const VariantCurvePoint& keyFrame : curve.keyFrames_)
+                    values.push_back(keyFrame.value_.template Get<Out>());
+
+                unsigned frameIndex{};
+                unsigned nextFrameIndex{};
+                float blendFactor{};
+                for (unsigned i = 0; i < numParticles; ++i)
+                {
+                    curve.GetKeyFrames(t[i], node->GetDuration(), node->IsLooped(), frameIndex, nextFrameIndex, blendFactor);
+                    out[i] = isLinear && blendFactor >= M_EPSILON
+                        ? LerpValues(values[frameIndex], values[nextFrameIndex], blendFactor)
+                        : values[frameIndex];
+                }
+                return;
+            }
+
             for (unsigned i = 0; i < numParticles; ++i)
             {
                 out[i] = node->Sample(t[i]).template Get<ea::remove_reference_t<decltype(out[0])>>();

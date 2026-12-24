@@ -24,6 +24,14 @@ struct Generate
     void operator()(const UpdateContext& context, const ParticleGraphPin& pin0, const Variant& min, const Variant& max)
     {
         auto span = context.GetSpan<T>(pin0.GetMemoryReference());
+        if (min.GetType() == GetVariantType<T>())
+        {
+            const T minValue = min.Get<T>();
+            const T maxValue = max.Get<T>();
+            for (unsigned i = 0; i < context.indices_.size(); ++i)
+                span[i] = LerpValues(minValue, maxValue, Urho3D::Random());
+            return;
+        }
         for (unsigned i = 0; i < context.indices_.size(); ++i)
         {
             span[i] = min.Lerp(max, Urho3D::Random()).Get<T>();
