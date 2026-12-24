@@ -66,3 +66,25 @@ TEST_CASE("AnimatedSprite2D plays an animation of the second entity")
 
     CHECK(sprite->GetSourceBatches()[0].vertices_.size() == 4);
 }
+
+TEST_CASE("Change of the animation set drops the old entity and vertices")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const ea::string ref = "<object_ref id='0' timeline='0' key='0'/>";
+    auto first = MakeShared<AnimationSet2D>(context);
+    REQUIRE(LoadScml(first, Entity(0, "a", "idle", ref.c_str())));
+    auto second = MakeShared<AnimationSet2D>(context);
+    REQUIRE(LoadScml(second, Entity(0, "b", "idle", ref.c_str())));
+
+    auto scene = MakeShared<Scene>(context);
+    auto sprite = scene->CreateChild()->CreateComponent<AnimatedSprite2D>();
+    sprite->SetAnimationSet(first);
+    sprite->SetAnimation("idle");
+    sprite->SetAnimationSet(second);
+    CHECK(sprite->GetEntity() == "b");
+
+    sprite->SetAnimation("idle");
+    CHECK(sprite->GetSourceBatches()[0].vertices_.size() == 4);
+    sprite->SetAnimationSet(nullptr);
+    CHECK(sprite->GetSourceBatches()[0].vertices_.empty());
+}

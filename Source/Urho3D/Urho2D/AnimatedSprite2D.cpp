@@ -81,6 +81,14 @@ void AnimatedSprite2D::OnSetEnabled()
     }
 }
 
+// Return whether the set has a Spriter entity with this name.
+static bool HasEntity(const AnimationSet2D* animationSet, const ea::string& name)
+{
+    const Spriter::SpriterData* data = animationSet ? animationSet->GetSpriterData() : nullptr;
+    return data && ea::any_of(data->entities_.begin(), data->entities_.end(),
+        [&](const Spriter::Entity* entity) { return entity->name_ == name; });
+}
+
 void AnimatedSprite2D::SetAnimationSet(AnimationSet2D* animationSet)
 {
     if (animationSet == animationSet_)
@@ -89,7 +97,12 @@ void AnimatedSprite2D::SetAnimationSet(AnimationSet2D* animationSet)
     Dispose();
 
     if (animationSet_)
+    {
         UnsubscribeFromEvents(animationSet_);
+        // Do not clear on the first assignment, a saved scene sets the entity before the set.
+        if (!HasEntity(animationSet, entity_))
+            entity_.clear();
+    }
 
     animationSet_ = animationSet;
     if (!animationSet_)
