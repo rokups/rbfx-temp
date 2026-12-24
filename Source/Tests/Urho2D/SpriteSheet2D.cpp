@@ -111,3 +111,18 @@ TEST_CASE("Load plist SpriteSheet2D")
     buffer.SetName("Urho2D/Test.plist");
     CHECK_FALSE(MakeShared<SpriteSheet2D>(context)->Load(buffer));
 }
+
+TEST_CASE("Trim of one side of a plist sprite moves the hot spot")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    // 10 pixels are trimmed on the left side only.
+    auto left = LoadPList(context, "{{10,0},{40,20}}", "{50,20}");
+    REQUIRE(left);
+    CHECK(left->GetSprite("frame")->GetHotSpot().Equals(Vector2(0.375f, 0.5f)));
+
+    // 10 pixels are trimmed on the right side only.
+    auto right = LoadPList(context, "{{0,0},{40,20}}", "{50,20}");
+    REQUIRE(right);
+    CHECK(right->GetSprite("frame")->GetHotSpot().Equals(Vector2(0.625f, 0.5f)));
+}

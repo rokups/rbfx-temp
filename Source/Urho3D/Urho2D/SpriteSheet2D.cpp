@@ -252,13 +252,16 @@ bool SpriteSheet2D::EndLoadFromPListFile()
         }
 
         IntRect sourceColorRect = sourceColorRectIt->second.GetIntRect();
-        if (sourceColorRect.left_ != 0 && sourceColorRect.top_ != 0)
+        // A trim of the right or bottom side only does not move the left top corner.
+        auto sourceSizeIt = frameInfo.find("sourceSize");
+        const bool hasSourceSize = sourceSizeIt != frameInfo.end();
+        if (sourceColorRect.left_ != 0 || sourceColorRect.top_ != 0
+            || (hasSourceSize && sourceSizeIt->second.GetIntVector2() != rectangle.Size()))
         {
             offset.x_ = -sourceColorRect.left_;
             offset.y_ = -sourceColorRect.top_;
 
-            auto sourceSizeIt = frameInfo.find("sourceSize");
-            if (sourceSizeIt == frameInfo.end())
+            if (!hasSourceSize)
             {
                 URHO3D_LOGERROR("Sprite is missing sourceSizeIt section");
                 continue;
