@@ -415,9 +415,9 @@ bool ControllerAxisMapping::OverlapsWith(const ControllerAxisMapping& mapping) c
 
 float ControllerAxisMapping::Translate(float pos, float deadZone) const
 {
-    if (Equals(pos, pressed_))
-        return 1.0f;
     const bool positive = pressed_ >= neutral_;
+    if (Equals(pos, pressed_) || (positive ? pos > pressed_ : pos < pressed_))
+        return 1.0f;
     const auto neutral = positive ? Min(neutral_ + deadZone, pressed_) : Max(neutral_ - deadZone, pressed_);
     const auto min = Min(neutral, pressed_);
     const auto max = Max(neutral, pressed_);

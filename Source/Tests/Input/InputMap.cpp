@@ -120,7 +120,7 @@ TEST_CASE("ControllerAxisMapping Translate")
         CHECK(Equals(testRange.Translate(0.2, 0.1f), 0.0f));
         CHECK(Equals(testRange.Translate(0.7, 0.1f), 0.5f));
         CHECK(Equals(testRange.Translate(1.2, 0.1f), 1.0f));
-        CHECK(Equals(testRange.Translate(1.3, 0.1f), 0.0f));
+        CHECK(Equals(testRange.Translate(1.3, 0.1f), 1.0f));
     }
     {
         Detail::ControllerAxisMapping testRange(0, -0.1f, -1.2f);
@@ -129,7 +129,7 @@ TEST_CASE("ControllerAxisMapping Translate")
         CHECK(Equals(testRange.Translate(-0.2, 0.1f), 0.0f));
         CHECK(Equals(testRange.Translate(-0.7, 0.1f), 0.5f));
         CHECK(Equals(testRange.Translate(-1.2, 0.1f), 1.0f));
-        CHECK(Equals(testRange.Translate(-1.3, 0.1f), 0.0f));
+        CHECK(Equals(testRange.Translate(-1.3, 0.1f), 1.0f));
     }
 }
 
