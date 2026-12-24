@@ -169,6 +169,8 @@ bool ParticleGraphNode::LoadPins(ParticleGraphReader& reader, GraphNode& node)
                 return false;
             }
             auto localIndex = reader.ReadNode(source.GetNode()->GetID());
+            if (localIndex == ParticleGraph::INVALID_NODE_INDEX)
+                return false;
             const unsigned pinIndex = reader.GetInputPinIndex(localIndex, source.GetPin()->GetName());
             pin->SetSource(localIndex, pinIndex);
         }

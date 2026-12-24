@@ -1183,3 +1183,14 @@ TEST_CASE("Particle layer uses the same pin memory after a second commit")
     REQUIRE(layer->Commit());
     CHECK(getPinIndex() == pinIndex);
 }
+
+TEST_CASE("Particle graph with a loop does not load")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto graph = MakeShared<Graph>(context);
+    auto first = graph->Create("TimeStepScale")->WithOutput("out");
+    auto second = graph->Create("TimeStepScale")->WithInput("x", first->GetOutput("out"), VAR_FLOAT)->WithOutput("out");
+    first->WithInput("x", second->GetOutput("out"), VAR_FLOAT);
+    CHECK_FALSE(MakeShared<ParticleGraph>(context)->LoadGraph(*graph));
+}
