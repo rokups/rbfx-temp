@@ -856,7 +856,6 @@ void UI::Initialize()
     URHO3D_PROFILE("InitUI");
 
     graphics_ = graphics;
-    renderer_ = GetSubsystem<Renderer>();
 
     // Set initial root element size
     ResizeRootElement();
@@ -1238,12 +1237,6 @@ void UI::GetCursorPositionAndVisible(IntVector2& pos, bool& visible)
             pos = SystemToRootPosition(input->GetMousePosition());
         }
     }
-}
-
-void UI::SetCursorShape(CursorShape shape)
-{
-    if (cursor_)
-        cursor_->SetShape(shape);
 }
 
 void UI::ReleaseFontFaces()
@@ -2067,33 +2060,6 @@ void UI::ProcessDragCancel()
         else
             ++i;
     }
-}
-
-IntVector2 UI::SumTouchPositions(UI::DragData* dragData, const IntVector2& oldSendPos)
-{
-    IntVector2 sendPos = oldSendPos;
-    if (usingTouchInput_)
-    {
-        MouseButtonFlags buttons = dragData->dragButtons;
-        dragData->sumPos = IntVector2::ZERO;
-        auto* input = GetSubsystem<Input>();
-        for (unsigned i = 0; (1u << i) <= (unsigned)buttons; i++)
-        {
-            auto mouseButton = static_cast<MouseButton>(1u << i); // NOLINT(misc-misplaced-widening-cast)
-            if (buttons & mouseButton)
-            {
-                TouchState* ts = input->GetTouch((unsigned)i);
-                if (!ts)
-                    break;
-                IntVector2 pos = ts->position_;
-                pos = ConvertSystemToUI(pos);
-                dragData->sumPos += pos;
-            }
-        }
-        sendPos.x_ = dragData->sumPos.x_ / dragData->numDragButtons;
-        sendPos.y_ = dragData->sumPos.y_ / dragData->numDragButtons;
-    }
-    return sendPos;
 }
 
 void UI::ResizeRootElement()

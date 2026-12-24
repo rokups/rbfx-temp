@@ -302,8 +302,6 @@ private:
     void GetCursorPositionAndVisible(IntVector2& pos, bool& visible);
     /// Convert a system position to a UI position of the root element. A 3D UI does a ray cast here.
     IntVector2 SystemToRootPosition(const IntVector2& systemPos) const;
-    /// Set active cursor's shape.
-    void SetCursorShape(CursorShape shape);
     /// Force release of font faces when global font properties change.
     void ReleaseFontFaces();
     /// Handle button or touch hover.
@@ -363,21 +361,15 @@ private:
     ea::unordered_map<WeakPtr<UIElement>, DragData*>::iterator DragElementErase(ea::unordered_map<WeakPtr<UIElement>, DragData*>::iterator i);
     /// Handle clean up on a drag cancel.
     void ProcessDragCancel();
-    /// Sum touch positions and return the begin position ready to send.
-    IntVector2 SumTouchPositions(UI::DragData* dragData, const IntVector2& oldSendPos);
     /// Resize root element to effective size.
     void ResizeRootElement();
     /// Return effective size of the root element, according to UI scale and resolution / custom size.
     IntVector2 GetEffectiveRootElementSize(bool applyScale = true) const;
-    /// Return true when subsystem should not process any mouse/keyboard input.
-    bool IsHandlingInput() const;
     /// Return material corresponding to UIBatch.
     Material* GetBatchMaterial(const UIBatch& batch) const;
 
     /// Graphics subsystem.
     WeakPtr<Graphics> graphics_;
-    /// Renderer subsystem.
-    WeakPtr<Renderer> renderer_;
     /// UI root element.
     SharedPtr<UIElement> rootElement_;
     /// UI root modal element.
