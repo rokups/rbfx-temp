@@ -161,23 +161,14 @@ void ActionManager::CompleteAllActions()
 
 void ActionManager::CancelAllActions()
 {
-    if (targets_.empty())
-        return;
+    // An action callback can call this function while Update() uses tmpKeysArray_.
+    ea::vector<Object*> targets;
+    targets.reserve(targets_.size());
+    for (const auto& item : targets_)
+        targets.push_back(item.first);
 
-    auto count = targets_.size();
-
-    tmpKeysArray_.clear();
-    tmpKeysArray_.reserve(targets_.size() * 2);
-
-    for (auto target : targets_)
-    {
-        tmpKeysArray_.push_back(target.first);
-    }
-
-    for (auto target : tmpKeysArray_)
-    {
+    for (Object* target : targets)
         CancelAllActionsFromTarget(target);
-    }
 }
 
 ea::vector<SharedPtr<ActionState>> ActionManager::DetachActionStates(Object* target, bool complete)
@@ -392,9 +383,10 @@ void ActionManager::Update(float dt)
             }
         }
 
+        // The callbacks can add targets, so the iterator can be invalid here.
         // only delete currentTarget if no actions were scheduled during the cycle (issue #481)
         if (currentTargetSalvaged_ && element.ActionStates.empty())
-            targets_.erase(elementlt);
+            targets_.erase(tmpKeysArray_[i]);
     }
 
     currentTarget_ = nullptr;

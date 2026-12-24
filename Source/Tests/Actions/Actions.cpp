@@ -1091,3 +1091,54 @@ TEST_CASE("AttributeBlink count is serialized")
     REQUIRE(oldAction);
     CHECK(oldAction->GetNumOfBlinks() == 1);
 }
+
+TEST_CASE("Callbacks can change the actions during the update")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto callback = MakeShared<ActionCallback>(context);
+    ea::vector<SharedPtr<Node>> nodes;
+    for (int i = 0; i < 10; ++i)
+        nodes.push_back(MakeShared<Node>(context));
+
+    SECTION("Cancel the target and add many targets")
+    {
+        callback->function_ = [&](Object* target)
+        {
+            actionManager->CancelAllActionsFromTarget(target);
+            for (int i = 0; i < 1000; ++i)
+            {
+                nodes.push_back(MakeShared<Node>(context));
+                actionManager->AddAction(ActionBuilder(context).DelayTime(1.0f).Build(), nodes.back());
+            }
+        };
+        for (int i = 0; i < 10; ++i)
+            actionManager->AddAction(callback->MakeAction(), nodes[i]);
+        actionManager->Update(0.1f);
+        CHECK(callback->calls_ == 10);
+        for (int i = 0; i < 10; ++i)
+            CHECK(actionManager->GetNumActions(nodes[i]) == 0);
+        CHECK(actionManager->GetNumActions(nodes.back()) == 1);
+    }
+
+    SECTION("Cancel all actions")
+    {
+        callback->function_ = [&](Object* target) { actionManager->CancelAllActions(); };
+        for (const auto& node : nodes)
+            actionManager->AddAction(callback->MakeAction(), node);
+        actionManager->Update(0.1f);
+        CHECK(callback->calls_ == 1);
+        for (const auto& node : nodes)
+            CHECK(actionManager->GetNumActions(node) == 0);
+    }
+
+    SECTION("Release all targets")
+    {
+        callback->function_ = [&](Object* target) { nodes.clear(); };
+        for (const auto& node : nodes)
+            actionManager->AddAction(callback->MakeAction(), node);
+        actionManager->Update(0.1f);
+        CHECK(callback->calls_ == 1);
+        actionManager->Update(0.1f);
+    }
+}
