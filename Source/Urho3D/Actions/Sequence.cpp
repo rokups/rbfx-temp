@@ -152,8 +152,8 @@ float Sequence::GetDuration() const { return actions_[0]->GetDuration() + action
 SharedPtr<FiniteTimeAction> Sequence::Reverse() const
 {
     auto result = MakeShared<Sequence>(context_);
-    result->SetFirstAction(GetSecondAction());
-    result->SetSecondAction(GetFirstAction());
+    result->SetFirstAction(GetSecondAction()->Reverse());
+    result->SetSecondAction(GetFirstAction()->Reverse());
     return result;
 }
 

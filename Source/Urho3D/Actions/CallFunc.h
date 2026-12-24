@@ -84,6 +84,9 @@ public:
     /// Set call handler
     void SetCallHandler(ActionCallHandler* handler);
 
+    /// Create reversed action. It calls the same function.
+    SharedPtr<FiniteTimeAction> Reverse() const override;
+
 protected:
     /// Create new action state from the action.
     SharedPtr<ActionState> StartAction(Object* target) override;
@@ -108,6 +111,9 @@ public:
     const StringVariantMap& GetEventData() const { return eventData_; }
     /// Set event args.
     void SetEventData(const StringVariantMap& eventArgs) { eventData_ = eventArgs; }
+
+    /// Create reversed action. It sends the same event.
+    SharedPtr<FiniteTimeAction> Reverse() const override;
 
     /// Serialize content from/to archive. May throw ArchiveException.
     void SerializeInBlock(Archive& archive) override;

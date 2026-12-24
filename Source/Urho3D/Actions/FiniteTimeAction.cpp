@@ -75,6 +75,7 @@ NoAction::NoAction(Context* context, FiniteTimeAction* reversed)
     : FiniteTimeAction(context)
     , reversed_(reversed)
 {
+    SetDuration(reversed->GetDuration());
 }
 
 /// Destruct.

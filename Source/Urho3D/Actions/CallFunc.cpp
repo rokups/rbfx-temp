@@ -50,6 +50,14 @@ CallFunc::CallFunc(Context* context)
 /// Set call handler
 void CallFunc::SetCallHandler(ActionCallHandler* handler) { actionCallHandler_ = handler; }
 
+/// Create reversed action.
+SharedPtr<FiniteTimeAction> CallFunc::Reverse() const
+{
+    auto result = MakeShared<CallFunc>(context_);
+    result->SetCallHandler(actionCallHandler_);
+    return result;
+}
+
 /// Create new action state from the action.
 SharedPtr<ActionState> CallFunc::StartAction(Object* target) { return MakeShared<CallFuncState>(this, target); }
 
@@ -84,6 +92,15 @@ public:
 SendEvent::SendEvent(Context* context)
     : BaseClassName(context)
 {
+}
+
+/// Create reversed action.
+SharedPtr<FiniteTimeAction> SendEvent::Reverse() const
+{
+    auto result = MakeShared<SendEvent>(context_);
+    result->SetEventType(eventType_);
+    result->SetEventData(eventData_);
+    return result;
 }
 
 /// Serialize content from/to archive. May throw ArchiveException.

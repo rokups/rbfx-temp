@@ -980,3 +980,50 @@ TEST_CASE("RepeatForever keeps the time between cycles")
         actionManager->Update(1.0f);
     CHECK(callback->calls_ == 10);
 }
+
+TEST_CASE("Reversed Sequence goes back on the same path")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto node = MakeShared<Node>(context);
+
+    const auto sequence =
+        ActionBuilder(context).MoveBy(1.0f, Vector3(10, 0, 0)).DelayTime(2.0f).MoveBy(3.0f, Vector3(0, 30, 0)).Build();
+    ActionBuilder(context).Then(sequence).Then(sequence->Reverse()).Run(actionManager, node);
+    CHECK(Equals(sequence->Reverse()->GetDuration(), 6.0f));
+
+    ea::vector<Vector3> positions;
+    for (int i = 0; i <= 24; ++i)
+    {
+        actionManager->Update(0.5f);
+        positions.push_back(node->GetPosition());
+    }
+    CHECK(positions[12].Equals(Vector3(10, 30, 0), 0.001f));
+    for (int i = 0; i <= 12; ++i)
+        CHECK(positions[i].Equals(positions[24 - i], 0.001f));
+}
+
+TEST_CASE("Reversed Sequence runs CallFunc and SendEvent")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto node = MakeShared<Node>(context);
+    const auto receiver = MakeShared<CallReceiver>(context);
+    ea::string arg;
+    receiver->SubscribeToEvent(node, "Event", [&](VariantMap& args) { arg = args["A"].GetString(); });
+
+    StringVariantMap data;
+    data["A"] = "B";
+    const auto sequence = ActionBuilder(context)
+                              .MoveBy(1.0f, Vector3(10, 0, 0))
+                              .CallFunc<CallReceiver>(receiver, &CallReceiver::Handle)
+                              .SendEvent("Event", data)
+                              .Build();
+    actionManager->AddAction(sequence->Reverse(), node);
+    actionManager->Update(0.0f);
+    actionManager->Update(2.0f);
+
+    CHECK(receiver->target_ == node);
+    CHECK(arg == "B");
+    CHECK(node->GetPosition().Equals(Vector3(-10, 0, 0)));
+}
