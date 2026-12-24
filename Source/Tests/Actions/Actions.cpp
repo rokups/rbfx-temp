@@ -6,6 +6,7 @@
 
 #include <Urho3D/Actions/ActionSet.h>
 #include <Urho3D/Actions/ActionBuilder.h>
+#include <Urho3D/Actions/ActionState.h>
 #include <Urho3D/Actions/Attribute.h>
 #include <Urho3D/Actions/ShaderParameter.h>
 #include <Urho3D/Math/EaseMath.h>
@@ -1292,4 +1293,26 @@ TEST_CASE("CallFunc skips a dead receiver")
     ActionBuilder(context).CallFunc(handler).Run(actionManager, node);
     actionManager->Update(0.0f);
     CHECK(calls == 2);
+}
+
+TEST_CASE("Empty action ends and does not leak")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto actionManager = MakeShared<ActionManager>(context, false);
+    const WeakPtr<Actions::FiniteTimeAction> emptyAction{actionManager->GetEmptyAction()};
+    const auto node = MakeShared<Node>(context);
+    const auto otherNode = MakeShared<Node>(context);
+
+    auto* state = actionManager->AddAction(emptyAction, node);
+    CHECK(state->GetOriginalTarget() == node);
+    actionManager->AddAction(emptyAction, otherNode);
+    actionManager->Update(0.1f);
+    CHECK(actionManager->GetNumActions(node) == 0);
+    CHECK(actionManager->GetNumActions(otherNode) == 0);
+
+    actionManager->CancelAction(actionManager->AddAction(emptyAction, node));
+    CHECK(actionManager->GetNumActions(node) == 0);
+
+    actionManager = nullptr;
+    CHECK(emptyAction.Expired());
 }

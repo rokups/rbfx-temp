@@ -48,7 +48,6 @@ public:
     EmptyAction(Context* context)
         : FiniteTimeAction(context)
     {
-        state_ = MakeShared<EmptyState>(this, nullptr);
     }
 
     /// Get action duration.
@@ -63,9 +62,7 @@ public:
 
 protected:
     /// Create new action state from the action.
-    SharedPtr<ActionState> StartAction(Object* target) override { return state_; }
-
-    SharedPtr<EmptyState> state_;
+    SharedPtr<ActionState> StartAction(Object* target) override { return MakeShared<EmptyState>(this, target); }
 };
 } // namespace
 
