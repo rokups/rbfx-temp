@@ -303,7 +303,14 @@ void Hello3DUI::Update(float timeStep)
     if (input->GetMouseButtonPress(MOUSEB_LEFT))
         current_ = GetSubsystem<UI>()->GetElementAt(input->GetMousePosition());
 
-    if (input->GetKeyPress(KEY_TAB))
+    // Keep the keys for the text field while the user types
+    const UIElement* focusElement = GetSubsystem<UI>()->GetFocusElement();
+    const bool isEditableFocused = focusElement && focusElement->IsEditable();
+    // Tab moves the focus out of the text field before this update
+    const bool isTyping = isEditableFocused || wasTyping_;
+    wasTyping_ = isEditableFocused;
+
+    if (!isTyping && input->GetKeyPress(KEY_TAB))
     {
         renderOnCube_ = !renderOnCube_;
         // Toggle between rendering on screen or to texture.
@@ -319,7 +326,7 @@ void Hello3DUI::Update(float timeStep)
         }
     }
 
-    if (input->GetKeyPress(KEY_SPACE))
+    if (!isTyping && input->GetKeyPress(KEY_SPACE))
         animateCube_ = !animateCube_;
 
     if (input->GetKeyPress(KEY_F2))

@@ -79,6 +79,8 @@ private:
     bool renderOnCube_;
     /// Draw debug information of last clicked element.
     bool drawDebug_;
+    /// Whether a text field had the focus in the previous update.
+    bool wasTyping_{};
     /// Last clicked UI element.
     WeakPtr<UIElement> current_;
 };
