@@ -300,7 +300,7 @@ public:
 #else
         platformSink_ = std::make_shared<spdlog::sinks::ansicolor_stdout_sink_mt>();
 #endif
-#else   // Non-desktop platforms like WEB/UWP.
+#else   // Non-desktop platforms like WEB.
         platformSink_ = std::make_shared<spdlog::sinks::stdout_sink_mt>();
 #endif
         distributorSink_->add_sink(platformSink_);
@@ -328,7 +328,7 @@ public:
 #else
     std::shared_ptr<spdlog::sinks::ansicolor_stdout_sink_mt> platformSink_;
 #endif
-#else   // Non-desktop platforms like WEB/UWP.
+#else   // Non-desktop platforms like WEB.
     std::shared_ptr<spdlog::sinks::stdout_sink_mt> platformSink_;
 #endif  // defined(IOS) || defined(TVOS)
 

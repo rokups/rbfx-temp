@@ -101,8 +101,6 @@
     #define URHO3D_PLATFORM_TVOS 1
 #elif defined(__APPLE__)
     #define URHO3D_PLATFORM_MACOS 1
-#elif UWP
-    #define URHO3D_PLATFORM_UNIVERSAL_WINDOWS 1
 #elif defined(_WIN32)
     #define URHO3D_PLATFORM_WINDOWS 1
 #elif defined(RPI)

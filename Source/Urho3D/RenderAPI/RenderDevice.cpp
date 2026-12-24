@@ -62,10 +62,6 @@
     #include <SDL_metal.h>
 #endif
 
-#if URHO3D_PLATFORM_UNIVERSAL_WINDOWS
-    #include <windows.ui.core.h>
-#endif
-
 #ifdef None
     #undef None
 #endif
@@ -178,13 +174,6 @@ void ValidateWindowSettings(WindowSettings& settings)
             settings.mode_ = WindowMode::Borderless;
     }
 
-    // UWP doesn't support borderless windows
-    if (platform == PlatformId::UniversalWindowsPlatform)
-    {
-        if (settings.mode_ == WindowMode::Borderless)
-            settings.mode_ = WindowMode::Fullscreen;
-    }
-
     // Ensure that monitor index is valid
     const int numMonitors = SDL_GetNumVideoDisplays();
     if (settings.monitor_ >= numMonitors || settings.monitor_ < 0)
@@ -293,14 +282,6 @@ ea::shared_ptr<SDL_Window> CreateEmptyWindow(
         throw RuntimeException("Could not create window: {}", SDL_GetError());
 
     SetWindowFullscreen(window, settings);
-
-    // Window size is off on UWP if it was created with the same size as on previous run.
-    // Tweak it a bit to force the correct size.
-    if (GetPlatform() == PlatformId::UniversalWindowsPlatform && settings.mode_ == WindowMode::Windowed)
-    {
-        SDL_SetWindowSize(window, settings.size_.x_ - 1, settings.size_.y_ + 1);
-        SDL_SetWindowSize(window, settings.size_.x_, settings.size_.y_);
-    }
 
     return ea::shared_ptr<SDL_Window>(window, SDL_DestroyWindow);
 }
@@ -414,8 +395,6 @@ Diligent::NativeWindow GetNativeWindow(SDL_Window* window, void* metalView)
 
 #if URHO3D_PLATFORM_WINDOWS
     result.hWnd = sysInfo.info.win.window;
-#elif URHO3D_PLATFORM_UNIVERSAL_WINDOWS
-    result.pCoreWindow = sysInfo.info.winrt.window;
 #elif URHO3D_PLATFORM_LINUX
     result.pDisplay = sysInfo.info.x11.display;
     result.WindowId = sysInfo.info.x11.window;
@@ -772,23 +751,6 @@ private:
     Diligent::SwapChainDesc swapChainDesc_;
 };
 
-#if URHO3D_PLATFORM_UNIVERSAL_WINDOWS
-IntVector2 CalculateSwapChainSize(SDL_Window* window)
-{
-    SDL_SysWMinfo sysInfo;
-    SDL_VERSION(&sysInfo.version);
-    SDL_GetWindowWMInfo(window, &sysInfo);
-
-    const auto displayInfo = Windows::Graphics::Display::DisplayInformation::GetForCurrentView();
-    const float dpiScale = displayInfo->LogicalDpi / 96.0f;
-
-    const auto coreWindow = reinterpret_cast<Windows::UI::Core::CoreWindow ^>(sysInfo.info.winrt.window);
-    const float width = coreWindow->Bounds.Width * dpiScale;
-    const float height = coreWindow->Bounds.Height * dpiScale;
-    return VectorCeilToInt(Vector2{width, height});
-}
-#endif
-
 } // namespace
 
 RenderDevice::RenderDevice(
@@ -908,11 +870,6 @@ void RenderDevice::InitializeDevice()
     Diligent::SwapChainDesc swapChainDesc{};
     swapChainDesc.ColorBufferFormat = colorFormats[isBGRA][windowSettings_.sRGB_];
     swapChainDesc.DepthBufferFormat = TextureFormat::TEX_FORMAT_UNKNOWN;
-#if URHO3D_PLATFORM_UNIVERSAL_WINDOWS
-    const IntVector2 swapChainSize = CalculateSwapChainSize(window_.get());
-    swapChainDesc.Width = swapChainSize.x_;
-    swapChainDesc.Height = swapChainSize.y_;
-#endif
 
     Diligent::FullScreenModeDesc fullscreenDesc{};
     fullscreenDesc.Fullscreen = windowSettings_.mode_ == WindowMode::Fullscreen;
@@ -1225,9 +1182,6 @@ void RenderDevice::UpdateSwapChainSize()
         const int width = rect.right - rect.left;
         const int height = rect.bottom - rect.top;
         swapChain_->Resize(width, height);
-    #elif URHO3D_PLATFORM_UNIVERSAL_WINDOWS
-        const IntVector2 swapChainSize = CalculateSwapChainSize(window_.get());
-        swapChain_->Resize(swapChainSize.x_, swapChainSize.y_);
     #else
         URHO3D_ASSERT(false, "Unsupported render backend");
     #endif
@@ -1264,10 +1218,7 @@ void RenderDevice::UpdateWindowSettings(const WindowSettings& settings)
 
         if (sizeChanged && oldSettings.mode_ == WindowMode::Windowed)
         {
-            if (GetPlatform() != PlatformId::UniversalWindowsPlatform)
-                SDL_SetWindowSize(window_.get(), oldSettings.size_.x_, oldSettings.size_.y_);
-            else
-                URHO3D_LOGWARNING("Window resize by application is not supported in UWP.");
+            SDL_SetWindowSize(window_.get(), oldSettings.size_.x_, oldSettings.size_.y_);
         }
         SetWindowFullscreen(window_.get(), oldSettings);
 

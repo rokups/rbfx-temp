@@ -1224,7 +1224,7 @@ void Engine::DefineParameters(CLI::App& commandLine, StringVariantMap& enginePar
 
     // Define --win32-console command line argument.
     // Actual argument handling is done at ParseArguments function from ProcessUtils.cpp.
-#if defined(_WIN32) && !defined(UWP)
+#if defined(_WIN32)
     CLI::callback_t showConsole = [](CLI::results_t res) { return true; };
     addFlagInternal("--win32-console", "Show console", showConsole);
 #endif

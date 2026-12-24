@@ -109,21 +109,13 @@ endif ()
 
 if (WIN32)
     if (NOT DEFINED URHO3D_WINVER)
-        if (UWP OR NOT URHO3D_GRAPHICS_NO_D3D12)
+        if (NOT URHO3D_GRAPHICS_NO_D3D12)
             set (URHO3D_WINVER 0x0A00)
         else ()
             set (URHO3D_WINVER 0x0601)
         endif ()
     endif ()
-    if (UWP)
-        ucm_add_flags(/ZW)
-    endif ()
     add_definitions(-DWINVER=${URHO3D_WINVER} -D_WIN32_WINNT=${URHO3D_WINVER} -D_WIN32_WINDOWS=${URHO3D_WINVER})
-endif ()
-
-if (UWP)
-    # archiving object file compiled with /ZW into a static library; note that when authoring Windows Runtime types it is not recommended to link with a static library that contains Windows Runtime metadata unless /WHOLEARCHIVE is specified to include everything from the static library
-    set(CMAKE_STATIC_LINKER_FLAGS /ignore:4264)
 endif ()
 
 if (NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND MACOS)

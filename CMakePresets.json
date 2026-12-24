@@ -293,45 +293,6 @@
         "DEPLOYMENT_TARGET": "12",
         "CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED": "NO"
       }
-    },
-    {
-      "name": "uwp-base",
-      "hidden": true,
-      "inherits": ["windows-base", "cmake-prefix-path-windows"],
-      "cacheVariables": {
-        "CMAKE_SYSTEM_NAME": "WindowsStore",
-        "CMAKE_SYSTEM_VERSION": "10.0"
-      }
-    },
-    {
-      "name": "uwp-msvc-x64-lib",
-      "inherits": ["uwp-base", "base-lib"],
-      "architecture": "x64"
-    },
-    {
-      "name": "uwp-msvc-x64-dll",
-      "inherits": ["uwp-base", "base-dll"],
-      "architecture": "x64"
-    },
-    {
-      "name": "uwp-msvc-arm-lib",
-      "inherits": ["uwp-base", "base-lib"],
-      "architecture": "ARM"
-    },
-    {
-      "name": "uwp-msvc-arm-dll",
-      "inherits": ["uwp-base", "base-dll"],
-      "architecture": "ARM"
-    },
-    {
-      "name": "uwp-msvc-arm64-lib",
-      "inherits": ["uwp-base", "base-lib"],
-      "architecture": "ARM64"
-    },
-    {
-      "name": "uwp-msvc-arm64-dll",
-      "inherits": ["uwp-base", "base-dll"],
-      "architecture": "ARM64"
     }
   ],
   "buildPresets": [
@@ -627,78 +588,6 @@
     {
       "name": "ios-clang-arm64-lib-release",
       "configurePreset": "ios-clang-arm64-lib",
-      "displayName": "release",
-      "inherits": "release-base"
-    },
-    {
-      "name": "uwp-msvc-x64-lib-debug",
-      "configurePreset": "uwp-msvc-x64-lib",
-      "displayName": "debug",
-      "inherits": "debug-base"
-    },
-    {
-      "name": "uwp-msvc-x64-lib-release",
-      "configurePreset": "uwp-msvc-x64-lib",
-      "displayName": "release",
-      "inherits": "release-base"
-    },
-    {
-      "name": "uwp-msvc-x64-dll-debug",
-      "configurePreset": "uwp-msvc-x64-dll",
-      "displayName": "debug",
-      "inherits": "debug-base"
-    },
-    {
-      "name": "uwp-msvc-x64-dll-release",
-      "configurePreset": "uwp-msvc-x64-dll",
-      "displayName": "release",
-      "inherits": "release-base"
-    },
-    {
-      "name": "uwp-msvc-arm-lib-debug",
-      "configurePreset": "uwp-msvc-arm-lib",
-      "displayName": "debug",
-      "inherits": "debug-base"
-    },
-    {
-      "name": "uwp-msvc-arm-lib-release",
-      "configurePreset": "uwp-msvc-arm-lib",
-      "displayName": "release",
-      "inherits": "release-base"
-    },
-    {
-      "name": "uwp-msvc-arm-dll-debug",
-      "configurePreset": "uwp-msvc-arm-dll",
-      "displayName": "debug",
-      "inherits": "debug-base"
-    },
-    {
-      "name": "uwp-msvc-arm-dll-release",
-      "configurePreset": "uwp-msvc-arm-dll",
-      "displayName": "release",
-      "inherits": "release-base"
-    },
-    {
-      "name": "uwp-msvc-arm64-lib-debug",
-      "configurePreset": "uwp-msvc-arm64-lib",
-      "displayName": "debug",
-      "inherits": "debug-base"
-    },
-    {
-      "name": "uwp-msvc-arm64-lib-release",
-      "configurePreset": "uwp-msvc-arm64-lib",
-      "displayName": "release",
-      "inherits": "release-base"
-    },
-    {
-      "name": "uwp-msvc-arm64-dll-debug",
-      "configurePreset": "uwp-msvc-arm64-dll",
-      "displayName": "debug",
-      "inherits": "debug-base"
-    },
-    {
-      "name": "uwp-msvc-arm64-dll-release",
-      "configurePreset": "uwp-msvc-arm64-dll",
       "displayName": "release",
       "inherits": "release-base"
     }

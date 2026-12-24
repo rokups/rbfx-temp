@@ -40,8 +40,6 @@ get_property(MULTI_CONFIG_PROJECT GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 # Set platform and compiler variables
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set (LINUX ON)
-elseif (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
-    set (UWP ON)
 elseif (APPLE AND NOT IOS)
     set (MACOS ON)
 endif ()
@@ -54,8 +52,7 @@ if (APPLE OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set (APPLE ON)
 endif ()
 
-# Even though UWP can run on desktop, we do not treat it as a desktop platform, because it behaves more like a mobile app.
-if ((WIN32 OR LINUX OR MACOS) AND NOT EMSCRIPTEN AND NOT MOBILE AND NOT UWP)
+if ((WIN32 OR LINUX OR MACOS) AND NOT EMSCRIPTEN AND NOT MOBILE)
     set (DESKTOP ON)
 endif ()
 
@@ -102,7 +99,7 @@ else ()
     set (URHO3D_PCH OFF)
 endif ()
 
-if (UWP OR (APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64"))
+if (APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
     set (URHO3D_SSE OFF)
 else ()
     set (URHO3D_SSE           SSE2 CACHE STRING "Enable SSE instructions")
@@ -160,7 +157,7 @@ option                (URHO3D_LOGGING            "Enable logging subsystem"     
 option                (URHO3D_NAVIGATION         "Navigation subsystem enabled"                          ${URHO3D_ENABLE_ALL})
 option                (URHO3D_NETWORK            "Networking subsystem enabled"                          ${URHO3D_ENABLE_ALL})
 option                (URHO3D_PHYSICS            "Physics subsystem enabled"                             ${URHO3D_ENABLE_ALL})
-cmake_dependent_option(URHO3D_PROFILING          "Profiler support enabled"                              ${URHO3D_ENABLE_ALL} "NOT EMSCRIPTEN;NOT MINGW;NOT UWP"     OFF)
+cmake_dependent_option(URHO3D_PROFILING          "Profiler support enabled"                              ${URHO3D_ENABLE_ALL} "NOT EMSCRIPTEN;NOT MINGW"     OFF)
 cmake_dependent_option(URHO3D_PROFILING_FALLBACK "Profiler uses low-precision timer"                     OFF                  "URHO3D_PROFILING"              OFF)
 cmake_dependent_option(URHO3D_PROFILING_SYSTRACE "Profiler systrace support enabled"                     OFF                  "URHO3D_PROFILING"              OFF)
 option                (URHO3D_SYSTEMUI           "Build SystemUI subsystem"                              ${URHO3D_ENABLE_ALL})
@@ -176,19 +173,19 @@ option                (URHO3D_SHADER_OPTIMIZER   "Enable shader optimization via
 # See https://developer.oculus.com/documentation/native/android/mobile-openxr/ for details.
 cmake_dependent_option(URHO3D_OCULUS_QUEST       "Enable experimental native build for Oculus Quest. See notes in UrhoOptions.cmake!" OFF "ANDROID" OFF)
 # TODO: Extend platform support.
-cmake_dependent_option(URHO3D_XR                 "Enable OpenXR support"                                 ${URHO3D_ENABLE_ALL} "WIN32 OR LINUX OR URHO3D_OCULUS_QUEST;NOT MINGW;NOT UWP" OFF)
+cmake_dependent_option(URHO3D_XR                 "Enable OpenXR support"                                 ${URHO3D_ENABLE_ALL} "WIN32 OR LINUX OR URHO3D_OCULUS_QUEST;NOT MINGW" OFF)
 
 # Features
 option                (URHO3D_SCRIPT_RUNTIME     "Enable hooks for an external script runtime (script object handles in RefCounted, script plugins)" OFF)
 option                (URHO3D_DEBUG_ASSERT       "Enable Urho3D assert macros"                           ${URHO3D_ENABLE_ALL}                                    )
-cmake_dependent_option(URHO3D_FILEWATCHER        "Watch filesystem for resource changes"                 ${URHO3D_ENABLE_ALL} "NOT EMSCRIPTEN;NOT UWP"        OFF)
+cmake_dependent_option(URHO3D_FILEWATCHER        "Watch filesystem for resource changes"                 ${URHO3D_ENABLE_ALL} "NOT EMSCRIPTEN"        OFF)
 option                (URHO3D_HASH_DEBUG         "Enable StringHash name debugging"                      ${URHO3D_ENABLE_ALL}                                    )
 option                (URHO3D_MONOLITHIC_HEADER  "Create Urho3DAll.h which includes all engine headers." OFF                                                     )
-cmake_dependent_option(URHO3D_MINIDUMPS          "Enable writing minidumps on crash"                     ${URHO3D_ENABLE_ALL} "MSVC;NOT UWP"                  OFF)
-cmake_dependent_option(URHO3D_PLUGINS            "Enable plugins"                                        ${URHO3D_ENABLE_ALL} "NOT UWP"               OFF)
+cmake_dependent_option(URHO3D_MINIDUMPS          "Enable writing minidumps on crash"                     ${URHO3D_ENABLE_ALL} "MSVC"                          OFF)
+option(URHO3D_PLUGINS            "Enable plugins"                                        ${URHO3D_ENABLE_ALL})
 option                (URHO3D_THREADING          "Enable multithreading"                                 ${URHO3D_ENABLE_ALL}                                    )
 option                (URHO3D_WEBP               "WebP support enabled"                                  ${URHO3D_ENABLE_ALL}                                    )
-cmake_dependent_option(URHO3D_TESTING            "Enable unit tests"                                     OFF                  "NOT EMSCRIPTEN;NOT MOBILE;NOT UWP"    OFF)
+cmake_dependent_option(URHO3D_TESTING            "Enable unit tests"                                     OFF                  "NOT EMSCRIPTEN;NOT MOBILE"    OFF)
 option                (URHO3D_PACKAGING          "Enable *.pak file creation"                            OFF                                                     )
 # Web
 cmake_dependent_option(EMSCRIPTEN_WASM           "Use wasm instead of asm.js"                            ON                   "EMSCRIPTEN"                           OFF)
@@ -206,7 +203,7 @@ rbfx_dependent_option(URHO3D_PLUGIN_LIST "List of plugins to be statically linke
 
 option(URHO3D_PLAYER                            "Build player application"                              ${URHO3D_ENABLE_ALL})
 cmake_dependent_option(URHO3D_EDITOR            "Build editor application"                              ${URHO3D_ENABLE_ALL} "DESKTOP"                       OFF)
-cmake_dependent_option(URHO3D_EXTRAS            "Build extra tools"                                     ${URHO3D_ENABLE_ALL} "NOT EMSCRIPTEN;NOT MOBILE;NOT UWP"    OFF)
+cmake_dependent_option(URHO3D_EXTRAS            "Build extra tools"                                     ${URHO3D_ENABLE_ALL} "NOT EMSCRIPTEN;NOT MOBILE"    OFF)
 cmake_dependent_option(URHO3D_TOOLS             "Tools enabled. Bool or a list of tool target names."   ${URHO3D_ENABLE_ALL} "DESKTOP"                       OFF)
 option(URHO3D_SAMPLES                           "Build samples"                                         OFF)
 cmake_dependent_option(URHO3D_MERGE_STATIC_LIBS "Merge third party dependency libs to Urho3D.a"         OFF "NOT BUILD_SHARED_LIBS"                          OFF)

@@ -5,7 +5,6 @@
 # Function to generate platform tag: <platform>-<architecture>-<runtime>
 # Supported platforms:
 #   - windows
-#   - uwp
 #   - linux
 #   - macos
 #   - ios
@@ -27,8 +26,6 @@
 # Example tags:
 #   - emscripten-wasm-lib
 #   - windows-x64-dll
-#   - uwp-arm64-dll
-#   - uwp-arm-lib
 #   - linux-x86-lib
 #   - android-arm64-lib
 #
@@ -78,11 +75,7 @@ function(rbfx_get_platform_tag OUT_TAG)
     else()
         # Target platform detection
         if(WIN32)
-            if("${CMAKE_SYSTEM_NAME}" STREQUAL "WindowsStore")
-                set(PLATFORM_NAME "uwp")
-            else()
-                set(PLATFORM_NAME "windows")
-            endif()
+            set(PLATFORM_NAME "windows")
         elseif(ANDROID)
             set(PLATFORM_NAME "android")
         elseif(EMSCRIPTEN)

@@ -185,7 +185,7 @@ std::future<ea::string> ReadFileAsync(FileDescriptor fileHandle, StopToken& stop
 
 int DoSystemCommand(const ea::string& commandLine, bool redirectToLog, Context* context)
 {
-#if defined(TVOS) || defined(IOS) || defined(UWP)
+#if defined(TVOS) || defined(IOS)
     return -1;
 #else
 #if !defined(__EMSCRIPTEN__)
@@ -258,7 +258,7 @@ int DoSystemRun(const ea::string& fileName, const ea::vector<ea::string>& argume
 {
     URHO3D_LOGDEBUG("Running system call:\n{} {}", fileName, ea::string::joined(arguments, " "));
 
-#if defined(TVOS) || defined(IOS) || (defined(__ANDROID__) && __ANDROID_API__ < 28) || defined(UWP)
+#if defined(TVOS) || defined(IOS) || (defined(__ANDROID__) && __ANDROID_API__ < 28)
     return -1;
 #else
     ea::string fixedFileName = GetNativePath(fileName);
@@ -686,9 +686,7 @@ bool FileSystem::SystemOpen(const ea::string& fileName, const ea::string& mode)
                 return false;
             }
         }
-#ifdef UWP
-        bool success = false;
-#elif defined(_WIN32)
+#ifdef _WIN32
         bool success = (size_t)ShellExecuteW(nullptr, !mode.empty() ? MultiByteToWide(mode).c_str() : nullptr,
             GetWideNativePath(fileName).c_str(), nullptr, nullptr, SW_SHOW) > 32;
 #else
@@ -754,9 +752,7 @@ bool FileSystem::Rename(const ea::string& srcFileName, const ea::string& destFil
         return false;
     }
 
-#ifdef UWP
-    return false;
-#elif defined(_WIN32)
+#ifdef _WIN32
     return MoveFileW(GetWideNativePath(srcFileName).c_str(), GetWideNativePath(destFileName).c_str()) != 0;
 #else
     return rename(GetNativePath(srcFileName).c_str(), GetNativePath(destFileName).c_str()) == 0;
@@ -911,7 +907,7 @@ bool FileSystem::DirExists(const ea::string& pathName) const
     }
 #endif
 
-#if defined(_WIN32) && !defined(UWP)
+#if defined(_WIN32)
     DWORD attributes = GetFileAttributesW(MultiByteToWide(fixedName).c_str());
     if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY))
         return false;
@@ -939,9 +935,7 @@ void FileSystem::ScanDir(
 
 ea::string FileSystem::GetProgramDir() const
 {
-#ifdef UWP
-    return AddTrailingSlash(WideToMultiByte(Windows::ApplicationModel::Package::Current->InstalledLocation->Path->Data()));
-#elif defined(__ANDROID__)
+#if defined(__ANDROID__)
     // This is an internal directory specifier pointing to the assets in the .apk
     // Files from this directory will be opened using special handling
     return APK;
@@ -982,9 +976,7 @@ ea::string FileSystem::GetProgramFileName() const
 
 ea::string FileSystem::GetUserDocumentsDir() const
 {
-#if defined(UWP)
-    return AddTrailingSlash(WideToMultiByte(Windows::Storage::ApplicationData::Current->LocalFolder->Path->Data()));
-#elif defined(__ANDROID__)
+#if defined(__ANDROID__)
     return AddTrailingSlash(SDL_Android_GetFilesDir());
 #elif defined(IOS) || defined(TVOS)
     return AddTrailingSlash(SDL_IOS_GetDocumentsDir());

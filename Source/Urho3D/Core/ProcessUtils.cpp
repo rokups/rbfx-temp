@@ -91,11 +91,6 @@ inline void SetFPUState(unsigned control)
 }
 #endif
 
-// A workaround for UWP headers bug.
-#if defined(UWP) && !defined(RpcStringFree)
-extern "C" RPCRTAPI RPC_STATUS RPC_ENTRY RpcStringFreeA(RPC_CSTR* String);
-#endif
-
 #include <SDL.h>
 
 #include "Urho3D/DebugNew.h"
@@ -157,7 +152,7 @@ void ErrorExit(const ea::string& message, int exitCode)
 
 void OpenConsoleWindow()
 {
-#if defined(_WIN32) && !defined(UWP)
+#if defined(_WIN32)
     if (consoleOpened)
         return;
 
@@ -173,7 +168,7 @@ void OpenConsoleWindow()
 void PrintUnicode(const ea::string& str, bool error)
 {
 #if !defined(__ANDROID__) && !defined(IOS) && !defined(TVOS)
-#if defined(_WIN32) && !defined(UWP)
+#if defined(_WIN32)
     // If the output stream has been redirected, use fprintf instead of WriteConsoleW,
     // though it means that proper Unicode output will not work
     FILE* out = error ? stderr : stdout;
@@ -266,7 +261,7 @@ const ea::vector<ea::string>& ParseArguments(const ea::string& cmdLine, bool ski
 
     // Special case for win32 console argument.
     // This should be initialized before logging, otherwise logs won't appear in the console.
-#if defined(_WIN32) && !defined(UWP)
+#if defined(_WIN32)
     auto it = ea::find(arguments.begin(), arguments.end(), "--win32-console");
     if (it != arguments.end())
     {
@@ -311,9 +306,7 @@ const ea::vector<ea::string>& GetArguments()
 ea::string GetConsoleInput()
 {
     ea::string ret;
-#if defined(UWP)
-    // ...
-#elif defined(_WIN32)
+#if defined(_WIN32)
     HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
     if (input == INVALID_HANDLE_VALUE || output == INVALID_HANDLE_VALUE)
@@ -388,8 +381,6 @@ PlatformId GetPlatform()
     return PlatformId::tvOS;
 #elif defined(__APPLE__)
     return PlatformId::MacOS;
-#elif UWP
-    return PlatformId::UniversalWindowsPlatform;
 #elif defined(_WIN32)
     return PlatformId::Windows;
 #elif defined(RPI)
@@ -546,7 +537,7 @@ ea::string GetLoginName()
     struct passwd *p = getpwuid(getuid());
     if (p != nullptr)
         return p->pw_name;
-#elif defined(_WIN32) && !defined(UWP)
+#elif defined(_WIN32)
     char name[UNLEN + 1];
     DWORD len = UNLEN + 1;
     if (GetUserName(name, &len))
@@ -578,7 +569,7 @@ ea::string GetHostName()
     char buffer[256];
     if (gethostname(buffer, 256) == 0)
         return buffer;
-#elif defined(_WIN32) && !defined(UWP)
+#elif defined(_WIN32)
     char buffer[MAX_COMPUTERNAME_LENGTH + 1];
     DWORD len = MAX_COMPUTERNAME_LENGTH + 1;
     if (GetComputerName(buffer, &len))
