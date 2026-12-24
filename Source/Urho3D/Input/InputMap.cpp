@@ -506,14 +506,17 @@ float ActionMapping::Evaluate(Input* input, UI* ui, float deadZone, int ignoreJo
             switch (key.scancode_)
             {
             case SCANCODE_CTRL:
+            case 1: // "Ctrl"
                 if (input->GetKeyDown(KEY_LCTRL) || input->GetKeyDown(KEY_RCTRL))
                     return 1.0f;
                 break;
             case SCANCODE_SHIFT:
+            case 2: // "Shift"
                 if (input->GetKeyDown(KEY_LSHIFT) || input->GetKeyDown(KEY_RSHIFT))
                     return 1.0f;
                 break;
             case SCANCODE_ALT:
+            case 3: // "Alt"
                 if (input->GetKeyDown(KEY_LALT) || input->GetKeyDown(KEY_RALT))
                     return 1.0f;
                 break;
