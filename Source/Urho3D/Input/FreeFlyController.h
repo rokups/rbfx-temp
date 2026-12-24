@@ -71,6 +71,7 @@ private:
 
     /// Subscribe/unsubscribe to update events based on current enabled state and update event mask.
     void UpdateEventSubscription();
+    void ReleaseMouse();
 
     /// Handle scene update event.
     void HandleUpdate(StringHash eventType, VariantMap& eventData);

@@ -50,7 +50,19 @@ void FreeFlyController::UpdateEventSubscription()
     {
         UnsubscribeFromEvent(E_UPDATE);
         subscribed_ = false;
+        ReleaseMouse();
     }
+}
+
+void FreeFlyController::ReleaseMouse()
+{
+    auto* input = GetSubsystem<Input>();
+    if (!isActive_ || !input)
+        return;
+
+    isActive_ = false;
+    input->SetMouseVisible(oldMouseVisible_);
+    input->SetMouseMode(oldMouseMode_);
 }
 
 void FreeFlyController::HandleMultitouch(StringHash /*eventType*/, VariantMap& eventData)
@@ -431,9 +443,7 @@ void FreeFlyController::Update(float timeStep)
         }
         else if (isActive_ && !input->GetMouseButtonDown(MOUSEB_RIGHT))
         {
-            isActive_ = false;
-            input->SetMouseVisible(oldMouseVisible_);
-            input->SetMouseMode(oldMouseMode_);
+            ReleaseMouse();
         }
 
         if (isActive_)
