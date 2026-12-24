@@ -154,7 +154,8 @@ void SoundSource::Seek(float seekTime)
     }
     else
     {
-        // Ogg format
+        // Ogg format. The audio thread decodes the same stream.
+        MutexLock lock(audio_->GetMutex());
         if (soundStream_->Seek((unsigned)(seekTime * soundStream_->GetFrequency())))
         {
             timePosition_ = seekTime;
