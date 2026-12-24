@@ -213,7 +213,7 @@ void Run(ea::vector<ea::string>& arguments)
             {
                 for (int x = 0; x < imageWidth; ++x)
                 {
-                    bool found = (image.GetPixelInt(x, y) & 0x000000ffu) != 0;
+                    bool found = (image.GetPixelInt(x, y) & 0xff000000u) != 0;
                     if (found) {
                         minX = Min(minX, x);
                         minY = Min(minY, y);
