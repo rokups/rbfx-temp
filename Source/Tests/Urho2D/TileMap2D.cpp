@@ -133,3 +133,13 @@ TEST_CASE("Flipped tile stays in its cell")
     CHECK(vertices[0].position_.Equals(Vector3::ZERO));
     CHECK(vertices[2].position_.Equals(Vector3(0.32f, 0.32f, 0.0f)));
 }
+
+TEST_CASE("Tile object without size has the size of its sprite")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto tmxFile = MakeShared<TmxFile2D>(context);
+    REQUIRE(LoadTmx(tmxFile, "<objectgroup name='objects'><object gid='1' x='0' y='32'/></objectgroup>"));
+
+    const auto group = static_cast<const TmxObjectGroup2D*>(tmxFile->GetLayer(0));
+    CHECK(group->GetObject(0)->GetSize().Equals(Vector2(0.32f, 0.32f)));
+}
