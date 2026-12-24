@@ -134,9 +134,9 @@ void Run(const ea::vector<ea::string>& arguments)
         for (unsigned i = fileNames.size() - 1; i < fileNames.size(); --i)
         {
             ea::string extension = GetExtension(fileNames[i]);
-            for (unsigned j = 0; j < ignoreExtensions_[j].length(); ++j)
+            for (const ea::string& ignoredExtension : ignoreExtensions_)
             {
-                if (extension == ignoreExtensions_[j])
+                if (extension == ignoredExtension)
                 {
                     fileNames.erase(fileNames.begin() + i);
                     break;
