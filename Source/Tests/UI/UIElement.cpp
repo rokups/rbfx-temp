@@ -4,6 +4,7 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/UI/UI.h>
 #include <Urho3D/Resource/XMLFile.h>
 #include <Urho3D/UI/UIElement.h>
 
@@ -80,4 +81,25 @@ TEST_CASE("UIElement removes a child that fails to load")
 
     CHECK(element->LoadChildXML(source, nullptr) == nullptr);
     CHECK(element->GetNumChildren() == 0);
+}
+
+TEST_CASE("Failed UI layout load returns null and keeps layout updates on")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    if (!context->IsReflected<FailingElement>())
+        context->AddFactoryReflection<FailingElement>();
+    auto xml = MakeShared<XMLFile>(context);
+    XMLElement source = xml->CreateRoot("element");
+    source.CreateChild("element").SetAttribute("type", "FailingElement");
+
+    CHECK(context->GetSubsystem<UI>()->LoadLayout(xml) == nullptr);
+
+    auto element = MakeShared<UIElement>(context);
+    CHECK_FALSE(element->LoadXML(source));
+    element->RemoveAllChildren();
+    element->SetLayoutMode(LM_VERTICAL);
+    element->CreateChild<UIElement>()->SetFixedSize(10, 10);
+    UIElement* second = element->CreateChild<UIElement>();
+    second->SetFixedSize(10, 10);
+    CHECK(second->GetPosition().y_ == 10);
 }

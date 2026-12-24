@@ -214,7 +214,10 @@ bool UIElement::LoadXML(const XMLElement& source, XMLFile* styleFile)
 
     // Then load rest of the attributes from the source
     if (!Animatable::LoadXML(source))
+    {
+        EnableLayoutUpdate();
         return false;
+    }
 
     unsigned nextInternalChild = 0;
 
@@ -252,7 +255,10 @@ bool UIElement::LoadXML(const XMLElement& source, XMLFile* styleFile)
             if (!styleFile)
                 styleFile = GetDefaultStyle();
             if (!child->LoadXML(childElem, styleFile))
+            {
+                EnableLayoutUpdate();
                 return false;
+            }
         }
 
         childElem = childElem.GetNext("element");

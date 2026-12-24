@@ -547,7 +547,11 @@ SharedPtr<UIElement> UI::LoadLayout(XMLFile* file, XMLFile* styleFile)
     if (styleFile)
         root->SetDefaultStyle(styleFile);
 
-    root->LoadXML(rootElem, styleFile);
+    if (!root->LoadXML(rootElem, styleFile))
+    {
+        URHO3D_LOGERROR("Could not load UI layout " + file->GetName());
+        root.Reset();
+    }
     return root;
 }
 
