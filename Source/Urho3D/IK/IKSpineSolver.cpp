@@ -89,6 +89,7 @@ bool IKSpineSolver::InitializeNodes(IKNodeCache& nodeCache)
         chain.AddNode(bone);
     }
 
+    twistTarget_ = nullptr;
     if (!twistTargetName_.empty())
     {
         twistTarget_ = AddCheckedNode(nodeCache, twistTargetName_);
