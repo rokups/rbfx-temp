@@ -276,6 +276,10 @@ void PhysicsWorld2D::Update(float timeStep)
     world_->Step(timeStep, velocityIterations_, positionIterations_);
     physicsStepping_ = false;
 
+    for (const auto& operation : delayedOperations_)
+        operation();
+    delayedOperations_.clear();
+
     // Apply world transforms. Unparented transforms first
     for (unsigned i = 0; i < rigidBodies_.size();)
     {

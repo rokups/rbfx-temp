@@ -168,6 +168,9 @@ public:
     /// Return angular velocity.
     float GetAngularVelocity() const;
 
+    /// Return physics world.
+    PhysicsWorld2D* GetPhysicsWorld() const { return physicsWorld_; }
+
     /// Return Box2D body.
     b2Body* GetBody() const { return body_; }
 

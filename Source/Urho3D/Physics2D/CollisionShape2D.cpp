@@ -9,6 +9,7 @@
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/Physics2D/CollisionShape2D.h"
 #include "Urho3D/Physics2D/PhysicsUtils2D.h"
+#include "Urho3D/Physics2D/PhysicsWorld2D.h"
 #include "Urho3D/Physics2D/RigidBody2D.h"
 #include "Urho3D/Scene/Node.h"
 #include "Urho3D/Scene/Scene.h"
@@ -189,6 +190,13 @@ void CollisionShape2D::CreateFixture()
     b2Body* body = rigidBody_->GetBody();
     if (!body)
         return;
+
+    if (body->GetWorld()->IsLocked())
+    {
+        rigidBody_->GetPhysicsWorld()->AddDelayedOperation(
+            [self = WeakPtr<CollisionShape2D>(this)] { if (self) self->CreateFixture(); });
+        return;
+    }
 
     // Chain shape must have atleast two vertices before creating fixture
     if (fixtureDef_.shape->m_type != b2Shape::e_chain || static_cast<const b2ChainShape*>(fixtureDef_.shape)->m_count >= 2)

@@ -143,6 +143,9 @@ public:
     /// Add a delayed world transform assignment. Called by RigidBody2D.
     void AddDelayedWorldTransform(const DelayedWorldTransform2D& transform);
 
+    /// Run an operation after the current world step. Box2D locks the world during the step.
+    void AddDelayedOperation(ea::function<void()> operation) { delayedOperations_.push_back(ea::move(operation)); }
+
     /// Perform a physics world raycast and return all hits.
     void Raycast(ea::vector<PhysicsRaycastResult2D>& results, const Vector2& startPoint, const Vector2& endPoint,
         unsigned collisionMask = M_MAX_UNSIGNED);
@@ -252,6 +255,9 @@ protected:
     ea::vector<WeakPtr<RigidBody2D> > rigidBodies_;
     /// Delayed (parented) world transform assignments.
     ea::unordered_map<RigidBody2D*, DelayedWorldTransform2D> delayedWorldTransforms_;
+
+    /// Operations that wait for the end of the world step.
+    ea::vector<ea::function<void()>> delayedOperations_;
 
     /// Contact info.
     struct ContactInfo

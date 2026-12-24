@@ -322,6 +322,12 @@ void RigidBody2D::CreateBody()
     if (!physicsWorld_ || !physicsWorld_->GetWorld())
         return;
 
+    if (physicsWorld_->GetWorld()->IsLocked())
+    {
+        physicsWorld_->AddDelayedOperation([self = WeakPtr<RigidBody2D>(this)] { if (self) self->CreateBody(); });
+        return;
+    }
+
     bodyDef_.position = ToB2Vec2(node_->GetWorldPosition());
     bodyDef_.angle = node_->GetWorldRotation().RollAngle() * M_DEGTORAD;
 

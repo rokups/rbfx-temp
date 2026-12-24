@@ -65,6 +65,12 @@ void Constraint2D::CreateJoint()
     if (joint_ || !IsEnabledEffective())
         return;
 
+    if (physicsWorld_ && physicsWorld_->GetWorld()->IsLocked())
+    {
+        physicsWorld_->AddDelayedOperation([self = WeakPtr<Constraint2D>(this)] { if (self) self->CreateJoint(); });
+        return;
+    }
+
     b2JointDef* jointDef = GetJointDef();
     if (jointDef)
     {
@@ -91,7 +97,13 @@ void Constraint2D::ReleaseJoint()
         otherBody_->RemoveConstraint2D(this);
 
     if (physicsWorld_)
-        physicsWorld_->GetWorld()->DestroyJoint(joint_);
+    {
+        b2World* world = physicsWorld_->GetWorld();
+        if (world->IsLocked())
+            physicsWorld_->AddDelayedOperation([world, joint = joint_] { world->DestroyJoint(joint); });
+        else
+            world->DestroyJoint(joint_);
+    }
 
     joint_ = nullptr;
 }
