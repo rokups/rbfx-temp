@@ -94,6 +94,10 @@ void ParticleGraphLayerInstance::Apply(const SharedPtr<ParticleGraphLayer>& laye
     }
     deletionMarks_ = layout.destructionQueue_.MakeSpan<unsigned>(attributes_);
     Reset();
+
+    // The nodes add their drawables to the scene when they are created.
+    if (emitter_ && !emitter_->IsEnabledEffective())
+        OnSceneSet(nullptr);
 }
 
 /// Remove all current particles.

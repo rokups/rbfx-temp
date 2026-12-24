@@ -48,6 +48,9 @@ void ParticleGraphEmitter::OnSetEnabled()
         else
             UnsubscribeFromEvent(scene, E_SCENEPOSTUPDATE);
     }
+
+    for (auto& layer : layers_)
+        layer.OnSceneSet(IsEnabledEffective() ? scene : nullptr);
 }
 
 void ParticleGraphEmitter::Reset()
@@ -184,7 +187,7 @@ void ParticleGraphEmitter::OnSceneSet(Scene* previousScene, Scene* scene)
 
     for (unsigned i = 0; i < layers_.size(); ++i)
     {
-            layers_[i].OnSceneSet(scene);
+            layers_[i].OnSceneSet(IsEnabledEffective() ? scene : nullptr);
     }
 }
 

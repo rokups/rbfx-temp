@@ -10,6 +10,8 @@
 #include <Urho3D/Particles/ParticleGraphLayer.h>
 #include <Urho3D/Particles/ParticleGraphLayerInstance.h>
 #include <Urho3D/Graphics/Material.h>
+#include <Urho3D/Graphics/Octree.h>
+#include <Urho3D/Graphics/OctreeQuery.h>
 #include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Particles/ParticleGraphEffect.h>
 #include <Urho3D/Particles/All.h>
@@ -84,6 +86,15 @@ ea::vector<Vector3> EmitFromShape(Context* context, const ea::string& shape, con
     for (unsigned i = 0; i < layer->GetNumActiveParticles(); ++i)
         result.push_back(layer->GetAttributeValues<Vector3>(0)[i]);
     REQUIRE(result.size() == 1000);
+    return result;
+}
+
+/// Return all drawables in the octree of the scene.
+ea::vector<Drawable*> GetDrawables(Scene* scene)
+{
+    ea::vector<Drawable*> result;
+    AllContentOctreeQuery query(result, DRAWABLE_ANY, DEFAULT_VIEWMASK);
+    scene->GetOrCreateComponent<Octree>()->GetDrawables(query);
     return result;
 }
 
@@ -942,3 +953,36 @@ TEST_CASE("Bounce moves particles in the world space")
     CHECK_FALSE(GetValues<Vector3>(layer, "pos")[0].IsNaN());
 }
 #endif
+
+TEST_CASE("Disabled particle emitter has no drawables in the scene")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto effect = LoadEffect(context, "", "", R"(<node id="1" name="RenderBillboard" />)");
+    const auto scene = MakeShared<Scene>(context);
+    auto emitter = CreateEmitter(scene, effect);
+    CHECK(GetDrawables(scene).size() == 1);
+
+    emitter->SetEnabled(false);
+    CHECK(GetDrawables(scene).empty());
+
+    // A new layout does not show the drawables of a disabled emitter.
+    effect->GetLayer(0)->SetCapacity(10);
+    emitter->Tick(0.1f);
+    CHECK(GetDrawables(scene).empty());
+
+    emitter->SetEnabled(true);
+    CHECK(GetDrawables(scene).size() == 1);
+
+    emitter->GetNode()->SetEnabled(false);
+    CHECK(GetDrawables(scene).empty());
+
+    emitter->GetNode()->SetEnabled(true);
+    CHECK(GetDrawables(scene).size() == 1);
+
+    // The emitter is disabled before it gets the effect.
+    auto disabledEmitter = scene->CreateChild()->CreateComponent<ParticleGraphEmitter>();
+    disabledEmitter->SetEnabled(false);
+    disabledEmitter->SetEffect(effect);
+    CHECK(GetDrawables(scene).size() == 1);
+}
