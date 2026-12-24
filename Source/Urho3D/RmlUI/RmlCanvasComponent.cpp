@@ -82,9 +82,12 @@ void RmlCanvasComponent::SetUISize(IntVector2 size)
 
     if (texture_->SetSize(size.x_, size.y_, TextureFormat::TEX_FORMAT_RGBA8_UNORM, TextureFlag::BindRenderTarget))
     {
-        RenderSurface* surface = texture_->GetRenderSurface();
-        surface->SetUpdateMode(SURFACE_MANUALUPDATE);
-        offScreenUI_->SetRenderTarget(surface, clearColor_);
+        // There is no render surface in headless mode
+        if (RenderSurface* surface = texture_->GetRenderSurface())
+        {
+            surface->SetUpdateMode(SURFACE_MANUALUPDATE);
+            offScreenUI_->SetRenderTarget(surface, clearColor_);
+        }
     }
     else
     {
