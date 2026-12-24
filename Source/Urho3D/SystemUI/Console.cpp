@@ -87,16 +87,16 @@ bool Console::IsVisible() const
 
 void Console::RefreshInterpreters()
 {
+    ea::string currentInterpreterName;
+    if (currentInterpreter_ < interpreters_.size())
+        currentInterpreterName = interpreters_[currentInterpreter_];
+
     interpreters_.clear();
     interpretersPointers_.clear();
 
     EventReceiverGroup* group = context_->GetEventReceivers(E_CONSOLECOMMAND);
     if (!group || group->receivers_.empty())
         return;
-
-    ea::string currentInterpreterName;
-    if (currentInterpreter_ < interpreters_.size())
-        currentInterpreterName = interpreters_[currentInterpreter_];
 
     for (unsigned i = 0; i < group->receivers_.size(); ++i)
     {
