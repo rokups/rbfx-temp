@@ -150,16 +150,18 @@ struct PhysicsQueryCallback : public btCollisionWorld::ContactResultCallback
         const btCollisionObjectWrapper* colObj1Wrap, int, int) override
     {
         auto* body = reinterpret_cast<RigidBody*>(colObj0Wrap->getCollisionObject()->getUserPointer());
-        if (body && !result_.contains(body) && (body->GetCollisionLayer() & collisionMask_))
+        if (body && (body->GetCollisionLayer() & collisionMask_) && found_.insert(body).second)
             result_.push_back(body);
         body = reinterpret_cast<RigidBody*>(colObj1Wrap->getCollisionObject()->getUserPointer());
-        if (body && !result_.contains(body) && (body->GetCollisionLayer() & collisionMask_))
+        if (body && (body->GetCollisionLayer() & collisionMask_) && found_.insert(body).second)
             result_.push_back(body);
         return 0.0f;
     }
 
     /// Found rigid bodies.
     ea::vector<RigidBody*>& result_;
+    /// Bodies that are in the result.
+    ea::hash_set<RigidBody*> found_;
     /// Collision mask for the query.
     unsigned collisionMask_;
 };
@@ -761,34 +763,34 @@ bool PhysicsWorld::GetSplitImpulse() const
 
 void PhysicsWorld::AddRigidBody(RigidBody* body)
 {
-    rigidBodies_.push_back(body);
+    rigidBodies_.insert(body);
 }
 
 void PhysicsWorld::RemoveRigidBody(RigidBody* body)
 {
-    rigidBodies_.erase_first(body);
+    rigidBodies_.erase(body);
     // Remove possible dangling pointer from the delayedWorldTransforms structure
     delayedWorldTransforms_.erase(body);
 }
 
 void PhysicsWorld::AddCollisionShape(CollisionShape* shape)
 {
-    collisionShapes_.push_back(shape);
+    collisionShapes_.insert(shape);
 }
 
 void PhysicsWorld::RemoveCollisionShape(CollisionShape* shape)
 {
-    collisionShapes_.erase_first(shape);
+    collisionShapes_.erase(shape);
 }
 
 void PhysicsWorld::AddConstraint(Constraint* constraint)
 {
-    constraints_.push_back(constraint);
+    constraints_.insert(constraint);
 }
 
 void PhysicsWorld::RemoveConstraint(Constraint* constraint)
 {
-    constraints_.erase_first(constraint);
+    constraints_.erase(constraint);
 }
 
 void PhysicsWorld::AddDelayedWorldTransform(const DelayedWorldTransform& transform)

@@ -22,6 +22,7 @@
     #pragma warning(pop)
 #endif
 
+#include <EASTL/hash_set.h>
 #include <EASTL/optional.h>
 #include <EASTL/unique_ptr.h>
 
@@ -317,11 +318,11 @@ private:
     /// Extra weak pointer to scene to allow for cleanup in case the world is destroyed before other components.
     WeakPtr<Scene> scene_;
     /// Rigid bodies in the world.
-    ea::vector<RigidBody*> rigidBodies_;
+    ea::hash_set<RigidBody*> rigidBodies_;
     /// Collision shapes in the world.
-    ea::vector<CollisionShape*> collisionShapes_;
+    ea::hash_set<CollisionShape*> collisionShapes_;
     /// Constraints in the world.
-    ea::vector<Constraint*> constraints_;
+    ea::hash_set<Constraint*> constraints_;
     /// Contact point of a pair of bodies.
     struct CollisionContact
     {
