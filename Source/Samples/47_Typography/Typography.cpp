@@ -45,6 +45,11 @@ void Typography::Start()
 
     // Set the loaded style as default style
     auto* ui = GetSubsystem<UI>();
+    oldForceAutoHint_ = ui->GetForceAutoHint();
+    oldFontHintLevel_ = ui->GetFontHintLevel();
+    oldFontSubpixelThreshold_ = ui->GetFontSubpixelThreshold();
+    oldFontOversampling_ = ui->GetFontOversampling();
+
     UIElement* root = GetUIRoot();
     root->SetDefaultStyle(style);
 
@@ -109,6 +114,17 @@ void Typography::Start()
     // Set the mouse mode to use in the sample
     SetMouseMode(MM_FREE);
     SetMouseVisible(true);
+}
+
+void Typography::Stop()
+{
+    auto* ui = GetSubsystem<UI>();
+    ui->SetForceAutoHint(oldForceAutoHint_);
+    ui->SetFontHintLevel(oldFontHintLevel_);
+    ui->SetFontSubpixelThreshold(oldFontSubpixelThreshold_);
+    ui->SetFontOversampling(oldFontOversampling_);
+
+    Sample::Stop();
 }
 
 void Typography::CreateText()

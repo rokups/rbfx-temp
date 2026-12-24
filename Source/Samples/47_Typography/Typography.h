@@ -7,6 +7,7 @@
 
 #include <Urho3D/UI/CheckBox.h>
 #include <Urho3D/UI/DropDownList.h>
+#include <Urho3D/UI/UI.h>
 #include "Sample.h"
 
 /// Text rendering example.
@@ -21,6 +22,8 @@ public:
 
     /// Setup after engine initialization and before running the main loop.
     void Start() override;
+    /// Restore the global font settings.
+    void Stop() override;
 
 protected:
     /// Return XML patch instructions for screen joystick layout for a specific sample app, if any.
@@ -34,6 +37,12 @@ protected:
 
 private:
     SharedPtr<UIElement> uielement_;
+
+    /// Font settings of the UI subsystem before the start of the sample.
+    bool oldForceAutoHint_{};
+    FontHintLevel oldFontHintLevel_{};
+    float oldFontSubpixelThreshold_{};
+    int oldFontOversampling_{};
 
     void CreateText();
     template <class T> SharedPtr<CheckBox> CreateCheckbox(const ea::string& label, T handler);
