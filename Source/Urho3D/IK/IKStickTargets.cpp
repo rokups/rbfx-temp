@@ -193,7 +193,7 @@ void IKStickTargets::UpdateRecovery()
             ++numOngoingRecoveries;
 
             // Next time we start from the next target
-            recoveryStartIndex_ = i + 1;
+            recoveryStartIndex_ = (i + startIndex) % numTargets + 1;
         }
     }
 }
