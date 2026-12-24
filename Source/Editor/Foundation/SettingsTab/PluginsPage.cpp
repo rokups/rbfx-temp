@@ -163,9 +163,8 @@ void PluginsPage::RenderSettings()
 
 void PluginsPage::ResetToDefaults()
 {
-    const auto oldLoadedPlugins = ea::move(loadedPlugins_);
     loadedPlugins_ = {SceneViewerApplication::GetStaticPluginName()};
-    hasChanges_ = loadedPlugins_ != oldLoadedPlugins;
+    hasChanges_ = loadedPlugins_ != GetSubsystem<PluginManager>()->GetLoadedPlugins();
 }
 
 void PluginsPage::ApplyHotkeys(HotkeyManager* hotkeyManager)
