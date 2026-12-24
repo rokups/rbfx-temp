@@ -65,6 +65,8 @@ bool Font::BeginLoad(Deserializer& source)
 
     fontType_ = FONT_NONE;
     faces_.clear();
+    absoluteOffset_ = IntVector2::ZERO;
+    scaledOffset_ = Vector2::ZERO;
 
     fontDataSize_ = source.GetSize();
     if (fontDataSize_)

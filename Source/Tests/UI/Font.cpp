@@ -93,3 +93,16 @@ TEST_CASE("Font does not load a broken face again")
     font->ReleaseFaces();
     CHECK(font->GetFace(20.0f));
 }
+
+TEST_CASE("Font reload resets the glyph offsets")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedGraphics graphics(context);
+
+    auto font = Tests::LoadFont(context, fontName);
+    font->SetAbsoluteGlyphOffset({3, 4});
+    font->SetScaledGlyphOffset({0.5f, 0.5f});
+    REQUIRE(context->GetSubsystem<ResourceCache>()->ReloadResource(font));
+
+    CHECK(font->GetTotalGlyphOffset(10.0f) == IntVector2::ZERO);
+}
