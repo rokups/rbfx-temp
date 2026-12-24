@@ -14,14 +14,14 @@ else ()
 endif ()
 
 # Get git describe output, excluding nuget/* tags
-execute_process (COMMAND git describe ${ARG} --exclude=nuget/* RESULT_VARIABLE GIT_EXIT_CODE OUTPUT_VARIABLE LIB_REVISION ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
+execute_process (COMMAND git --no-optional-locks describe ${ARG} --always --exclude=nuget/* RESULT_VARIABLE GIT_EXIT_CODE OUTPUT_VARIABLE LIB_REVISION ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
 if (NOT GIT_EXIT_CODE EQUAL 0)
     # No GIT command line tool or not a GIT repository
     set (LIB_REVISION Unversioned)
 endif ()
 if (FILENAME)
     # Output complete revision number to a file
-    file (WRITE ${FILENAME} "namespace Urho3D { static const char* revision = \"${LIB_REVISION}\"; };\n")
+    file (CONFIGURE OUTPUT ${FILENAME} CONTENT "namespace Urho3D { static const char* revision = \"${LIB_REVISION}\"; };\n" @ONLY)
 else ()
     # Output just major.minor.patch number to stdout
     string (REGEX MATCH "[^.]+\\.[^-]+" VERSION ${LIB_REVISION})            # Assume release tag always has major.minor format with possible pre-release identifier

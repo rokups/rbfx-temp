@@ -32,6 +32,7 @@ macro (define_engine_source_files)
     endforeach ()
 endmacro()
 
+list (APPEND SOURCE_FILES LibraryInfo.cpp)
 define_engine_source_files (Container Core IO Math)
 
 define_engine_source_files (Audio Engine Graphics Input Plugins RenderAPI RenderPipeline Resource Scene Script Shader UI Utility)
@@ -161,10 +162,14 @@ foreach(def LINUX ANDROID IOS APPLE MACOS MOBILE DESKTOP UWP)
 endforeach()
 
 # Define generated source files
-if (NOT EXISTS ${CMAKE_CURRENT_BINARY_DIR}/librevision.h)
-    execute_process (COMMAND ${CMAKE_COMMAND} -DFILENAME=${CMAKE_CURRENT_BINARY_DIR}/librevision.h -P ${rbfx_SOURCE_DIR}/CMake/Modules/GetUrhoRevision.cmake
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_QUIET ERROR_QUIET)
-endif ()
+# The target runs in each build, but it changes the file only if the revision changes
+add_custom_target(UrhoRevision
+    COMMAND ${CMAKE_COMMAND} -DFILENAME=${CMAKE_CURRENT_BINARY_DIR}/librevision.h -P ${rbfx_SOURCE_DIR}/CMake/Modules/GetUrhoRevision.cmake
+    BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/librevision.h
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMENT "Checking the engine revision"
+)
+add_dependencies(Urho3D UrhoRevision)
 
 # Public dependencies that are available to the user or are exposed in the public API or headers
 set (PUBLIC_THIRD_PARTY_DEPENDENCIES
