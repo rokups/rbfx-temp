@@ -247,6 +247,10 @@ int CrowdAgent::AddAgentToCrowd(bool force)
     {
         URHO3D_PROFILE("AddAgentToCrowd");
 
+        // Failure event handlers can remove the agent or the crowd manager
+        const WeakPtr<CrowdAgent> self(this);
+        const auto isRemoved = [&] { return self.Expired() || !node_ || !crowdManager_; };
+
         agentCrowdId_ = crowdManager_->AddAgent(this, node_->GetWorldPosition());
         if (agentCrowdId_ == -1)
             return -1;
@@ -269,9 +273,11 @@ int CrowdAgent::AddAgentToCrowd(bool force)
             map[P_POSITION] = GetPosition();
             map[P_VELOCITY] = GetActualVelocity();
             crowdManager_->SendEvent(E_CROWD_AGENT_FAILURE, map);
-            Node* node = GetNode();
-            if (node)
-                node->SendEvent(E_CROWD_AGENT_NODE_FAILURE, map);
+            if (isRemoved())
+                return -1;
+            node_->SendEvent(E_CROWD_AGENT_NODE_FAILURE, map);
+            if (isRemoved())
+                return -1;
 
             // Reevaluate states as handling of event may have resulted in changes
             previousAgentState_ = GetAgentState();
@@ -301,8 +307,10 @@ void CrowdAgent::SetTargetPosition(const Vector3& position)
         targetPosition_ = position;
         requestedTargetType_ = CA_REQUESTEDTARGET_POSITION;
 
-        if (!IsInCrowd())
-            AddAgentToCrowd();
+        // A failure event handler can destroy the agent, do not use members then
+        if (!IsInCrowd() && AddAgentToCrowd() == -1)
+            return;
+
         if (IsInCrowd())   // Make sure the previous method call is successful
         {
             dtPolyRef nearestRef;
@@ -547,6 +555,7 @@ void CrowdAgent::OnCrowdPositionUpdate(dtCrowdAgent* ag, float* /*pos*/, float d
     {
         // Use pointer to self to check for destruction after sending events
         WeakPtr<CrowdAgent> self(this);
+        const auto isRemoved = [&] { return self.Expired() || !node_ || !crowdManager_; };
 
         const Matrix3x4 transform = crowdManager_->GetMeshTransform();
         Vector3 newPos = transform * Vector3(ag->npos);
@@ -579,10 +588,10 @@ void CrowdAgent::OnCrowdPositionUpdate(dtCrowdAgent* ag, float* /*pos*/, float d
             map[P_ARRIVED] = HasArrived();
             map[P_TIMESTEP] = dt;
             crowdManager_->SendEvent(E_CROWD_AGENT_REPOSITION, map);
-            if (self.Expired())
+            if (isRemoved())
                 return;
             node_->SendEvent(E_CROWD_AGENT_NODE_REPOSITION, map);
-            if (self.Expired())
+            if (isRemoved())
                 return;
         }
 
@@ -601,10 +610,10 @@ void CrowdAgent::OnCrowdPositionUpdate(dtCrowdAgent* ag, float* /*pos*/, float d
             map[P_POSITION] = newPos;
             map[P_VELOCITY] = actualVelocity_;
             crowdManager_->SendEvent(E_CROWD_AGENT_STATE_CHANGED, map);
-            if (self.Expired())
+            if (isRemoved())
                 return;
             node_->SendEvent(E_CROWD_AGENT_NODE_STATE_CHANGED, map);
-            if (self.Expired())
+            if (isRemoved())
                 return;
 
             // Send a failure event if either state is a failed status
@@ -618,10 +627,10 @@ void CrowdAgent::OnCrowdPositionUpdate(dtCrowdAgent* ag, float* /*pos*/, float d
                 map[P_POSITION] = newPos;
                 map[P_VELOCITY] = actualVelocity_;
                 crowdManager_->SendEvent(E_CROWD_AGENT_FAILURE, map);
-                if (self.Expired())
+                if (isRemoved())
                     return;
                 node_->SendEvent(E_CROWD_AGENT_NODE_FAILURE, map);
-                if (self.Expired())
+                if (isRemoved())
                     return;
             }
 

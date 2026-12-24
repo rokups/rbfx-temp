@@ -52,10 +52,10 @@ static const StringVector obstacleAvoidanceTypesStructureElementNames =
 
 void CrowdAgentUpdateCallback(bool positionUpdate, dtCrowdAgent* ag, float* pos, float dt)
 {
+    // Positions are reported after the update, see CrowdManager::Update.
+    // The user data is null if a velocity callback removed the agent.
     auto crowdAgent = static_cast<CrowdAgent*>(ag->params.userData);
-    if (positionUpdate)
-        crowdAgent->OnCrowdPositionUpdate(ag, pos, dt);
-    else
+    if (!positionUpdate && crowdAgent)
         crowdAgent->OnCrowdVelocityUpdate(ag, pos, dt);
 }
 
@@ -200,12 +200,16 @@ void CrowdManager::SetCrowdTarget(const Vector3& position, Node* node)
     if (!crowd_)
         return;
 
-    ea::vector<CrowdAgent*> agents = GetAgents(node, false);     // Get all crowd agent components
+    const ea::vector<CrowdAgent*> found = GetAgents(node, false);     // Get all crowd agent components
+    // Event handlers can remove agents
+    const ea::vector<WeakPtr<CrowdAgent>> agents(found.begin(), found.end());
     Vector3 moveTarget(position);
     for (unsigned i = 0; i < agents.size(); ++i)
     {
         // Give application a chance to determine the desired crowd formation when they reach the target position
         CrowdAgent* agent = agents[i];
+        if (!agent)
+            continue;
 
         using namespace CrowdAgentFormation;
 
@@ -219,7 +223,8 @@ void CrowdManager::SetCrowdTarget(const Vector3& position, Node* node)
         SendEvent(E_CROWD_AGENT_FORMATION, map);
 
         moveTarget = map[P_POSITION].GetVector3();
-        agent->SetTargetPosition(moveTarget);
+        if (agents[i])
+            agent->SetTargetPosition(moveTarget);
     }
 }
 
@@ -598,12 +603,18 @@ bool CrowdManager::CreateCrowd()
     SetObstacleAvoidanceTypesAttr(obstacleAvoidanceTypeConfiguration);
 
     // Re-add the existing crowd agents
-    ea::vector<CrowdAgent*> agents = GetAgents(nullptr, false);
+    const ea::vector<CrowdAgent*> found = GetAgents(nullptr, false);
+    // Failure event handlers can remove agents
+    const ea::vector<WeakPtr<CrowdAgent>> agents(found.begin(), found.end());
     for (unsigned i = 0; i < agents.size(); ++i)
     {
         // Keep adding until the crowd cannot take it anymore
-        if (agents[i]->AddAgentToCrowd(true) == -1)
+        if (agents[i] && agents[i]->AddAgentToCrowd(true) == -1)
         {
+            // A failure event handler can remove or disable the agent, this is not a full crowd
+            if (!agents[i] || !agents[i]->GetNode() || !agents[i]->IsEnabledEffective())
+                continue;
+
             URHO3D_LOGWARNINGF("CrowdManager: %d crowd agents orphaned", agents.size() - i);
             break;
         }
@@ -683,6 +694,23 @@ void CrowdManager::Update(float delta)
     assert(crowd_ && navigationMesh_);
     URHO3D_PROFILE("UpdateCrowd");
     crowd_->update(delta, nullptr);
+
+    // Report positions outside of dtCrowd::update: event handlers can remove agents, the crowd or the navigation mesh
+    ea::vector<WeakPtr<CrowdAgent>> agents;
+    for (int i = 0; i < crowd_->getAgentCount(); ++i)
+    {
+        const dtCrowdAgent* ag = crowd_->getAgent(i);
+        if (ag->active && ag->state == DT_CROWDAGENT_STATE_WALKING && ag->params.userData)
+            agents.emplace_back(static_cast<CrowdAgent*>(ag->params.userData));
+    }
+
+    // Do not use members of the crowd manager below, it can be destroyed
+    for (const WeakPtr<CrowdAgent>& agent : agents)
+    {
+        dtCrowdAgent* ag = agent ? agent->GetEditableDetourCrowdAgent() : nullptr;
+        if (ag)
+            agent->OnCrowdPositionUpdate(ag, ag->npos, delta);
+    }
 }
 
 const dtCrowdAgent* CrowdManager::GetDetourCrowdAgent(int agent) const

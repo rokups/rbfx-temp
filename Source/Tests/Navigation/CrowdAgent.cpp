@@ -52,4 +52,77 @@ TEST_CASE("Crowd agents move in world space with a transformed navigation mesh n
     CHECK(agent->GetPosition().DistanceToPoint(node->GetWorldPosition()) < 0.01f);
 }
 
+TEST_CASE("Failure event handlers can remove agents while the crowd is made")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    REQUIRE(Tests::CreateNavMesh<NavigationMesh>(scene)->Rebuild());
+    auto* manager = scene->CreateComponent<CrowdManager>();
+
+    // The first agent is not on the navigation mesh and fails
+    Node* failedNode = scene->CreateChild("Failed");
+    failedNode->SetPosition({100.0f, 0.0f, 0.0f});
+    SharedPtr<CrowdAgent> failed{failedNode->CreateComponent<CrowdAgent>()};
+    auto* agent = scene->CreateChild("Agent")->CreateComponent<CrowdAgent>();
+
+    const int what = GENERATE(0, 1, 2);
+    manager->SubscribeToEvent(manager, E_CROWD_AGENT_FAILURE, [&]
+    {
+        if (what == 0)
+            failed->Remove();
+        else if (what == 1)
+            failed->SetEnabled(false);
+        else
+        {
+            failed->Remove();
+            failed = nullptr;
+        }
+    });
+
+    manager->SetMaxAgents(10);
+    CHECK(agent->IsInCrowd());
+}
+
+TEST_CASE("Event handlers can remove agents, the crowd and the navigation mesh during the crowd update")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<NavigationMesh>(scene);
+    REQUIRE(mesh->Rebuild());
+
+    auto* manager = scene->CreateComponent<CrowdManager>();
+    ea::vector<SharedPtr<CrowdAgent>> agents;
+    for (const float z : {-2.0f, 2.0f})
+    {
+        Node* node = scene->CreateChild("Agent");
+        node->SetPosition({-5.0f, 0.0f, z});
+        auto* agent = node->CreateComponent<CrowdAgent>();
+        agent->SetMaxSpeed(2.0f);
+        agent->SetMaxAccel(10.0f);
+        agent->SetTargetPosition({5.0f, 0.0f, z});
+        agents.emplace_back(agent);
+    }
+
+    const int what = GENERATE(0, 1, 2, 3);
+    unsigned numEvents = 0;
+    auto handler = MakeShared<Node>(context);
+    handler->SubscribeToEvent(E_CROWD_AGENT_REPOSITION,
+        [&]
+    {
+        if (++numEvents != 1)
+            return;
+        if (what == 0)
+            agents[1]->GetNode()->Remove();
+        else if (what == 1)
+            agents[1]->Remove();
+        else if (what == 2)
+            manager->Remove();
+        else
+            mesh->GetNode()->Remove();
+    });
+
+    Tests::RunFrame(context, 0.5f, 0.1f);
+    CHECK(numEvents > 0);
+}
+
 #endif
