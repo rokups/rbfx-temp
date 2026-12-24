@@ -91,6 +91,7 @@ public:
     /// Force new frame. Call it on any resource save.
     void NewFrame();
     /// Push new action. May be merged with the top of the stack. Drops redo stack.
+    /// Transparent action is ignored while an incomplete action waits for the user.
     EditorActionFrame PushAction(const EditorActionPtr& action);
     /// Try to undo action. May fail if external state changed.
     bool Undo();
@@ -99,6 +100,9 @@ public:
 
     /// Remove the matching actions from the undo and redo history.
     void RemoveActions(const ea::function<bool(const EditorAction&)>& predicate);
+
+    /// Complete the last action if it is incomplete. Return false if it still waits for the user.
+    bool CommitIncompleteAction(bool force);
 
     /// Return whether can undo.
     bool CanUndo() const;
@@ -118,7 +122,6 @@ private:
     void ClearCanUndoRedo();
     void Update();
     bool NeedNewGroup() const;
-    void CommitIncompleteAction(bool force);
 
     const unsigned actionCompletionTimeoutMs_{1000};
 

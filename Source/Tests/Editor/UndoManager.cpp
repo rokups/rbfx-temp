@@ -74,6 +74,7 @@ public:
     {
     }
 
+    bool IsTransparent() const override { return transparent_; }
     bool IsComplete() const override { return complete_; }
     void Complete(bool force) override
     {
@@ -85,6 +86,7 @@ public:
     void Undo() const override { ++numUndo_; }
 
     const bool fail_{};
+    bool transparent_{};
     bool complete_{};
     mutable unsigned numUndo_{};
 };
@@ -109,4 +111,29 @@ TEST_CASE("Undo history drops an action that fails to complete")
     CHECK(undoManager->Undo());
     CHECK(first->numUndo_ == 1);
     CHECK_FALSE(undoManager->Undo());
+}
+
+TEST_CASE("Transparent action does not complete the incomplete action")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto undoManager = MakeShared<UndoManager>(context);
+    const auto pending = MakeShared<PendingTestAction>();
+    const auto selection = MakeShared<PendingTestAction>();
+    selection->transparent_ = true;
+    selection->complete_ = true;
+
+    undoManager->PushAction(pending);
+    undoManager->NewFrame();
+    undoManager->PushAction(selection);
+    CHECK_FALSE(pending->complete_);
+
+    // The incomplete action stays on the top, so the owner can revert it
+    CHECK(undoManager->Undo());
+    CHECK(pending->numUndo_ == 1);
+    CHECK(selection->numUndo_ == 0);
+
+    // Selection is recorded again when nothing waits
+    undoManager->PushAction(selection);
+    CHECK(undoManager->Undo());
+    CHECK(selection->numUndo_ == 1);
 }

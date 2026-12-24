@@ -390,6 +390,8 @@ ea::vector<ea::string> Project::GetUnsavedItems()
     ea::vector<ea::string> unsavedItems;
     if (hasUnsavedChanges_)
         unsavedItems.push_back("[Project]");
+    if (!undoManager_->CommitIncompleteAction(false))
+        unsavedItems.push_back("[Changes that are not applied]");
     for (EditorTab* tab : tabs_)
         tab->EnumerateUnsavedItems(unsavedItems);
     for (const auto& [resourceName, delayedSave] : delayedFileSaves_)
@@ -414,7 +416,8 @@ CloseProjectResult Project::CloseGracefully()
     if (closeDialog_->IsActive())
         return CloseProjectResult::Undefined;
 
-    // Write the waiting files now, so that a failed save is an unsaved item
+    // Write the waiting files now, so that a failed save is an unsaved item. The end of an action can add a save.
+    undoManager_->CommitIncompleteAction(false);
     ProcessDelayedSaves(true);
 
     // Collect unsaved items
@@ -433,6 +436,7 @@ CloseProjectResult Project::CloseGracefully()
     request.resourceNames_ = ea::move(unsavedItems);
     request.onSave_ = [this]()
     {
+        undoManager_->CommitIncompleteAction(true);
         Save();
 
         // Stay open if something could not be saved

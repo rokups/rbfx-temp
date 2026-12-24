@@ -97,6 +97,10 @@ void UndoManager::NewFrame()
 
 EditorActionFrame UndoManager::PushAction(const EditorActionPtr& action)
 {
+    // Selection must not stop a simulation or apply pending changes. Undo expects the incomplete action on the top.
+    if (action->IsTransparent() && !CommitIncompleteAction(false))
+        return frame_;
+
     ClearCanUndoRedo();
     action->OnPushed(frame_);
 
@@ -240,10 +244,10 @@ bool UndoManager::NeedNewGroup() const
     return undoStack_.empty() || undoStack_.back().frame_ != frame_;
 }
 
-void UndoManager::CommitIncompleteAction(bool force)
+bool UndoManager::CommitIncompleteAction(bool force)
 {
     if (!incompleteAction_)
-        return;
+        return true;
 
     try
     {
@@ -256,13 +260,14 @@ void UndoManager::CommitIncompleteAction(bool force)
         URHO3D_LOGERROR("Action is dropped from the undo history: {}", e.what());
         const EditorActionPtr failedAction = ea::move(incompleteAction_);
         RemoveActions([&](const EditorAction& action) { return &action == failedAction; });
-        return;
+        return true;
     }
 
     if (incompleteAction_->IsComplete())
         incompleteAction_ = nullptr;
     else if (force)
         URHO3D_LOGERROR("Incomplete action failed to complete when it was forced");
+    return !incompleteAction_;
 }
 
 }

@@ -97,20 +97,22 @@ void AssetPipelineInspector::InspectObjects()
 
 bool AssetPipelineInspector::HasPendingChanges() const
 {
-    return pendingAction_ && !pendingAction_->IsComplete();
+    const auto iter = pendingActions_.find(resourceName_);
+    return iter != pendingActions_.end() && !iter->second->IsComplete();
 }
 
 void AssetPipelineInspector::BeginChange()
 {
-    if (!pendingAction_ || pendingAction_->IsComplete())
+    if (!HasPendingChanges())
     {
-        pendingAction_ = MakeShared<ModifyResourceAction>(project_);
-        pendingAction_->AddResource(resource_);
-        pendingAction_->DisableAutoComplete();
-        pendingAction_->SaveOnComplete();
+        const auto action = MakeShared<ModifyResourceAction>(project_);
+        action->AddResource(resource_);
+        action->DisableAutoComplete();
+        action->SaveOnComplete();
+        pendingActions_[resourceName_] = action;
 
         auto undoManager = project_->GetUndoManager();
-        undoManager->PushAction(pendingAction_);
+        undoManager->PushAction(action);
     }
 }
 
@@ -118,7 +120,7 @@ void AssetPipelineInspector::Apply()
 {
     if (HasPendingChanges())
     {
-        pendingAction_->Complete(true);
+        pendingActions_[resourceName_]->Complete(true);
     }
 }
 

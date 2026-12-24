@@ -63,7 +63,8 @@ private:
     ea::vector<WeakPtr<AssetTransformer>> transformers_;
     ea::vector<SharedPtr<SerializableInspectorWidget>> inspectorWidgets_;
 
-    SharedPtr<ModifyResourceAction> pendingAction_{};
+    /// Actions by resource name, because pending changes stay when another resource is selected.
+    ea::unordered_map<ea::string, SharedPtr<ModifyResourceAction>> pendingActions_;
     ea::vector<WeakPtr<AssetTransformer>> pendingRemoves_;
     ea::vector<StringHash> pendingAdds_;
 };
