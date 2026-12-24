@@ -20,7 +20,6 @@ class Scene;
 ///     - Creating both static and moving physics objects to a scene
 ///     - Displaying physics debug geometry
 ///     - Using the Skybox component for setting up an unmoving sky
-///     - Saving a scene to a file and loading it to restore a previous state
 class Physics : public Sample
 {
     URHO3D_OBJECT(Physics, Sample);
