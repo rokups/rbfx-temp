@@ -1,0 +1,50 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "../CommonUtils.h"
+
+#include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/Urho2D/AnimationSet2D.h>
+
+using namespace Urho3D;
+
+namespace
+{
+
+/// Load a Spriter file from memory. File 0 of folder 0 is Aster.png.
+bool LoadScml(AnimationSet2D* animationSet, const ea::string& entities)
+{
+    const ea::string data = "<spriter_data scml_version='1.0'>"
+        "<folder id='0'><file id='0' name='Aster.png' width='32' height='32' pivot_x='0' pivot_y='1'/></folder>"
+        + entities + "</spriter_data>";
+
+    animationSet->SetName("Urho2D/Test.scml");
+    MemoryBuffer buffer(data.data(), data.size());
+    buffer.SetName(animationSet->GetName());
+    return animationSet->Load(buffer);
+}
+
+/// Return an entity with one animation that has the given object ref.
+ea::string Entity(int id, const char* entityName, const char* animationName, const char* objectRef)
+{
+    return Format("<entity id='{}' name='{}'><animation id='0' name='{}' length='1000'>"
+        "<mainline><key id='0'>{}</key></mainline>"
+        "<timeline id='0' name='part'><key id='0'><object folder='0' file='0'/></key></timeline>"
+        "</animation></entity>", id, entityName, animationName, objectRef);
+}
+
+} // namespace
+
+TEST_CASE("AnimationSet2D rejects invalid Spriter indices")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animationSet = MakeShared<AnimationSet2D>(context);
+
+    CHECK(LoadScml(animationSet, Entity(0, "a", "idle", "<object_ref id='0' timeline='0' key='0'/>")));
+    CHECK_FALSE(LoadScml(animationSet, Entity(0, "a", "idle", "<object_ref id='0' timeline='1' key='0'/>")));
+    CHECK_FALSE(LoadScml(animationSet, Entity(0, "a", "idle", "<object_ref id='0' timeline='0' key='-1'/>")));
+    CHECK_FALSE(LoadScml(animationSet, Entity(0, "a", "idle", "<object_ref id='0' parent='0' timeline='0' key='0'/>")));
+    CHECK_FALSE(LoadScml(animationSet, Entity(0, "a", "idle", "<bone_ref id='0' timeline='0' key='0'/>")));
+    CHECK_FALSE(LoadScml(animationSet, "<entity id='0' name='a'><animation id='0' name='idle'/></entity>"));
+}

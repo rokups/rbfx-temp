@@ -265,6 +265,32 @@ bool Animation::Load(const pugi::xml_node& node)
             return false;
     }
 
+    // SpriterInstance uses the indices of the refs without a check.
+    const auto isValidRef = [this](const Ref& ref, ObjectType type, int numParents)
+    {
+        return ref.parent_ < numParents && ref.timeline_ >= 0 && ref.timeline_ < (int)timelines_.size()
+            && timelines_[ref.timeline_]->objectType_ == type && ref.key_ >= 0
+            && ref.key_ < (int)timelines_[ref.timeline_]->keys_.size();
+    };
+
+    if (mainlineKeys_.empty())
+        return false;
+
+    for (const MainlineKey* key : mainlineKeys_)
+    {
+        const int numBones = (int)key->boneRefs_.size();
+        for (int i = 0; i < numBones; ++i)
+        {
+            if (!isValidRef(*key->boneRefs_[i], BONE, i))
+                return false;
+        }
+        for (const Ref* ref : key->objectRefs_)
+        {
+            if (!isValidRef(*ref, SPRITE, numBones))
+                return false;
+        }
+    }
+
     return true;
 }
 
