@@ -102,13 +102,10 @@ void Chat::CreateUI()
 
     UpdateButtons();
 
-    float rowHeight = chatHistoryText_->GetRowHeight();
-    // Row height would be zero if the font failed to load
-    if (rowHeight)
-    {
-        float numberOfRows = (graphics->GetHeight() - 100) / rowHeight;
-        chatHistory_.resize(static_cast<unsigned int>(numberOfRows));
-    }
+    const float rowHeight = chatHistoryText_->GetRowHeight();
+    // Row height would be zero if the font failed to load. Keep at least one row, also in a small window
+    const int numberOfRows = rowHeight ? static_cast<int>((graphics->GetHeight() - 100) / rowHeight) : 1;
+    chatHistory_.resize(Max(1, numberOfRows));
 
     // No viewports or scene is defined. However, the default zone's fog color controls the fill color
     GetSubsystem<Renderer>()->GetDefaultZone()->SetFogColor(Color(0.0f, 0.0f, 0.1f));
