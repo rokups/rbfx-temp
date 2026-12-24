@@ -1151,7 +1151,7 @@ void CollisionShape::HandleModelReloadFinished(StringHash eventType, VariantMap&
 {
     if (physicsWorld_)
         physicsWorld_->RemoveCachedGeometry(model_);
-    if (shapeType_ == SHAPE_TRIANGLEMESH || shapeType_ == SHAPE_CONVEXHULL)
+    if (shapeType_ == SHAPE_TRIANGLEMESH || shapeType_ == SHAPE_CONVEXHULL || shapeType_ == SHAPE_GIMPACTMESH)
     {
         UpdateShape();
         NotifyRigidBody();

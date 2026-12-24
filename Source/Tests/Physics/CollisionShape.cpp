@@ -10,6 +10,7 @@
 #include <Urho3D/Physics/CollisionShape.h>
 #include <Urho3D/Physics/PhysicsWorld.h>
 #include <Urho3D/Physics/RigidBody.h>
+#include <Urho3D/Resource/ResourceEvents.h>
 #include <Urho3D/Scene/Scene.h>
 
 #include <Bullet/BulletCollision/CollisionShapes/btCollisionShape.h>
@@ -45,4 +46,18 @@ TEST_CASE("GImpact mesh shape follows the node scale")
     const Vector3 size = shape->GetWorldBoundingBox().Size();
     node->SetScale(10.0f);
     CHECK(shape->GetWorldBoundingBox().Size().y_ > 9.0f * size.y_);
+}
+
+TEST_CASE("GImpact mesh shape follows a model reload")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto model = Tests::CreateSkinnedQuad_Model(context)->ExportModel();
+    auto shape = scene->CreateChild("Mesh")->CreateComponent<CollisionShape>();
+    shape->SetGImpactMesh(model);
+    const SharedPtr<CollisionGeometryData> oldData{shape->GetGeometryData()};
+
+    model->SendEvent(E_RELOADSTARTED);
+    model->SendEvent(E_RELOADFINISHED);
+    CHECK(shape->GetGeometryData() != oldData);
 }
