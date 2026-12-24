@@ -4,6 +4,8 @@
 
 #include "../CommonUtils.h"
 
+#include <Urho3D/Scene/ObjectAnimation.h>
+#include <Urho3D/Scene/ValueAnimation.h>
 #include <Urho3D/UI/UI.h>
 #include <Urho3D/Resource/XMLFile.h>
 #include <Urho3D/UI/UIElement.h>
@@ -141,4 +143,21 @@ TEST_CASE("UIElement updates the derived color with SetUseDerivedOpacity")
     child->SetUseDerivedOpacity(false);
 
     CHECK(child->GetDerivedColor().a_ == 1.0f);
+}
+
+TEST_CASE("UIElement rejects a bad attribute animation path")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto element = MakeShared<UIElement>(context);
+    auto animation = MakeShared<ValueAnimation>(context);
+    animation->SetKeyFrame(0.0f, Color::WHITE);
+    animation->SetKeyFrame(1.0f, Color::RED);
+    // Object animations resolve their paths through the element hierarchy
+    auto objectAnimation = MakeShared<ObjectAnimation>(context);
+    for (const char* path : {"/", "#/Color", "a/Color"})
+        objectAnimation->AddAttributeAnimation(path, animation);
+
+    element->SetObjectAnimation(objectAnimation);
+
+    CHECK(element->GetAttributeAnimation("Color") == nullptr);
 }

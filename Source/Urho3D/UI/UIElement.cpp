@@ -1931,6 +1931,12 @@ void UIElement::OnAttributeAnimationRemoved()
 Animatable* UIElement::FindAttributeAnimationTarget(const ea::string& name, ea::string& outName)
 {
     ea::vector<ea::string> names = name.split('/');
+    if (names.empty())
+    {
+        URHO3D_LOGERROR("Invalid name " + name);
+        return nullptr;
+    }
+
     // Only attribute name
     if (names.size() == 1)
     {
@@ -1943,7 +1949,7 @@ Animatable* UIElement::FindAttributeAnimationTarget(const ea::string& name, ea::
         UIElement* element = this;
         for (unsigned i = 0; i < names.size() - 1; ++i)
         {
-            if (names[i].front() != '#')
+            if (names[i].size() < 2 || names[i].front() != '#')
             {
                 URHO3D_LOGERROR("Invalid name " + name);
                 return nullptr;
