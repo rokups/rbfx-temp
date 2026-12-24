@@ -32,6 +32,36 @@ template <typename T> ParticleGraphSpan Append(ParticleGraphLayer::AttributeBuff
     return Append(layout, sizeof(T) * count);
 }
 
+/// Return true if a pin can have the type. The buffers are raw memory, so a type that owns memory is not possible.
+bool IsPinTypeSupported(VariantType type)
+{
+    switch (type)
+    {
+    case VAR_NONE: // Not resolved yet.
+    case VAR_INT:
+    case VAR_INT64:
+    case VAR_BOOL:
+    case VAR_FLOAT:
+    case VAR_DOUBLE:
+    case VAR_VECTOR2:
+    case VAR_VECTOR3:
+    case VAR_VECTOR4:
+    case VAR_INTVECTOR2:
+    case VAR_INTVECTOR3:
+    case VAR_QUATERNION:
+    case VAR_MATRIX3:
+    case VAR_MATRIX3X4:
+    case VAR_MATRIX4:
+    case VAR_COLOR:
+    case VAR_RECT:
+    case VAR_INTRECT:
+    case VAR_DOUBLEVECTOR2:
+    case VAR_DOUBLEVECTOR3:
+        return true;
+    default: return false;
+    }
+}
+
 } // namespace
 
 struct ParticleGraphAttributeBuilder
@@ -58,6 +88,12 @@ struct ParticleGraphAttributeBuilder
                 URHO3D_LOGERROR(Format("Can't detect output pin {}.{} type", node->GetTypeName(), pin.GetName()));
                 return false;
             }
+        }
+        if (!IsPinTypeSupported(pin.valueType_))
+        {
+            URHO3D_LOGERROR("Type {} of pin {}.{} is not supported in a particle graph",
+                Variant::GetTypeNameList()[pin.valueType_], node->GetTypeName(), pin.GetName());
+            return false;
         }
         return true;
     }

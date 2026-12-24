@@ -1064,6 +1064,34 @@ TEST_CASE("Particle attribute copies all components of IntVector3")
     CHECK(CopyConstantToAttribute<IntVector3>(context, "IntVector3", "1 2 3") == IntVector3(1, 2, 3));
 }
 
+TEST_CASE("Particle graph supports plain types and rejects types that own memory")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    CHECK(CopyConstantToAttribute<double>(context, "Double", "1.5") == 1.5);
+    const Matrix3x4 matrix{{1.0f, 2.0f, 3.0f}, Quaternion::IDENTITY, 2.0f};
+    CHECK(CopyConstantToAttribute<Matrix3x4>(context, "Matrix3x4", matrix.ToString()).Equals(matrix));
+    CHECK(CopyConstantToAttribute<Matrix3>(context, "Matrix3", matrix.ToMatrix3().ToString()).Equals(matrix.ToMatrix3()));
+    CHECK(CopyConstantToAttribute<Matrix4>(context, "Matrix4", matrix.ToMatrix4().ToString()).Equals(matrix.ToMatrix4()));
+
+    const auto effect = LoadEffect(context, "", "",
+        R"(<node id="1" name="Print"><in><pin name="value" type="String" value="text" /></in></node>)");
+    CHECK_FALSE(effect->GetLayer(0)->Commit());
+
+    CHECK(CopyConstantToAttribute<Rect>(context, "Rect", "1 2 3 4") == Rect(1.0f, 2.0f, 3.0f, 4.0f));
+    CHECK(CopyConstantToAttribute<IntRect>(context, "IntRect", "1 2 3 4") == IntRect(1, 2, 3, 4));
+
+    for (const Variant& value : {Variant{Rect::ZERO}, Variant{DoubleVector3::ZERO}, Variant{VariantCurve{}}})
+    {
+        const auto constantEffect = MakeShared<ParticleGraphEffect>(context);
+        constantEffect->SetNumLayers(1);
+        auto constant = MakeShared<ParticleGraphNodes::Constant>(context);
+        constant->SetValue(value);
+        constantEffect->GetLayer(0)->GetUpdateGraph().Add(constant);
+        CHECK(constantEffect->GetLayer(0)->Commit() == (value.GetType() != VAR_VARIANTCURVE));
+    }
+}
+
 TEST_CASE("Particle uniforms are separate for each name and each emitter")
 {
     auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);

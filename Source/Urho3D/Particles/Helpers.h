@@ -57,6 +57,13 @@ void SelectByVariantType(VariantType variantType, Args... args)
     case VAR_RESOURCEREFLIST: { T<ResourceRefList> fn; fn(args...); break; }
     case VAR_INTVECTOR2: { T<IntVector2> fn; fn(args...); break; }
     case VAR_INTVECTOR3: { T<IntVector3> fn; fn(args...); break; }
+    case VAR_MATRIX3: { T<Matrix3> fn; fn(args...); break; }
+    case VAR_MATRIX3X4: { T<Matrix3x4> fn; fn(args...); break; }
+    case VAR_MATRIX4: { T<Matrix4> fn; fn(args...); break; }
+    case VAR_RECT: { T<Rect> fn; fn(args...); break; }
+    case VAR_INTRECT: { T<IntRect> fn; fn(args...); break; }
+    case VAR_DOUBLEVECTOR2: { T<DoubleVector2> fn; fn(args...); break; }
+    case VAR_DOUBLEVECTOR3: { T<DoubleVector3> fn; fn(args...); break; }
     default:
         assert(!"Not implemented");
     }

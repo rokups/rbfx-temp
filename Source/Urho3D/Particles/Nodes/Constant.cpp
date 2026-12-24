@@ -63,6 +63,7 @@ void Constant::Instance::Update(UpdateContext& context)
     case VAR_BOOL: context.GetSpan<bool>(pin0.GetMemoryReference())[0] = node_->value_.GetBool(); break;
     case VAR_INT64: context.GetSpan<long long>(pin0.GetMemoryReference())[0] = node_->value_.GetInt64(); break;
     case VAR_FLOAT: context.GetSpan<float>(pin0.GetMemoryReference())[0] = node_->value_.GetFloat(); break;
+    case VAR_DOUBLE: context.GetSpan<double>(pin0.GetMemoryReference())[0] = node_->value_.GetDouble(); break;
     case VAR_VECTOR2: context.GetSpan<Vector2>(pin0.GetMemoryReference())[0] = node_->value_.GetVector2(); break;
     case VAR_VECTOR3: context.GetSpan<Vector3>(pin0.GetMemoryReference())[0] = node_->value_.GetVector3(); break;
     case VAR_VECTOR4: context.GetSpan<Vector4>(pin0.GetMemoryReference())[0] = node_->value_.GetVector4(); break;
@@ -79,6 +80,14 @@ void Constant::Instance::Update(UpdateContext& context)
     case VAR_MATRIX3X4: context.GetSpan<Matrix3x4>(pin0.GetMemoryReference())[0] = node_->value_.GetMatrix3x4(); break;
     case VAR_MATRIX4: context.GetSpan<Matrix4>(pin0.GetMemoryReference())[0] = node_->value_.GetMatrix4(); break;
     case VAR_COLOR: context.GetSpan<Color>(pin0.GetMemoryReference())[0] = node_->value_.GetColor(); break;
+    case VAR_RECT: context.GetSpan<Rect>(pin0.GetMemoryReference())[0] = node_->value_.GetRect(); break;
+    case VAR_INTRECT: context.GetSpan<IntRect>(pin0.GetMemoryReference())[0] = node_->value_.GetIntRect(); break;
+    case VAR_DOUBLEVECTOR2:
+        context.GetSpan<DoubleVector2>(pin0.GetMemoryReference())[0] = node_->value_.GetDoubleVector2();
+        break;
+    case VAR_DOUBLEVECTOR3:
+        context.GetSpan<DoubleVector3>(pin0.GetMemoryReference())[0] = node_->value_.GetDoubleVector3();
+        break;
     case VAR_VARIANTCURVE:
         context.GetSpan<const VariantCurve*>(pin0.GetMemoryReference())[0] = &node_->value_.GetVariantCurve();
         break;
