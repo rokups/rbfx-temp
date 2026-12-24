@@ -754,7 +754,7 @@ void RigidBody::UpdateMass()
     {
         btDiscreteDynamicsWorld* world = physicsWorld_->GetWorld();
         world->removeRigidBody(body_.get());
-        world->addRigidBody(body_.get(), (short)collisionLayer_, (short)collisionMask_);
+        world->addRigidBody(body_.get(), static_cast<int>(collisionLayer_), static_cast<int>(collisionMask_));
     }
 }
 
@@ -927,7 +927,7 @@ void RigidBody::AddBodyToWorld()
         return;
 
     btDiscreteDynamicsWorld* world = physicsWorld_->GetWorld();
-    world->addRigidBody(body_.get(), (short)collisionLayer_, (short)collisionMask_);
+    world->addRigidBody(body_.get(), static_cast<int>(collisionLayer_), static_cast<int>(collisionMask_));
     inWorld_ = true;
     readdBody_ = false;
     hasSimulated_ = false;

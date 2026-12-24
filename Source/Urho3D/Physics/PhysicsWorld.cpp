@@ -426,8 +426,8 @@ void PhysicsWorld::Raycast(ea::vector<PhysicsRaycastResult>& result, const Ray& 
 
     btCollisionWorld::AllHitsRayResultCallback
         rayCallback(ToBtVector3(ray.origin_), ToBtVector3(ray.origin_ + maxDistance * ray.direction_));
-    rayCallback.m_collisionFilterGroup = (short)0xffff;
-    rayCallback.m_collisionFilterMask = (short)collisionMask;
+    rayCallback.m_collisionFilterGroup = btBroadphaseProxy::AllFilter;
+    rayCallback.m_collisionFilterMask = static_cast<int>(collisionMask);
 
     world_->rayTest(rayCallback.m_rayFromWorld, rayCallback.m_rayToWorld, rayCallback);
 
@@ -454,8 +454,8 @@ void PhysicsWorld::RaycastSingle(PhysicsRaycastResult& result, const Ray& ray, f
 
     btCollisionWorld::ClosestRayResultCallback
         rayCallback(ToBtVector3(ray.origin_), ToBtVector3(ray.origin_ + maxDistance * ray.direction_));
-    rayCallback.m_collisionFilterGroup = (short)0xffff;
-    rayCallback.m_collisionFilterMask = (short)collisionMask;
+    rayCallback.m_collisionFilterGroup = btBroadphaseProxy::AllFilter;
+    rayCallback.m_collisionFilterMask = static_cast<int>(collisionMask);
 
     world_->rayTest(rayCallback.m_rayFromWorld, rayCallback.m_rayToWorld, rayCallback);
 
@@ -500,8 +500,8 @@ void PhysicsWorld::RaycastSingleSegmented(PhysicsRaycastResult& result, const Ra
         const btVector3 end = start + distance * direction;
 
         btCollisionWorld::ClosestRayResultCallback rayCallback(start, end);
-        rayCallback.m_collisionFilterGroup = (short)0xffff;
-        rayCallback.m_collisionFilterMask = (short)collisionMask;
+        rayCallback.m_collisionFilterGroup = btBroadphaseProxy::AllFilter;
+        rayCallback.m_collisionFilterMask = static_cast<int>(collisionMask);
 
         world_->rayTest(rayCallback.m_rayFromWorld, rayCallback.m_rayToWorld, rayCallback);
 
@@ -541,8 +541,8 @@ void PhysicsWorld::SphereCast(PhysicsRaycastResult& result, const Ray& ray, floa
 
     btCollisionWorld::ClosestConvexResultCallback
         convexCallback(ToBtVector3(ray.origin_), ToBtVector3(endPos));
-    convexCallback.m_collisionFilterGroup = (short)0xffff;
-    convexCallback.m_collisionFilterMask = (short)collisionMask;
+    convexCallback.m_collisionFilterGroup = btBroadphaseProxy::AllFilter;
+    convexCallback.m_collisionFilterMask = static_cast<int>(collisionMask);
 
     world_->convexSweepTest(&shape, btTransform(btQuaternion::getIdentity(), convexCallback.m_convexFromWorld),
         btTransform(btQuaternion::getIdentity(), convexCallback.m_convexToWorld), convexCallback);
@@ -583,7 +583,7 @@ void PhysicsWorld::ConvexCast(PhysicsRaycastResult& result, CollisionShape* shap
     auto* bodyComp = shape->GetComponent<RigidBody>();
     btRigidBody* body = bodyComp ? bodyComp->GetBody() : nullptr;
     btBroadphaseProxy* proxy = body ? body->getBroadphaseProxy() : nullptr;
-    short group = 0;
+    int group = 0;
     if (proxy)
     {
         group = proxy->m_collisionFilterGroup;
@@ -634,8 +634,8 @@ void PhysicsWorld::ConvexCast(PhysicsRaycastResult& result, btCollisionShape* sh
     URHO3D_PROFILE("PhysicsConvexCast");
 
     btCollisionWorld::ClosestConvexResultCallback convexCallback(ToBtVector3(startPos), ToBtVector3(endPos));
-    convexCallback.m_collisionFilterGroup = (short)0xffff;
-    convexCallback.m_collisionFilterMask = (short)collisionMask;
+    convexCallback.m_collisionFilterGroup = btBroadphaseProxy::AllFilter;
+    convexCallback.m_collisionFilterMask = static_cast<int>(collisionMask);
 
     world_->convexSweepTest(static_cast<btConvexShape*>(shape), btTransform(ToBtQuaternion(startRot),
             convexCallback.m_convexFromWorld), btTransform(ToBtQuaternion(endRot), convexCallback.m_convexToWorld),

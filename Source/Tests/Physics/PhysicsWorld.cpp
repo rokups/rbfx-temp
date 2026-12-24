@@ -61,3 +61,19 @@ TEST_CASE("Raycast for all hits replaces the result and gives the fraction of ea
     for (const PhysicsRaycastResult& hit : result)
         CHECK(hit.hitFraction_ == Catch::Approx(hit.distance_ / 20.0f).margin(0.01));
 }
+
+TEST_CASE("Collision layers above 16 bits work")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto world = scene->CreateComponent<PhysicsWorld>();
+    RigidBody* body = CreateBox(scene, Vector3::ZERO, 0.0f);
+    body->SetCollisionLayer(1u << 16);
+    const Ray ray{{0.0f, 10.0f, 0.0f}, Vector3::DOWN};
+
+    PhysicsRaycastResult hit;
+    world->RaycastSingle(hit, ray, 20.0f, 1u << 16);
+    CHECK(hit.body_ == body);
+    world->RaycastSingle(hit, ray, 20.0f, 0x8000);
+    CHECK(hit.body_ == nullptr);
+}
