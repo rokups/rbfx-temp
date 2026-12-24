@@ -25,7 +25,11 @@ void MultitouchAdapter::SetEnabled(bool enabled)
         if (enabled_)
             SubscribeToEvents();
         else
+        {
             UnsubscribeFromEvents();
+            touches_.clear();
+            acceptTouches_ = true;
+        }
     }
 }
 void MultitouchAdapter::SubscribeToEvents()
@@ -71,6 +75,9 @@ void MultitouchAdapter::HandleTouchBegin(StringHash /*eventType*/, VariantMap& e
             }
 
             SendEvent(MULTITOUCH_CANCEL);
+            // The event handler can disable the adapter.
+            if (!enabled_)
+                return;
 
             auto& touch = touches_.emplace_back();
             touch.touchID_ = touchId;
@@ -92,6 +99,9 @@ void MultitouchAdapter::HandleTouchEnd(StringHash /*eventType*/, VariantMap& eve
         {
             activeTouch->pos_ = IntVector2(eventData[P_X].GetInt(), eventData[P_Y].GetInt());
             SendEvent(MULTITOUCH_END);
+            // A handler that disables the adapter clears the touches.
+            if (touches_.empty())
+                return;
 
             touches_.erase_unsorted(activeTouch);
 
