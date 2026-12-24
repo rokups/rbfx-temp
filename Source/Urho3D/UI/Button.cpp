@@ -122,7 +122,9 @@ void Button::OnClickEnd(const IntVector2& position, const IntVector2& screenPosi
 void Button::OnDragMove(const IntVector2& position, const IntVector2& screenPosition, const IntVector2& deltaPos, MouseButtonFlags buttons,
     QualifierFlags qualifiers, Cursor* cursor)
 {
-    SetPressed(true);
+    // OnClickEnd releases only the left button
+    if (buttons & MOUSEB_LEFT)
+        SetPressed(true);
 }
 
 void Button::OnKey(Key key, MouseButtonFlags buttons, QualifierFlags qualifiers)
