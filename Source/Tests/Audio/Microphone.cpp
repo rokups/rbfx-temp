@@ -5,6 +5,7 @@
 #include "AudioTestUtils.h"
 
 #include <Urho3D/Audio/AudioEvents.h>
+#include <Urho3D/Audio/BufferedSoundStream.h>
 #include <Urho3D/Audio/Microphone.h>
 
 TEST_CASE("Audio closes the microphone of the removed device")
@@ -59,4 +60,25 @@ TEST_CASE("Microphone sends the end of a recording")
     mic->Update(reinterpret_cast<unsigned char*>(data), sizeof(data));
     mic->SetEnabled(false);
     CHECK(length == 16);
+}
+
+TEST_CASE("Microphone with a linked stream limits its buffer and keeps the newest data")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto mic = MakeShared<Microphone>(context);
+    mic->SetEnabled(true);
+    bool linked = false;
+    SECTION("Linked") { linked = true; }
+    SECTION("Not linked") {}
+    if (linked)
+        mic->Link(MakeShared<BufferedSoundStream>());
+
+    ea::vector<short> data(48000, 1);
+    for (unsigned i = 0; i < 61; ++i)
+    {
+        data.back() = static_cast<short>(i);
+        mic->Update(reinterpret_cast<unsigned char*>(data.data()), data.size() * sizeof(short));
+    }
+    CHECK(mic->GetData().size() == 48000 * (linked ? 60 : 61));
+    CHECK(mic->GetData().back() == 60);
 }

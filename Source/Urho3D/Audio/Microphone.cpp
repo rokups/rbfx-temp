@@ -18,6 +18,9 @@
 namespace Urho3D
 {
 
+/// Limit of the recorded data while a stream is linked: one minute at 48 kHz.
+static const unsigned MAX_BUFFERED_SAMPLES = 48000 * 60;
+
 Microphone::Microphone(Context* ctx) : Object(ctx),
     micID_(0),
     frequency_(0u),
@@ -129,6 +132,10 @@ void Microphone::Update(unsigned char* rawData, int rawDataLen)
 
     auto buffPtr = buffer_.data();
     memcpy(buffPtr + sz, rawData, rawDataLen);
+
+    // The linked stream uses the data, so the buffer can have no reader. Drop the oldest data.
+    if (linkedStream_ && buffer_.size() > MAX_BUFFERED_SAMPLES)
+        buffer_.erase(buffer_.begin(), buffer_.end() - MAX_BUFFERED_SAMPLES);
 
     if (linkedStream_)
         linkedStream_->AddData(rawData, rawDataLen);

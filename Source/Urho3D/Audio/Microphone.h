@@ -27,12 +27,12 @@ public:
     /// Register factory.
     static void RegisterObject(Context*);
 
-    /// Gets direct access to the data.
+    /// Gets direct access to the data. While a stream is linked, only the newest 2880000 samples stay.
     ea::vector<int16_t>& GetData() { return buffer_; }
     /// Gets direct access to the data.
     const ea::vector<int16_t>& GetData() const { return buffer_; }
 
-    /// Copies the current data into the destination array.
+    /// Copies the current data into the destination array. See GetData() for the limit.
     void CopyData(ea::vector<int16_t>& dest) const;
 
     /// Wipes the buffer clean.
