@@ -323,6 +323,10 @@ void Text3D::SetWidth(int width)
 
 void Text3D::SetColor(const Color& color)
 {
+    // TextRenderer3D sets the color on each frame. Do not build the text again for the same color.
+    if (!text_.HasColorGradient() && text_.GetColor(C_TOPLEFT) == color)
+        return;
+
     float oldAlpha = text_.GetColor(C_TOPLEFT).a_;
     text_.SetColor(color);
 
