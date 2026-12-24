@@ -115,6 +115,8 @@ protected:
     void UpdateSourceBatchesSpriter();
     /// Dispose.
     void Dispose();
+    /// Create the instance for the current animation set.
+    void CreateInstance();
 
     /// Speed.
     float speed_;

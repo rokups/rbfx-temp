@@ -9,6 +9,7 @@
 #include "Urho3D/Graphics/Technique.h"
 #include "Urho3D/IO/Log.h"
 #include "Urho3D/Resource/ResourceCache.h"
+#include "Urho3D/Resource/ResourceEvents.h"
 #include "Urho3D/Scene/Scene.h"
 #include "Urho3D/Scene/SceneEvents.h"
 #include "Urho3D/Urho2D/AnimatedSprite2D.h"
@@ -87,16 +88,38 @@ void AnimatedSprite2D::SetAnimationSet(AnimationSet2D* animationSet)
 
     Dispose();
 
+    if (animationSet_)
+        UnsubscribeFromEvents(animationSet_);
+
     animationSet_ = animationSet;
     if (!animationSet_)
         return;
 
+    // The instance points into the data of the set, and a reload deletes this data.
+    SubscribeToEvent(animationSet_, E_RELOADSTARTED, [this] { Dispose(); });
+    const auto restore = [this]
+    {
+        CreateInstance();
+        SetAnimation(animationName_, loopMode_);
+    };
+    SubscribeToEvent(animationSet_, E_RELOADFINISHED, restore);
+    SubscribeToEvent(animationSet_, E_RELOADFAILED, restore);
+
+    CreateInstance();
+
+    // Clear animation name
+    animationName_.clear();
+    loopMode_ = LM_DEFAULT;
+}
+
+void AnimatedSprite2D::CreateInstance()
+{
     SetSprite(animationSet_->GetSprite());
 
 #ifdef URHO3D_SPINE
     if (animationSet_->GetSkeletonData())
     {
-        spSkeletonData* skeletonData = animationSet->GetSkeletonData();
+        spSkeletonData* skeletonData = animationSet_->GetSkeletonData();
 
         // Create skeleton
         skeleton_ = spSkeleton_create(skeletonData);
@@ -126,10 +149,6 @@ void AnimatedSprite2D::SetAnimationSet(AnimationSet2D* animationSet)
             spriterInstance_->SetEntity(entity_);
         }
     }
-
-    // Clear animation name
-    animationName_.clear();
-    loopMode_ = LM_DEFAULT;
 }
 
 void AnimatedSprite2D::SetEntity(const ea::string& entity)
@@ -493,6 +512,7 @@ void AnimatedSprite2D::Dispose()
     }
 #endif
     spriterInstance_.reset();
+    sourceBatches_[0].vertices_.clear();
 }
 
 }

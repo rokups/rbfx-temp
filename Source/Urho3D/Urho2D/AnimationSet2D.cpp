@@ -279,6 +279,7 @@ bool AnimationSet2D::BeginLoadSpriter(Deserializer& source)
     if (!spriterData_->Load(buffer.get(), dataSize))
     {
         URHO3D_LOGERROR("Could not spriter data from " + source.GetName());
+        spriterData_.reset();
         return false;
     }
 
