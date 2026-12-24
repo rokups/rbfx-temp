@@ -1230,8 +1230,11 @@ void RenderDevice::UpdateWindowSettings(const WindowSettings& settings)
         oldSettings.refreshRate_ = newSettings.refreshRate_;
         oldSettings.monitor_ = newSettings.monitor_;
 
-        if (sizeChanged && oldSettings.mode_ == WindowMode::Windowed)
+        const bool isWindowed = oldSettings.mode_ == WindowMode::Windowed;
+        if (isWindowed)
         {
+            // SDL ignores a new size if the window is in fullscreen mode, so leave this mode first
+            SetWindowFullscreen(window_.get(), oldSettings);
             SDL_SetWindowSize(window_.get(), oldSettings.size_.x_, oldSettings.size_.y_);
         }
         if (monitorChanged)
@@ -1240,7 +1243,8 @@ void RenderDevice::UpdateWindowSettings(const WindowSettings& settings)
             const int position = SDL_WINDOWPOS_CENTERED_DISPLAY(GetSDLDisplayID(oldSettings.monitor_));
             SDL_SetWindowPosition(window_.get(), position, position);
         }
-        SetWindowFullscreen(window_.get(), oldSettings);
+        if (!isWindowed)
+            SetWindowFullscreen(window_.get(), oldSettings);
 
         // Window changes are asynchronous
         SDL_SyncWindow(window_.get());
