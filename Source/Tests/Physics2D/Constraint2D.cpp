@@ -168,3 +168,16 @@ TEST_CASE("2D gear joint is released with its source joint")
     setup.jointA_->Remove();
     CHECK(!setup.gear_->GetJoint());
 }
+
+TEST_CASE("2D joint attribute defaults are the initial values")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    for (StringHash type : {ConstraintPrismatic2D::GetTypeStatic(), ConstraintPulley2D::GetTypeStatic(),
+             ConstraintGear2D::GetTypeStatic()})
+    {
+        const auto object = context->CreateObject(type);
+        const auto serializable = static_cast<Serializable*>(object.Get());
+        for (const AttributeInfo& info : *serializable->GetAttributes())
+            CHECK(serializable->GetAttribute(info.name_) == serializable->GetAttributeDefault(info.name_));
+    }
+}
