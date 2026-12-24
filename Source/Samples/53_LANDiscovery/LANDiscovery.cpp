@@ -147,19 +147,14 @@ void LANDiscovery::HandleNetworkHostDiscovered(StringHash eventType, VariantMap&
 
     // Refresh server that reannounced itself
     {
-        auto it = serverListItems_.find(id);
-        if (it != serverListItems_.end())
-        {
+        if (serverListItems_.contains(id))
             URHO3D_LOGINFO("Server {} reannounced itself!", name);
-            it->second.lastSeen_ = Time::GetTimeSinceEpoch();
-        }
         else
-        {
             URHO3D_LOGINFO("Server {} discovered!", name);
-            serverListItems_[id] = {
-                name, data["Players"].GetInt(), eventData[P_ADDRESS].GetString(), (unsigned short)eventData[P_PORT].GetUInt(),
-                Time::GetTimeSinceEpoch()};
-        }
+
+        serverListItems_[id] = {
+            name, data["Players"].GetInt(), eventData[P_ADDRESS].GetString(), (unsigned short)eventData[P_PORT].GetUInt(),
+            Time::GetTimeSinceEpoch()};
     }
 
     FormatServerListUI();
