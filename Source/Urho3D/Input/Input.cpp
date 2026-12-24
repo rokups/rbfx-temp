@@ -1274,8 +1274,25 @@ void Input::RemoveAllGestures()
 #endif
 }
 
+static void CloseJoystick(JoystickState& state)
+{
+    // A screen joystick has no handle.
+    if (state.controller_)
+        SDL_GameControllerClose(state.controller_);
+    if (state.joystick_)
+        SDL_JoystickClose(state.joystick_);
+    state.controller_ = nullptr;
+    state.joystick_ = nullptr;
+}
+
 SDL_JoystickID Input::OpenJoystick(unsigned index)
 {
+    // SDL also reports the devices that are open since startup. A second open adds a reference.
+    const SDL_JoystickID openID = SDL_JoystickGetDeviceInstanceID(index);
+    const auto openState = joysticks_.find(openID);
+    if (openState != joysticks_.end() && openState->second.joystick_)
+        return openID;
+
     SDL_Joystick* joystick = SDL_JoystickOpen(index);
     if (!joystick)
     {
@@ -1289,7 +1306,8 @@ SDL_JoystickID Input::OpenJoystick(unsigned index)
     state.joystick_ = joystick;
     state.type_ = static_cast<JoystickDeviceType>(SDL_JoystickGetDeviceType(index));
     state.joystickID_ = joystickID;
-    state.name_ = SDL_JoystickName(joystick);
+    if (const char* name = SDL_JoystickName(joystick))
+        state.name_ = name;
     if (SDL_IsGameController(index))
         state.controller_ = SDL_GameControllerOpen(index);
 
@@ -1617,6 +1635,8 @@ void Input::Initialize()
 
 void Input::ResetJoysticks()
 {
+    for (auto& [id, state] : joysticks_)
+        CloseJoystick(state);
     joysticks_.clear();
 
     // Open each detected joystick automatically on startup
@@ -2303,7 +2323,12 @@ void Input::HandleSDLEvent(void* sdlEvent)
         {
             using namespace JoystickDisconnected;
 
-            joysticks_.erase(evt.jdevice.which);
+            const auto iter = joysticks_.find(evt.jdevice.which);
+            if (iter != joysticks_.end())
+            {
+                CloseJoystick(iter->second);
+                joysticks_.erase(iter);
+            }
 
             VariantMap& eventData = GetEventDataMap();
             eventData[P_JOYSTICKID] = evt.jdevice.which;
