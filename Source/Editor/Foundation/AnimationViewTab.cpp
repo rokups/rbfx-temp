@@ -41,7 +41,6 @@ AnimationViewTab::~AnimationViewTab()
 
 bool AnimationViewTab::CanOpenResource(const ResourceFileDescriptor& desc)
 {
-    auto name = desc.typeNames_.begin()->c_str();
     return desc.HasObjectType<Animation>();
 }
 
