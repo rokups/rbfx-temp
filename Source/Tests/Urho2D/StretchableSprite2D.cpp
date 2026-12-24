@@ -41,3 +41,18 @@ TEST_CASE("Border change of StretchableSprite2D updates the vertices")
     sprite->SetBorder({4, 4, 4, 4});
     CHECK(sprite->GetSourceBatches()[0].vertices_.size() == 4 * 9);
 }
+
+TEST_CASE("Borders of StretchableSprite2D stay in the sprite rectangle")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto sprite = CreateSprite(scene);
+    sprite->SetBorder({4, 4, 4, 4});
+    sprite->SetFlip(true, false);
+
+    for (const Vertex2D& vertex : sprite->GetSourceBatches()[0].vertices_)
+    {
+        CHECK((vertex.uv_.x_ >= 0.0f && vertex.uv_.x_ <= 0.25f));
+        CHECK((vertex.uv_.y_ >= 0.0f && vertex.uv_.y_ <= 0.25f));
+    }
+}

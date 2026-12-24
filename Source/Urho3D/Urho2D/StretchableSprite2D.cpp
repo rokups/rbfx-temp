@@ -57,8 +57,9 @@ void prepareXYCoords(float coords[4], float low, float high, float lowBorder, fl
 void prepareUVCoords(float coords[4], float low, float high, float lowBorder, float highBorder, float drawSize)
 {
     coords[0] = low;
-    coords[1] = low + lowBorder / drawSize;
-    coords[2] = high - highBorder / drawSize;
+    // The range is negative for a flipped sprite and for the v axis.
+    coords[1] = low + lowBorder / drawSize * (high - low);
+    coords[2] = high - highBorder / drawSize * (high - low);
     coords[3] = high;
 }
 
@@ -164,8 +165,8 @@ void StretchableSprite2D::UpdateSourceBatches()
 
     prepareUVCoords(us, textureRect_.min_.x_, textureRect_.max_.x_, effectiveBorder.min_.x_, effectiveBorder.max_.x_,
         drawRect_.max_.x_ - drawRect_.min_.x_);
-    prepareUVCoords(vs, textureRect_.min_.y_, textureRect_.max_.y_, -effectiveBorder.min_.y_,
-        -effectiveBorder.max_.y_ /* texture y direction inverted*/, drawRect_.max_.y_ - drawRect_.min_.y_);
+    prepareUVCoords(vs, textureRect_.min_.y_, textureRect_.max_.y_, effectiveBorder.min_.y_, effectiveBorder.max_.y_,
+        drawRect_.max_.y_ - drawRect_.min_.y_);
 
     Vertex2D vtx[4][4]; // prepare all vertices
     prepareVertices(vtx, xs, ys, us, vs, color_.ToUInt(), node_->GetWorldPosition(), node_->GetWorldRotation());
