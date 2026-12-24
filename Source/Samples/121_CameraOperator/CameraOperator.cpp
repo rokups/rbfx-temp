@@ -57,6 +57,7 @@ void CameraOperatorSample::Start()
         checkBox->SetPosition(pos);
         GetUIRoot()->AddChild(checkBox);
         checkBox->SetStyleAuto();
+        CreateCheckBoxLabel(checkBox);
         SubscribeToEvent(checkBox, E_TOGGLED, &CameraOperatorSample::TrackCubeAToggled);
     }
     {
@@ -66,6 +67,7 @@ void CameraOperatorSample::Start()
         checkBox->SetPosition(pos);
         GetUIRoot()->AddChild(checkBox);
         checkBox->SetStyleAuto();
+        CreateCheckBoxLabel(checkBox);
         SubscribeToEvent(checkBox, E_TOGGLED, &CameraOperatorSample::TrackCubeBToggled);
     }
     {
@@ -75,8 +77,17 @@ void CameraOperatorSample::Start()
         checkBox->SetPosition(pos);
         GetUIRoot()->AddChild(checkBox);
         checkBox->SetStyleAuto();
+        CreateCheckBoxLabel(checkBox);
         SubscribeToEvent(checkBox, E_TOGGLED, &CameraOperatorSample::OrthographicToggled);
     }
+}
+
+void CameraOperatorSample::CreateCheckBoxLabel(CheckBox* checkBox)
+{
+    auto* label = checkBox->CreateChild<Text>();
+    label->SetStyleAuto();
+    label->SetText(checkBox->GetName());
+    label->SetPosition(24, 0);
 }
 
 void CameraOperatorSample::CreateScene()

@@ -13,6 +13,7 @@ namespace Urho3D
 class Node;
 class Scene;
 class CameraOperator;
+class CheckBox;
 
 } // namespace Urho3D
 
@@ -40,6 +41,8 @@ public:
 private:
     /// Construct the scene content.
     void CreateScene();
+    /// Show the name of a check box next to it.
+    void CreateCheckBoxLabel(CheckBox* checkBox);
     /// Construct an instruction text to the UI.
     void CreateInstructions();
     /// Set up a viewport for displaying the scene.
