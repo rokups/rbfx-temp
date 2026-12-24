@@ -963,7 +963,7 @@ void UI::Render(VertexBuffer* buffer, const ea::vector<UIBatch>& batches, unsign
     drawQueue->Reset();
 
     const float elapsedTime = static_cast<float>(GetSubsystem<Time>()->GetElapsedTime());
-    UIBatchStateCreateContext batchStateCreateContext{ vertexBuffer_, nullptr };
+    UIBatchStateCreateContext batchStateCreateContext{ buffer, nullptr };
     Material* lastCustomMaterial = nullptr;
     for (unsigned i = batchStart; i < batchEnd; ++i)
     {
@@ -1017,7 +1017,7 @@ void UI::Render(VertexBuffer* buffer, const ea::vector<UIBatch>& batches, unsign
             drawQueue->CommitShaderParameterGroup(SP_MATERIAL);
         }
 
-        drawQueue->SetVertexBuffers({vertexBuffer_});
+        drawQueue->SetVertexBuffers({buffer});
 
         IntRect scissor = batch.scissor_;
         scissor.left_ = (int)(scissor.left_ * uiScale_);
