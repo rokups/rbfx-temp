@@ -609,7 +609,7 @@ void Project::EnsureDirectoryInitialized()
         emptyFile.SaveFile(settingsJsonPath_);
     }
 
-    if (!fs->FileExists(projectJsonPath_))
+    if (!flags_.Test(ProjectFlag::ReadOnly) && !fs->FileExists(projectJsonPath_))
     {
         if (fs->DirExists(projectJsonPath_))
             fs->RemoveDir(projectJsonPath_, true);
@@ -662,12 +662,17 @@ void Project::InitializeDefaultProject()
     DefaultSceneParameters params;
     params.highQuality_ = true;
     params.createObjects_ = true;
-    CreateDefaultScene(context_, dataPath_ + defaultSceneName, params);
+
+    // The data directory can have files even if the project file is missing
+    auto fs = GetSubsystem<FileSystem>();
+    if (!fs->FileExists(dataPath_ + defaultSceneName))
+        CreateDefaultScene(context_, dataPath_ + defaultSceneName, params);
 
     const auto request = MakeShared<OpenResourceRequest>(context_, defaultSceneName);
     ProcessRequest(request, nullptr);
 
-    CreateAssetPipeline(context_, defaultAssetPipeline_);
+    if (!fs->FileExists(defaultAssetPipeline_))
+        CreateAssetPipeline(context_, defaultAssetPipeline_);
 
     Save();
 }

@@ -177,3 +177,18 @@ TEST_CASE("Project imports an asset again after a failed import")
     CHECK(runProject(false) == 1);
     CHECK(runProject(false) == 0);
 }
+
+TEST_CASE("Project without Project.json keeps the existing data")
+{
+    TestProject test;
+    test.Write("Data/Scenes/Default.scene", "user scene");
+    test.Write("Data/Default.assetpipeline", "user pipeline");
+
+    const auto flags = GENERATE(ProjectFlags{}, ProjectFlags{ProjectFlag::ReadOnly});
+    test.Open(flags);
+    test.Close();
+
+    CHECK(test.Read("Data/Scenes/Default.scene") == "user scene");
+    CHECK(test.Read("Data/Default.assetpipeline") == "user pipeline");
+    CHECK(test.fs_->FileExists(test.path_ + "Project.json") == !flags.Test(ProjectFlag::ReadOnly));
+}
