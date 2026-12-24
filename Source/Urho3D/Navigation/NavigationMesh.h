@@ -84,7 +84,7 @@ public:
     void SetMaxTiles(int maxTiles) { maxTiles_ = Max(maxTiles, 1); }
     /// Set tile size.
     /// @property
-    void SetTileSize(int size);
+    virtual void SetTileSize(int size);
     /// Set cell size.
     /// @property
     void SetCellSize(float size);

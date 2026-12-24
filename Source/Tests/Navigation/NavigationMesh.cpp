@@ -211,4 +211,13 @@ TEST_CASE("Nav area IDs are limited to the Detour range")
     CHECK(area->GetAreaID() == 1);
 }
 
+TEST_CASE("Tile size of the dynamic navigation mesh is limited")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<DynamicNavigationMesh>(scene);
+    mesh->SetAttribute("Tile Size", 256);
+    CHECK(mesh->GetTileSize() == 255);
+}
+
 #endif

@@ -219,6 +219,11 @@ void DynamicNavigationMesh::RegisterObject(Context* context)
     URHO3D_ACCESSOR_ATTRIBUTE("Is Enabled", IsEnabled, SetEnabled, bool, true, AM_DEFAULT);
 }
 
+void DynamicNavigationMesh::SetTileSize(int size)
+{
+    NavigationMesh::SetTileSize(Min(size, 255));
+}
+
 void DynamicNavigationMesh::OffsetCacheTile(ByteSpan tileData, const IntVector2& tileOffset, int offsetY)
 {
     if (tileData.size() < sizeof(dtTileCacheLayerHeader))

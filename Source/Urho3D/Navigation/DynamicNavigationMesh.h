@@ -50,6 +50,8 @@ public:
 
     /// Return tile data.
     ea::vector<unsigned char> GetTileData(const IntVector2& tileIndex) const override;
+    /// Set tile size. Limited to 255, the tile cache keeps the size in one byte.
+    void SetTileSize(int size) override;
     /// Return whether the Obstacle is touching the given tile.
     bool IsObstacleInTile(Obstacle* obstacle, const IntVector2& tileIndex) const;
     /// Add tile to navigation mesh.
