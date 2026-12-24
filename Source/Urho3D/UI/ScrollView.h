@@ -188,6 +188,8 @@ protected:
     float scrollSnapEpsilon_;
     /// Used to trigger scroll smoothing when false.
     bool scrollTouchDown_;
+    /// Bit mask of the touches that began inside the view.
+    unsigned activeTouches_{};
     /// Used to prevent touch scroll - scroll bar conflict.
     bool barScrolling_;
     /// Used to determine if child elements should be disabled while touch scrolling, to prevent their trigger.

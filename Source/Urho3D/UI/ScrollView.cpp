@@ -533,6 +533,11 @@ void ScrollView::HandleTouchMove(StringHash eventType, VariantMap& eventData)
 {
     using namespace TouchMove;
 
+    // Only the touches that begin inside the view scroll it
+    const unsigned touchBit = 1u << eventData[P_TOUCHID].GetInt();
+    if (eventType != E_TOUCHBEGIN && !(activeTouches_ & touchBit))
+        return;
+
     if (eventType == E_TOUCHMOVE && !barScrolling_)
     {
         scrollTouchDown_ = true;
@@ -563,7 +568,13 @@ void ScrollView::HandleTouchMove(StringHash eventType, VariantMap& eventData)
     {
         int X = eventData[P_X].GetInt();
         int Y = eventData[P_Y].GetInt();
-        IntVector2 pos = IntVector2(X, Y);
+        const IntVector2 pos = GetSubsystem<UI>()->ConvertSystemToUI(IntVector2(X, Y));
+        if (!IsInside(pos, true))
+        {
+            activeTouches_ &= ~touchBit;
+            return;
+        }
+        activeTouches_ |= touchBit;
 
         // Prevent conflict between touch scroll and scrollbar scroll
         if (horizontalScrollBar_->IsVisible() && horizontalScrollBar_->IsInsideCombined(pos, true))
@@ -578,6 +589,8 @@ void ScrollView::HandleTouchMove(StringHash eventType, VariantMap& eventData)
     }
     else if (eventType == E_TOUCHEND)
     {
+        activeTouches_ &= ~touchBit;
+
         // 'Flick' action
         // Release any auto disabled children
         if (scrollChildrenDisable_)
