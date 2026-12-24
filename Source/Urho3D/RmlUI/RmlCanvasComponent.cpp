@@ -54,6 +54,8 @@ void RmlCanvasComponent::RegisterObject(Context* context)
     URHO3D_ACCESSOR_ATTRIBUTE("Texture", GetTextureRef, SetTextureRef, ResourceRef, ResourceRef(Texture2D::GetTypeStatic()), AM_DEFAULT);
     URHO3D_ATTRIBUTE("Remap Mouse Position", bool, remapMousePos_, true, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Clear Color", GetClearColor, SetClearColor, Color, Color::TRANSPARENT_BLACK, AM_DEFAULT);
+    // Keep new attributes last: binary files store the values by position
+    URHO3D_ACCESSOR_ATTRIBUTE("Is Enabled", IsEnabled, SetEnabled, bool, true, AM_DEFAULT);
 }
 
 void RmlCanvasComponent::OnNodeSet(Node* previousNode, Node* currentNode)
