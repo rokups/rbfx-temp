@@ -196,7 +196,14 @@ void Run(const ea::vector<ea::string>& arguments)
             // Fallthrough
         case 'l':
             {
-                const ea::unordered_map<ea::string, PackageEntry>& entries = packageFile->GetEntries();
+                // An empty file has the same offset as the next file, so the size is the second key
+                const auto& entryMap = packageFile->GetEntries();
+                ea::vector<ea::pair<ea::string, PackageEntry>> entries(entryMap.begin(), entryMap.end());
+                ea::quick_sort(entries.begin(), entries.end(), [](const auto& lhs, const auto& rhs)
+                {
+                    return ea::tie(lhs.second.offset_, lhs.second.size_) < ea::tie(rhs.second.offset_, rhs.second.size_);
+                });
+
                 for (auto i = entries.begin(); i != entries.end();)
                 {
                     auto current = i++;
