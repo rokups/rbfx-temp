@@ -33,6 +33,18 @@ public:
         }
     }
 
+    /// Move the coordinates on a face of the box inward by a random part of the thickness.
+    static void ApplyThickness(Vector3& pos, const Vector3& thickness)
+    {
+        for (unsigned axis = 0; axis < 3; ++axis)
+        {
+            float& value = (&pos.x_)[axis];
+            const float axisThickness = (&thickness.x_)[axis];
+            if (axisThickness > 0.0f && Abs(value) == 1.0f)
+                value *= 1.0f - Urho3D::Random() * axisThickness;
+        }
+    }
+
     void Generate(Vector3& pos, Vector3& vel) const
     {
         const Box* box = static_cast<Box*>(GetGraphNode());
@@ -57,6 +69,7 @@ public:
             case 10: pos = Vector3{+1.0f, -1.0f, x}; break;
             case 11: pos = Vector3{+1.0f, +1.0f, x}; break;
             }
+            ApplyThickness(pos, box->GetBoxThickness());
             vel = pos.Normalized();
             break;
         }
@@ -73,6 +86,7 @@ public:
             case 4: pos = Vector3{-1.0f, x, y}; break;
             case 5: pos = Vector3{1.0f, x, y}; break;
             }
+            ApplyThickness(pos, box->GetBoxThickness());
             vel = pos.Normalized();
             break;
         }

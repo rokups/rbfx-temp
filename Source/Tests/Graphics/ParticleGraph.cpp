@@ -13,10 +13,12 @@
 #include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Particles/ParticleGraphEffect.h>
 #include <Urho3D/Particles/All.h>
+#include <Urho3D/Particles/Emitter.h>
 #include <Urho3D/Scene/Scene.h>
 #include <EASTL/variant.h>
 
 using namespace Urho3D;
+using ParticleGraphNodes::EmitFrom;
 
 namespace
 {
@@ -716,4 +718,37 @@ TEST_CASE("Expire and Destroy in the init graph remove the new particle")
     REQUIRE(layer->GetNumActiveParticles() == 2);
     CHECK(GetValues<int>(layer, "id")[0] == 0);
     CHECK(GetValues<int>(layer, "id")[1] == 1);
+}
+
+TEST_CASE("Box uses the thickness for the surface and the edges")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+
+    const auto getMinDistanceToCenter = [&](EmitFrom from, float thickness)
+    {
+        const auto positions = EmitFromShape(context, "Box",
+            Format(R"(<property name="Box Thickness" type="Vector3" value="{0} {0} {0}" />
+                <property name="Scale" type="Vector3" value="1 1 1" /><property name="From" type="Int" value="{1}" />)",
+                thickness, static_cast<int>(from)));
+        float result = M_INFINITY;
+        for (const Vector3& position : positions)
+        {
+            const Vector3 distance = position.Abs();
+            CHECK(Max(distance.x_, Max(distance.y_, distance.z_)) <= 1.0f);
+            // The second largest coordinate is at the surface for an edge.
+            const float largest = Max(distance.x_, Max(distance.y_, distance.z_));
+            const float smallest = Min(distance.x_, Min(distance.y_, distance.z_));
+            const float middle = distance.x_ + distance.y_ + distance.z_ - largest - smallest;
+            result = Min(result, from == EmitFrom::Edge ? middle : largest);
+        }
+        return result;
+    };
+
+    for (const EmitFrom from : {EmitFrom::Surface, EmitFrom::Edge})
+    {
+        CHECK(getMinDistanceToCenter(from, 0.0f) > 0.999f);
+        const float distance = getMinDistanceToCenter(from, 0.25f);
+        CHECK(distance > 0.749f);
+        CHECK(distance < 0.8f);
+    }
 }
