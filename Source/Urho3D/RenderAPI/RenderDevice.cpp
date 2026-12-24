@@ -24,7 +24,6 @@
 #include <EASTL/sort.h>
 
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_syswm.h>
 
 #if D3D11_SUPPORTED
     #include <Diligent/Graphics/GraphicsEngineD3D11/interface/DeviceContextD3D11.h>
@@ -175,7 +174,8 @@ void ValidateWindowSettings(WindowSettings& settings)
     }
 
     // Ensure that monitor index is valid
-    const int numMonitors = SDL_GetNumVideoDisplays();
+    int numMonitors = 0;
+    SDL_free(SDL_GetDisplays(&numMonitors));
     if (settings.monitor_ >= numMonitors || settings.monitor_ < 0)
         settings.monitor_ = 0;
 
@@ -189,8 +189,8 @@ void ValidateWindowSettings(WindowSettings& settings)
 
     // Deduce window size and refresh rate if not specified
     static const IntVector2 defaultWindowSize{1024, 768};
-    SDL_DisplayMode mode;
-    if (SDL_GetDesktopDisplayMode(settings.monitor_, &mode) != 0)
+    const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(GetSDLDisplayID(settings.monitor_));
+    if (!mode)
     {
         URHO3D_LOGERROR("Failed to get desktop display mode: {}", SDL_GetError());
         settings.mode_ = WindowMode::Windowed;
@@ -200,10 +200,10 @@ void ValidateWindowSettings(WindowSettings& settings)
     else
     {
         if (settings.size_ == IntVector2::ZERO)
-            settings.size_ = settings.mode_ == WindowMode::Windowed ? defaultWindowSize : IntVector2{mode.w, mode.h};
+            settings.size_ = settings.mode_ == WindowMode::Windowed ? defaultWindowSize : IntVector2{mode->w, mode->h};
 
         if (settings.refreshRate_ == 0 || settings.mode_ != WindowMode::Fullscreen)
-            settings.refreshRate_ = mode.refresh_rate;
+            settings.refreshRate_ = RoundToInt(mode->refresh_rate);
     }
 
     // If fullscreen, snap to the closest matching mode
@@ -220,38 +220,64 @@ void ValidateWindowSettings(WindowSettings& settings)
     }
 }
 
-unsigned ToSDLFlag(WindowMode mode)
-{
-    switch (mode)
-    {
-    case WindowMode::Fullscreen: return SDL_WINDOW_FULLSCREEN;
-    case WindowMode::Borderless: return SDL_WINDOW_FULLSCREEN_DESKTOP;
-    default:
-    case WindowMode::Windowed: return 0;
-    }
-}
-
 void SetWindowFullscreen(SDL_Window* window, const WindowSettings& settings)
 {
-    SDL_DisplayMode* fullscreenDisplayMode = nullptr;
-    if (settings.mode_ == WindowMode::Fullscreen)
+    if (settings.mode_ == WindowMode::Windowed)
     {
-        static SDL_DisplayMode temp;
-        const SDL_DisplayMode desiredMode{
-            SDL_PIXELFORMAT_UNKNOWN, settings.size_.x_, settings.size_.y_, settings.refreshRate_, nullptr};
-        fullscreenDisplayMode = SDL_GetClosestFullscreenDisplayMode(settings.monitor_, &desiredMode, &temp);
+        SDL_SetWindowFullscreen(window, false);
+        return;
     }
 
-    SDL_SetWindowFullscreen(window, 0);
-    if (fullscreenDisplayMode)
-        SDL_SetWindowFullscreenMode(window, fullscreenDisplayMode);
-    SDL_SetWindowFullscreen(window, ToSDLFlag(settings.mode_));
+    // Null mode means borderless fullscreen
+    SDL_DisplayMode mode;
+    const bool isExclusive = settings.mode_ == WindowMode::Fullscreen
+        && SDL_GetClosestFullscreenDisplayMode(GetSDLDisplayID(settings.monitor_), settings.size_.x_,
+            settings.size_.y_, static_cast<float>(settings.refreshRate_), true, &mode);
+
+    SDL_SetWindowFullscreenMode(window, isExclusive ? &mode : nullptr);
+    SDL_SetWindowFullscreen(window, true);
+}
+
+SDL_Window* CreateSDLWindow(const WindowSettings& settings, void* externalWindowHandle, SDL_WindowFlags flags)
+{
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<Sint64>(flags));
+    SDL_SetBooleanProperty(
+        props, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, (flags & SDL_WINDOW_OPENGL) == 0);
+
+    if (externalWindowHandle)
+    {
+#if URHO3D_PLATFORM_WINDOWS
+        SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER, externalWindowHandle);
+#elif URHO3D_PLATFORM_LINUX
+        SDL_SetNumberProperty(
+            props, SDL_PROP_WINDOW_CREATE_X11_WINDOW_NUMBER, reinterpret_cast<intptr_t>(externalWindowHandle));
+#elif URHO3D_PLATFORM_MACOS
+        SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_COCOA_WINDOW_POINTER, externalWindowHandle);
+#else
+        SDL_DestroyProperties(props);
+        throw RuntimeException("External window is not supported on this platform");
+#endif
+    }
+    else
+    {
+        const Sint64 position = SDL_WINDOWPOS_UNDEFINED_DISPLAY(GetSDLDisplayID(settings.monitor_));
+        SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, settings.title_.c_str());
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, position);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, position);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, settings.size_.x_);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, settings.size_.y_);
+    }
+
+    SDL_Window* window = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
+    return window;
 }
 
 ea::shared_ptr<SDL_Window> CreateEmptyWindow(
     RenderBackend backend, const WindowSettings& settings, void* externalWindowHandle)
 {
-    unsigned flags = 0;
+    SDL_WindowFlags flags = 0;
     if (externalWindowHandle == nullptr)
     {
         if (GetPlatform() != PlatformId::Web)
@@ -259,25 +285,13 @@ ea::shared_ptr<SDL_Window> CreateEmptyWindow(
         if (settings.resizable_)
             flags |= SDL_WINDOW_RESIZABLE; // | SDL_WINDOW_MAXIMIZED;
         if (settings.mode_ == WindowMode::Borderless)
-            flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+            flags |= SDL_WINDOW_FULLSCREEN;
         if (IsMetalBackend(backend))
-        {
             flags |= SDL_WINDOW_METAL;
-            SDL_SetHint(SDL_HINT_RENDER_DRIVER, "metal");
-        }
     }
 
-    const int x = SDL_WINDOWPOS_UNDEFINED_DISPLAY(settings.monitor_);
-    const int y = SDL_WINDOWPOS_UNDEFINED_DISPLAY(settings.monitor_);
-    const int w = settings.size_.x_;
-    const int h = settings.size_.y_;
-
     SDL_SetHint(SDL_HINT_ORIENTATIONS, ea::string::joined(settings.orientations_, " ").c_str());
-    SDL_SetHint(SDL_HINT_VIDEO_EXTERNAL_CONTEXT, "1");
-    SDL_Window* window = externalWindowHandle == nullptr //
-        ? SDL_CreateWindow(settings.title_.c_str(), x, y, w, h, flags)
-        : SDL_CreateWindowFrom(externalWindowHandle, flags);
-
+    SDL_Window* window = CreateSDLWindow(settings, externalWindowHandle, flags);
     if (!window)
         throw RuntimeException("Could not create window: {}", SDL_GetError());
 
@@ -288,22 +302,16 @@ ea::shared_ptr<SDL_Window> CreateEmptyWindow(
 
 ea::shared_ptr<SDL_Window> CreateOpenGLWindow(bool es, const WindowSettings& settings, void* externalWindowHandle)
 {
-    unsigned flags = SDL_WINDOW_OPENGL;
+    SDL_WindowFlags flags = SDL_WINDOW_OPENGL;
     if (externalWindowHandle == nullptr)
     {
-        flags |= SDL_WINDOW_SHOWN;
         if (GetPlatform() != PlatformId::Web)
             flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
         if (settings.resizable_)
             flags |= SDL_WINDOW_RESIZABLE; // | SDL_WINDOW_MAXIMIZED; | SDL_WINDOW_MAXIMIZED;
         if (settings.mode_ == WindowMode::Borderless)
-            flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+            flags |= SDL_WINDOW_FULLSCREEN;
     }
-
-    const int x = SDL_WINDOWPOS_UNDEFINED_DISPLAY(settings.monitor_);
-    const int y = SDL_WINDOWPOS_UNDEFINED_DISPLAY(settings.monitor_);
-    const int w = settings.size_.x_;
-    const int h = settings.size_.y_;
 
     SDL_SetHint(SDL_HINT_ORIENTATIONS, ea::string::joined(settings.orientations_, " ").c_str());
 
@@ -354,10 +362,7 @@ ea::shared_ptr<SDL_Window> CreateOpenGLWindow(bool es, const WindowSettings& set
                             SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
                         }
 
-                        SDL_Window* window = externalWindowHandle == nullptr
-                            ? SDL_CreateWindow(settings.title_.c_str(), x, y, w, h, flags)
-                            : SDL_CreateWindowFrom(externalWindowHandle, flags);
-
+                        SDL_Window* window = CreateSDLWindow(settings, externalWindowHandle, flags);
                         if (window)
                         {
                             SetWindowFullscreen(window, settings);
@@ -382,28 +387,33 @@ ea::shared_ptr<void> CreateMetalView(SDL_Window* window)
     return ea::shared_ptr<void>(metalView, SDL_Metal_DestroyView);
 }
 
-/// @note This function is never used for OpenGL backend!
+/// @note The result is empty for OpenGL windows.
 Diligent::NativeWindow GetNativeWindow(SDL_Window* window, void* metalView)
 {
     Diligent::NativeWindow result;
 
-#if !URHO3D_PLATFORM_WEB && !URHO3D_PLATFORM_MACOS
-    SDL_SysWMinfo sysInfo;
-    SDL_VERSION(&sysInfo.version);
-    SDL_GetWindowWMInfo(window, &sysInfo);
-#endif
+    // OpenGL context is created by SDL, the native handle is not used
+    if (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL)
+        return result;
+
+    [[maybe_unused]] const SDL_PropertiesID props = SDL_GetWindowProperties(window);
 
 #if URHO3D_PLATFORM_WINDOWS
-    result.hWnd = sysInfo.info.win.window;
+    result.hWnd = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
 #elif URHO3D_PLATFORM_LINUX
-    result.pDisplay = sysInfo.info.x11.display;
-    result.WindowId = sysInfo.info.x11.window;
+    result.pDisplay = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr);
+    result.WindowId = static_cast<Diligent::Uint32>(SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+    if (!result.pDisplay || !result.WindowId)
+    {
+        throw RuntimeException("Render backend requires an X11 window, but SDL uses the '{}' video driver. "
+            "Use X11 or XWayland, or select the OpenGL backend", SDL_GetCurrentVideoDriver());
+    }
 #elif URHO3D_PLATFORM_MACOS
     result.pNSView = metalView;
 #elif URHO3D_PLATFORM_IOS || URHO3D_PLATFORM_TVOS
-    result.pCALayer = sysInfo.info.uikit.window;
+    result.pCALayer = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
 #elif URHO3D_PLATFORM_ANDROID
-    result.pAWindow = sysInfo.info.android.window;
+    result.pAWindow = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr);
 #elif URHO3D_PLATFORM_WEB
     result.pCanvasId = "canvas";
 #endif
@@ -530,7 +540,7 @@ private:
         // Get swap chain parameters
         int width{};
         int height{};
-        SDL_GL_GetDrawableSize(window_, &width, &height);
+        SDL_GetWindowSizeInPixels(window_, &width, &height);
         m_SwapChainDesc.Width = static_cast<Diligent::Uint32>(width);
         m_SwapChainDesc.Height = static_cast<Diligent::Uint32>(height);
 
@@ -568,7 +578,7 @@ private:
     bool IsSRGB() const
     {
         int effectiveSRGB{};
-        if (SDL_GL_GetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, &effectiveSRGB) != 0)
+        if (!SDL_GL_GetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, &effectiveSRGB))
             return false;
         return effectiveSRGB != 0;
     }
@@ -578,10 +588,10 @@ private:
         static const Diligent::TEXTURE_FORMAT defaultFormat = TextureFormat::TEX_FORMAT_D24_UNORM_S8_UINT;
 
         int effectiveDepthBits{};
-        if (SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &effectiveDepthBits) != 0)
+        if (!SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &effectiveDepthBits))
             return defaultFormat;
         int effectiveStencilBits{};
-        if (SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &effectiveStencilBits) != 0)
+        if (!SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &effectiveStencilBits))
             return defaultFormat;
 
         if (effectiveDepthBits == 16 && effectiveStencilBits == 0)
@@ -802,11 +812,11 @@ void RenderDevice::InitializeWindow()
             throw RuntimeException("Could not create OpenGL context: {}", SDL_GetError());
 
         int effectiveMultiSample{};
-        if (SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &effectiveMultiSample) == 0)
+        if (SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &effectiveMultiSample))
             windowSettings_.multiSample_ = ea::max(1, effectiveMultiSample);
 
         int effectiveSRGB{};
-        if (SDL_GL_GetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, &effectiveSRGB) == 0)
+        if (SDL_GL_GetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, &effectiveSRGB))
             windowSettings_.sRGB_ = effectiveSRGB != 0;
 
         SDL_GL_SetSwapInterval(windowSettings_.vSync_ ? 1 : 0);
@@ -818,6 +828,8 @@ void RenderDevice::InitializeWindow()
             metalView_ = CreateMetalView(window_.get());
     }
 
+    // Window changes are asynchronous
+    SDL_SyncWindow(window_.get());
     SDL_GetWindowSize(window_.get(), &windowSettings_.size_.x_, &windowSettings_.size_.y_);
 }
 
@@ -1138,10 +1150,10 @@ void RenderDevice::UpdateSwapChainSize()
 #if GL_SUPPORTED || GLES_SUPPORTED
     case RenderBackend::OpenGL:
     {
-        // OpenGL is managed by SDL, use SDL_GL_GetDrawableSize to get the actual size
+        // OpenGL is managed by SDL, use SDL_GetWindowSizeInPixels to get the actual size
         int width{};
         int height{};
-        SDL_GL_GetDrawableSize(window_.get(), &width, &height);
+        SDL_GetWindowSizeInPixels(window_.get(), &width, &height);
 
         swapChain_->Resize(width, height);
         break;
@@ -1173,12 +1185,11 @@ void RenderDevice::UpdateSwapChainSize()
     {
     #if URHO3D_PLATFORM_WINDOWS
         // Use client rect to get the actual size on Windows
-        SDL_SysWMinfo wmInfo;
-        SDL_VERSION(&wmInfo.version);
-        SDL_GetWindowWMInfo(window_.get(), &wmInfo);
+        const auto hWnd = static_cast<HWND>(SDL_GetPointerProperty(
+            SDL_GetWindowProperties(window_.get()), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
 
         RECT rect;
-        GetClientRect(wmInfo.info.win.window, &rect);
+        GetClientRect(hWnd, &rect);
         const int width = rect.right - rect.left;
         const int height = rect.bottom - rect.top;
         swapChain_->Resize(width, height);
@@ -1210,28 +1221,30 @@ void RenderDevice::UpdateWindowSettings(const WindowSettings& settings)
     ValidateWindowSettings(newSettings);
 
     const bool sizeChanged = oldSettings.size_ != newSettings.size_;
-    if (sizeChanged || oldSettings.mode_ != newSettings.mode_ || oldSettings.refreshRate_ != newSettings.refreshRate_)
+    const bool monitorChanged = oldSettings.monitor_ != newSettings.monitor_;
+    if (sizeChanged || monitorChanged || oldSettings.mode_ != newSettings.mode_
+        || oldSettings.refreshRate_ != newSettings.refreshRate_)
     {
         oldSettings.size_ = newSettings.size_;
         oldSettings.mode_ = newSettings.mode_;
         oldSettings.refreshRate_ = newSettings.refreshRate_;
+        oldSettings.monitor_ = newSettings.monitor_;
 
         if (sizeChanged && oldSettings.mode_ == WindowMode::Windowed)
         {
             SDL_SetWindowSize(window_.get(), oldSettings.size_.x_, oldSettings.size_.y_);
         }
+        if (monitorChanged)
+        {
+            // SDL ignores the display of SDL_WINDOWPOS_UNDEFINED_DISPLAY for an existing window
+            const int position = SDL_WINDOWPOS_CENTERED_DISPLAY(GetSDLDisplayID(oldSettings.monitor_));
+            SDL_SetWindowPosition(window_.get(), position, position);
+        }
         SetWindowFullscreen(window_.get(), oldSettings);
 
+        // Window changes are asynchronous
+        SDL_SyncWindow(window_.get());
         UpdateSwapChainSize();
-    }
-
-    if (oldSettings.monitor_ != newSettings.monitor_)
-    {
-        oldSettings.monitor_ = newSettings.monitor_;
-
-        const int x = SDL_WINDOWPOS_UNDEFINED_DISPLAY(newSettings.monitor_);
-        const int y = SDL_WINDOWPOS_UNDEFINED_DISPLAY(newSettings.monitor_);
-        SDL_SetWindowPosition(window_.get(), x, y);
     }
 
     if (oldSettings.title_ != newSettings.title_)
@@ -1631,11 +1644,8 @@ IntVector2 RenderDevice::GetWindowSize() const
 float RenderDevice::GetDpiScale() const
 {
 #if defined(URHO3D_PLATFORM_WINDOWS)
-    float logicalDpi{};
-    if (SDL_GetDisplayDPI(windowSettings_.monitor_, nullptr, &logicalDpi, nullptr) != 0)
-        return 1.0f;
-
-    return logicalDpi / 96.0f;
+    const float scale = SDL_GetDisplayContentScale(GetSDLDisplayID(windowSettings_.monitor_));
+    return scale > 0.0f ? scale : 1.0f;
 #else
     const Vector2 ratio = GetSwapChainSize().ToVector2() / GetWindowSize().ToVector2();
     // This is just a hack to get rid of possible rounding errors
@@ -1649,14 +1659,11 @@ ea::vector<FullscreenMode> RenderDevice::GetFullscreenModes(int monitor)
 #if URHO3D_PLATFORM_WEB
     // Emscripten is not able to return a valid list
 #else
-    const int numModes = SDL_GetNumDisplayModes(monitor);
+    int numModes = 0;
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(GetSDLDisplayID(monitor), &numModes);
     for (int i = 0; i < numModes; ++i)
-    {
-        SDL_DisplayMode mode;
-        SDL_GetDisplayMode(monitor, i, &mode);
-
-        result.push_back(FullscreenMode{{mode.w, mode.h}, mode.refresh_rate});
-    }
+        result.push_back(FullscreenMode{{modes[i]->w, modes[i]->h}, RoundToInt(modes[i]->refresh_rate)});
+    SDL_free(modes);
 
     ea::sort(result.begin(), result.end());
     result.erase(ea::unique(result.begin(), result.end()), result.end());

@@ -98,9 +98,10 @@ Graphics::Graphics(Context* context)
     , shaderExtension_(".hlsl")
     , apiName_("Diligent")
 {
-    // TODO: This can be used to have DPI scaling work on Windows, but it leads to blurry fonts
-    // SDL_SetHint(SDL_HINT_WINDOWS_DPI_SCALING, "1");
-    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "system");
+#if URHO3D_PLATFORM_LINUX
+    // Diligent cannot create a swap chain for a native Wayland window
+    SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "x11,wayland", SDL_HINT_DEFAULT);
+#endif
     context_->RequireSDL(SDL_INIT_VIDEO);
 }
 
@@ -384,15 +385,14 @@ ea::vector<IntVector3> Graphics::GetResolutions(int monitor) const
     ea::vector<IntVector3> ret;
     // Emscripten is not able to return a valid list
 #ifndef __EMSCRIPTEN__
-    auto numModes = (unsigned)SDL_GetNumDisplayModes(monitor);
+    int numModes = 0;
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(GetSDLDisplayID(monitor), &numModes);
 
-    for (unsigned i = 0; i < numModes; ++i)
+    for (int i = 0; i < numModes; ++i)
     {
-        SDL_DisplayMode mode;
-        SDL_GetDisplayMode(monitor, i, &mode);
-        int width = mode.w;
-        int height = mode.h;
-        int rate = mode.refresh_rate;
+        int width = modes[i]->w;
+        int height = modes[i]->h;
+        int rate = RoundToInt(modes[i]->refresh_rate);
 
         // Store mode if unique
         bool unique = true;
@@ -408,6 +408,7 @@ ea::vector<IntVector3> Graphics::GetResolutions(int monitor) const
         if (unique)
             ret.push_back(IntVector3(width, height, rate));
     }
+    SDL_free(modes);
 #endif
 
     return ret;
@@ -440,9 +441,8 @@ unsigned Graphics::FindBestResolutionIndex(int monitor, int width, int height, i
 IntVector2 Graphics::GetDesktopResolution(int monitor) const
 {
 #if !defined(__ANDROID__) && !defined(IOS) && !defined(TVOS)
-    SDL_DisplayMode mode;
-    SDL_GetDesktopDisplayMode(monitor, &mode);
-    return IntVector2(mode.w, mode.h);
+    const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(GetSDLDisplayID(monitor));
+    return mode ? IntVector2(mode->w, mode->h) : IntVector2::ZERO;
 #else
     // SDL_GetDesktopDisplayMode() may not work correctly on mobile platforms. Rather return the window size
     return GetSize();
@@ -451,12 +451,24 @@ IntVector2 Graphics::GetDesktopResolution(int monitor) const
 
 int Graphics::GetMonitorCount() const
 {
-    return SDL_GetNumVideoDisplays();
+    int numDisplays = 0;
+    SDL_free(SDL_GetDisplays(&numDisplays));
+    return numDisplays;
 }
 
 int Graphics::GetCurrentMonitor() const
 {
-    return window_ ? SDL_GetDisplayForWindow(window_) : 0;
+    if (!window_)
+        return 0;
+
+    const SDL_DisplayID currentDisplay = SDL_GetDisplayForWindow(window_);
+    const int numMonitors = GetMonitorCount();
+    for (int i = 0; i < numMonitors; ++i)
+    {
+        if (GetSDLDisplayID(i) == currentDisplay)
+            return i;
+    }
+    return 0;
 }
 
 bool Graphics::GetMaximized() const
@@ -466,9 +478,7 @@ bool Graphics::GetMaximized() const
 
 Vector3 Graphics::GetDisplayDPI(int monitor) const
 {
-    Vector3 result;
-    SDL_GetDisplayDPI(monitor, &result.z_, &result.x_, &result.y_);
-    return result;
+    return Vector3::ONE * SDL_GetDisplayContentScale(GetSDLDisplayID(monitor)) * 96.0f;
 }
 
 void Graphics::Maximize()

@@ -14,6 +14,8 @@
 
 #include <Diligent/Graphics/GraphicsAccessories/interface/GraphicsAccessories.hpp>
 
+#include <SDL3/SDL_video.h>
+
 namespace Urho3D
 {
 
@@ -413,6 +415,15 @@ TextureFormat GetTextureFormatFromInternal(RenderBackend backend, unsigned inter
 #endif
     default: return TextureFormat::TEX_FORMAT_UNKNOWN;
     }
+}
+
+unsigned GetSDLDisplayID(int monitor)
+{
+    int numDisplays = 0;
+    SDL_DisplayID* displays = SDL_GetDisplays(&numDisplays);
+    const SDL_DisplayID result = monitor >= 0 && monitor < numDisplays ? displays[monitor] : SDL_GetPrimaryDisplay();
+    SDL_free(displays);
+    return result;
 }
 
 } // namespace Urho3D

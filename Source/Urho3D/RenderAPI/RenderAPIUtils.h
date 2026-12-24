@@ -47,4 +47,7 @@ URHO3D_API void SerializeValue(Archive& archive, const char* name, RenderDeviceS
 /// Only a subset of formats is supported.
 URHO3D_API TextureFormat GetTextureFormatFromInternal(RenderBackend backend, unsigned internalFormat);
 
+/// Convert monitor index to SDL_DisplayID. Return the primary display if the index is invalid.
+URHO3D_API unsigned GetSDLDisplayID(int monitor);
+
 } // namespace Urho3D
