@@ -147,31 +147,6 @@ void Run(const ea::vector<ea::string>& arguments)
         // Ensure entries are sorted
         ea::quick_sort(fileNames.begin(), fileNames.end());
 
-        // Check if up to date
-        if (fileSystem_->Exists(packageName))
-        {
-            unsigned packageTime = fileSystem_->GetLastModifiedTime(packageName);
-            SharedPtr<PackageFile> packageFile(new PackageFile(context_, packageName));
-            if (packageFile->GetNumFiles() == fileNames.size())
-            {
-                bool filesOutOfDate = false;
-                for (const ea::string& fileName : fileNames)
-                {
-                    if (fileSystem_->GetLastModifiedTime(fileName) > packageTime)
-                    {
-                        filesOutOfDate = true;
-                        break;
-                    }
-                }
-
-                if (!filesOutOfDate)
-                {
-                    PrintLine("Package " + packageName + " is up to date.");
-                    return;
-                }
-            }
-        }
-
         for (unsigned i = 0; i < fileNames.size(); ++i)
             ProcessFile(fileNames[i], dirName);
 
