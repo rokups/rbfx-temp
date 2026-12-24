@@ -39,7 +39,7 @@ public:
     /// Returns the length of the file.
     size_t Length(Rml::FileHandle file) override;
 
-    /// Returns true if file was opened since last call to ClearOpenedFiles().
+    /// Returns true if file was opened.
     bool IsResourceLoaded(const ea::string& resourceName);
     /// Add resource to the set of opened files.
     void AddResourceLoaded(const ea::string& resourceName);

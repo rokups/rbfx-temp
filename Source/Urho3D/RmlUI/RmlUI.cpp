@@ -919,8 +919,6 @@ void RmlUI::HandleResourceReloaded(StringHash eventType, VariantMap& eventData)
     Detail::RmlFile* file = static_cast<Detail::RmlFile*>(Rml::GetFileInterface());
     if (file->IsResourceLoaded(resourceName))
     {
-        file->ClearLoadedResources();
-
         Rml::ReleaseTextures();
         Rml::Factory::ClearStyleSheetCache();
         Rml::Factory::ClearTemplateCache();

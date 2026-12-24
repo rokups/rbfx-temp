@@ -62,3 +62,22 @@ TEST_CASE("RmlUI remaps the position of a touch release")
 
     CHECK(remapped == ea::vector<IntVector2>{{10, 20}});
 }
+
+TEST_CASE("RmlUI hot reload updates the documents of all contexts")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    Tests::ScopedRmlFiles files(context);
+
+    auto first = MakeShared<RmlUI>(context, "ReloadTest1");
+    auto second = MakeShared<RmlUI>(context, "ReloadTest2");
+    int numReloaded = 0;
+    for (RmlUI* ui : {first.Get(), second.Get()})
+    {
+        REQUIRE(ui->LoadDocument("rmltest://test.rml"));
+        ui->OnDocumentReloaded.Subscribe(ui, [&](const RmlDocumentReloadedArgs&) { ++numReloaded; });
+    }
+
+    files.files_->SendFileChangedEvent("test.rml");
+
+    CHECK(numReloaded == 2);
+}
