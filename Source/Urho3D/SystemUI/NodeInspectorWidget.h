@@ -37,7 +37,7 @@ public:
     const NodeVector& GetNodes() const { return nodes_; }
 
 private:
-    using NodeComponentVector = ea::vector<ea::pair<Node*, Component*>>;
+    using NodeComponentVector = ea::vector<ea::pair<Node*, WeakPtr<Component>>>;
     using ComponentVectorsByType = ea::vector<ea::vector<WeakPtr<Component>>>;
 
     NodeComponentVector GetAllComponents() const;
