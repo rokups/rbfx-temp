@@ -258,7 +258,8 @@ int ButtonShortOrLongPress(int targetCode, int* currentCode, float* time, bool* 
     if (*currentCode != nextCode)
     {
         // check for short press
-        int retVal = (targetCode == *currentCode) ? 1 : 0;
+        // No short press after a long press.
+        int retVal = (targetCode == *currentCode && !*alreadyDone) ? 1 : 0;
         if (shortPressWindow != 0 && *time > shortPressWindow && *currentCode == targetCode)
             retVal = 0;
 
@@ -269,7 +270,7 @@ int ButtonShortOrLongPress(int targetCode, int* currentCode, float* time, bool* 
             *inLongPress = false;
         if (fraction)
             *fraction = 0.0f;
-        return 0;
+        return retVal;
     }
 
     if (*currentCode == nextCode && nextCode == targetCode)
