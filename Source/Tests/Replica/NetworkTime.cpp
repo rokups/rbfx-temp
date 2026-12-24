@@ -16,6 +16,15 @@ TEST_CASE("NetworkTime is updated as expected")
         CHECK(NetworkTime{NetworkFrame{2}, 0.25f}.ToString() == "#2:0.25");
     }
 
+    SECTION("NetworkTime accepts any fraction")
+    {
+        CHECK(NetworkTime{NetworkFrame{1}, 16777216.0f} == NetworkTime{NetworkFrame{16777217}, 0.0f});
+        CHECK(NetworkTime{NetworkFrame{1}, -2.0f} == NetworkTime{NetworkFrame{-1}, 0.0f});
+        CHECK(NetworkTime{NetworkFrame{1}, -1e-10f} == NetworkTime{NetworkFrame{1}, 0.0f});
+        for (const float fraction : {M_INFINITY, -M_INFINITY, 1e30f, -1e30f, std::numeric_limits<float>::quiet_NaN()})
+            CHECK(NetworkTime{NetworkFrame{1}, fraction} == NetworkTime{NetworkFrame{1}, 0.0f});
+    }
+
     SECTION("NetworkTime is updated by delta")
     {
         CHECK(NetworkTime{NetworkFrame{1}, 0.25f} + 0.75 == NetworkTime{NetworkFrame{2}, 0.0f});

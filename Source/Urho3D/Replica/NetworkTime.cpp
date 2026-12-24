@@ -18,16 +18,22 @@ ea::string NetworkTime::ToString() const
 
 void NetworkTime::Normalize()
 {
-    while (fraction_ < 0.0)
+    // The fraction can come from a network message. Ignore NaN, infinity and values that do not fit into a frame index.
+    if (!(Abs(fraction_) < 9.0e18f))
     {
-        --frame_;
-        fraction_ += 1.0;
+        fraction_ = 0.0f;
+        return;
     }
 
-    while (fraction_ >= 1.0)
+    const float wholeFrames = Floor(fraction_);
+    frame_ = frame_ + static_cast<long long>(wholeFrames);
+    fraction_ -= wholeFrames;
+
+    // A small negative fraction is rounded up to one
+    if (fraction_ >= 1.0f)
     {
         ++frame_;
-        fraction_ -= 1.0;
+        fraction_ = 0.0f;
     }
 }
 
