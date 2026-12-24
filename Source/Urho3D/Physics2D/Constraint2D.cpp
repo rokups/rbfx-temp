@@ -86,6 +86,9 @@ void Constraint2D::CreateJoint()
 
         if (otherBody_)
             otherBody_->AddConstraint2D(this);
+
+        if (attachedConstraint_)
+            attachedConstraint_->CreateJoint();
     }
 }
 
@@ -93,6 +96,10 @@ void Constraint2D::ReleaseJoint()
 {
     if (!joint_)
         return;
+
+    // A gear joint must not outlive its source joint
+    if (attachedConstraint_)
+        attachedConstraint_->ReleaseJoint();
 
     if (ownerBody_)
         ownerBody_->RemoveConstraint2D(this);
@@ -165,14 +172,8 @@ void Constraint2D::InitializeJointDef(b2JointDef* jointDef)
 
 void Constraint2D::RecreateJoint()
 {
-    if (attachedConstraint_)
-        attachedConstraint_->ReleaseJoint();
-
     ReleaseJoint();
     CreateJoint();
-
-    if (attachedConstraint_)
-        attachedConstraint_->CreateJoint();
 }
 
 }

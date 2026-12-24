@@ -122,3 +122,49 @@ TEST_CASE("2D constraint uses a rigid body that is added later")
     node->CreateComponent<RigidBody2D>();
     CHECK(joint->GetJoint());
 }
+
+namespace
+{
+
+struct GearSetup
+{
+    ConstraintRevolute2D* jointA_{};
+    ConstraintRevolute2D* jointB_{};
+    ConstraintGear2D* gear_{};
+};
+
+GearSetup CreateGear(Scene* scene)
+{
+    RigidBody2D* ground = CreateBox(scene, Vector2::ZERO, BT_STATIC);
+    RigidBody2D* wheelA = CreateBox(scene, Vector2(3.0f, 0.0f));
+    RigidBody2D* wheelB = CreateBox(scene, Vector2(6.0f, 0.0f));
+
+    GearSetup result;
+    result.jointA_ = wheelA->GetNode()->CreateComponent<ConstraintRevolute2D>();
+    result.jointA_->SetOtherBody(ground);
+    result.jointB_ = wheelB->GetNode()->CreateComponent<ConstraintRevolute2D>();
+    result.jointB_->SetOtherBody(ground);
+    result.gear_ = wheelA->GetNode()->CreateComponent<ConstraintGear2D>();
+    result.gear_->SetOtherBody(wheelB);
+    result.gear_->SetOwnerConstraint(result.jointA_);
+    result.gear_->SetOtherConstraint(result.jointB_);
+    return result;
+}
+
+}
+
+TEST_CASE("2D gear joint is released with its source joint")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    const GearSetup setup = CreateGear(scene);
+    REQUIRE(setup.gear_->GetJoint());
+
+    setup.jointB_->SetEnabled(false);
+    CHECK(!setup.gear_->GetJoint());
+    setup.jointB_->SetEnabled(true);
+    CHECK(setup.gear_->GetJoint());
+
+    setup.jointA_->Remove();
+    CHECK(!setup.gear_->GetJoint());
+}
