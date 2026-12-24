@@ -131,8 +131,10 @@ void SceneScreenshot::TakeScreenshotNow(Scene* scene, Camera* camera, const IntV
         const ea::string fileName = GenerateFileName(image.GetSize().ToIntVector2());
         if (!fileName.empty())
         {
-            image.SaveFile(fileName);
-            URHO3D_LOGINFO("Screenshot saved to file://{}", fileName);
+            if (image.SaveFile(fileName))
+                URHO3D_LOGINFO("Screenshot saved to file://{}", fileName);
+            else
+                URHO3D_LOGERROR("Cannot save screenshot '{}'", fileName);
         }
 
         // Remove this callback and ScreenshotRenderer with it
