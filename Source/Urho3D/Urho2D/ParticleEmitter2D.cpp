@@ -75,7 +75,12 @@ void ParticleEmitter2D::SetEffect(ParticleEffect2D* effect)
     effect_ = effect;
 
     if (!effect_)
+    {
+        // The update stops without an effect, so remove the last frame now.
+        numParticles_ = 0;
+        sourceBatches_[0].vertices_.clear();
         return;
+    }
 
     SetSprite(effect_->GetSprite());
     SetBlendMode(effect_->GetBlendMode());
