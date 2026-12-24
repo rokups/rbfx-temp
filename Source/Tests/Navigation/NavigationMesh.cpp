@@ -196,4 +196,19 @@ TEMPLATE_TEST_CASE("Short tile data is rejected", "", NavigationMesh, DynamicNav
     CHECK(mesh->AddTile(tile));
 }
 
+TEST_CASE("Nav area IDs are limited to the Detour range")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    auto* mesh = Tests::CreateNavMesh<NavigationMesh>(scene);
+    mesh->SetAreaCost(64, 3.0f);
+    CHECK(mesh->GetAreaCost(64) == 1.0f);
+
+    auto* area = scene->CreateChild()->CreateComponent<NavArea>();
+    area->SetAreaID(63);
+    CHECK(area->GetAreaID() == 63);
+    area->SetAreaID(65);
+    CHECK(area->GetAreaID() == 1);
+}
+
 #endif

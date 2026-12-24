@@ -529,7 +529,7 @@ float CrowdManager::GetAreaCost(unsigned queryFilterType, unsigned areaID) const
             "Query filter type %d and/or area id %d are not configured yet, returning the default area cost initialized by dtCrowd",
             queryFilterType, areaID);
     const dtQueryFilter* filter = GetDetourQueryFilter(queryFilterType);
-    return filter ? filter->getAreaCost((int)areaID) : 1.f;
+    return filter && areaID < DT_MAX_AREAS ? filter->getAreaCost((int)areaID) : 1.f;
 }
 
 VariantVector CrowdManager::GetObstacleAvoidanceTypesAttr() const

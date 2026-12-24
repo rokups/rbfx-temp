@@ -996,13 +996,19 @@ void NavigationMesh::DrawDebugGeometry(bool depthTest)
 
 void NavigationMesh::SetAreaCost(unsigned areaID, float cost)
 {
+    if (areaID >= DT_MAX_AREAS)
+    {
+        URHO3D_LOGERROR("Area ID {} exceeds maximum value of {}", areaID, DT_MAX_AREAS - 1);
+        return;
+    }
+
     if (queryFilter_)
         queryFilter_->setAreaCost((int)areaID, cost);
 }
 
 float NavigationMesh::GetAreaCost(unsigned areaID) const
 {
-    if (queryFilter_)
+    if (queryFilter_ && areaID < DT_MAX_AREAS)
         return queryFilter_->getAreaCost((int)areaID);
     return 1.0f;
 }

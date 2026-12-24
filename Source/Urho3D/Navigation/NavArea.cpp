@@ -11,10 +11,12 @@
 #include "Urho3D/Navigation/NavArea.h"
 #include "Urho3D/Scene/Node.h"
 
+#include <Detour/DetourNavMesh.h>
+
 namespace Urho3D
 {
 
-static const unsigned MAX_NAV_AREA_ID = 255;
+static const unsigned MAX_NAV_AREA_ID = DT_MAX_AREAS - 1;
 static const Vector3 DEFAULT_BOUNDING_BOX_MIN(-10.0f, -10.0f, -10.0f);
 static const Vector3 DEFAULT_BOUNDING_BOX_MAX(10.0f, 10.0f, 10.0f);
 static const unsigned DEFAULT_AREA_ID = 0;
@@ -41,8 +43,12 @@ void NavArea::RegisterObject(Context* context)
 void NavArea::SetAreaID(unsigned newID)
 {
     if (newID > MAX_NAV_AREA_ID)
-        URHO3D_LOGERRORF("NavArea Area ID %u exceeds maximum value of %u", newID, MAX_NAV_AREA_ID);
-    areaID_ = (unsigned char)newID;
+    {
+        URHO3D_LOGWARNINGF("NavArea Area ID %u exceeds maximum value of %u, the lower bits are used", newID,
+            MAX_NAV_AREA_ID);
+    }
+    // Detour keeps the lower bits, so saved scenes keep their area costs
+    areaID_ = (unsigned char)(newID & MAX_NAV_AREA_ID);
 }
 
 BoundingBox NavArea::GetWorldBoundingBox() const
