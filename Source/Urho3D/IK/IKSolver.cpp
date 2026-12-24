@@ -116,7 +116,7 @@ void IKSolver::Solve(float timeStep)
     for (IKSolverComponent* solver : solvers_)
     {
         // An E_IKPRESOLVE handler can remove a component.
-        if (solver)
+        if (solver && solver->IsEnabledEffective())
             solver->Solve(settings_, timeStep);
     }
     SendIKEvent(false);

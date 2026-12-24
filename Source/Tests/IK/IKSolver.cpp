@@ -130,4 +130,22 @@ TEST_CASE("IKSolver does not rebuild a failed setup each frame")
     CHECK(SolveBone(solver, other).Equals({0.0f, 1.0f, 0.0f}));
 }
 
+TEST_CASE("IKSolver skips disabled components")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    Node* root = scene->CreateChild("Root");
+    auto solver = root->CreateComponent<IKSolver>();
+    auto component = AddIdentitySolver(root, "Bone");
+    Node* bone = component->GetNode()->GetChild("Bone");
+
+    component->SetEnabled(false);
+    CHECK(SolveBone(solver, bone).Equals(Vector3::ZERO));
+    component->SetEnabled(true);
+    component->GetNode()->SetEnabled(false);
+    CHECK(SolveBone(solver, bone).Equals(Vector3::ZERO));
+    component->GetNode()->SetEnabled(true);
+    CHECK(SolveBone(solver, bone).Equals({0.0f, 1.0f, 0.0f}));
+}
+
 #endif
