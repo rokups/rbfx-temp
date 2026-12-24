@@ -317,6 +317,7 @@ void SoundSource::Update(float timeStep)
         return;
 
     const float effectiveTimeScale = GetEffectiveTimeScale();
+    timeScale_ = effectiveTimeScale;
     if (effectiveTimeScale == 0.0f)
         return;
 
@@ -357,7 +358,7 @@ void SoundSource::Mix(int dest[], unsigned samples, int mixRate, SpeakerMode mod
     if (!position_ || (!sound_ && !soundStream_))
         return;
 
-    const float effectiveTimeScale = GetEffectiveTimeScale();
+    const float effectiveTimeScale = timeScale_;
     if (effectiveTimeScale == 0.0f)
         return;
 
@@ -548,6 +549,7 @@ void SoundSource::PlayLockless(Sound* sound)
 {
     // Reset the time position in any case
     timePosition_ = 0.0f;
+    timeScale_ = GetEffectiveTimeScale();
 
     if (sound)
     {
@@ -585,6 +587,7 @@ void SoundSource::PlayLockless(const SharedPtr<SoundStream>& stream)
 {
     // Reset the time position in any case
     timePosition_ = 0.0f;
+    timeScale_ = GetEffectiveTimeScale();
 
     if (stream)
     {

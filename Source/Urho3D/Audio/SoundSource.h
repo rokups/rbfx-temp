@@ -8,6 +8,8 @@
 #include "Urho3D/Audio/AudioDefs.h"
 #include "Urho3D/Scene/Component.h"
 
+#include <atomic>
+
 namespace Urho3D
 {
 
@@ -159,6 +161,8 @@ protected:
     float panning_;
     /// Surround sound forward/back reach.
     float reach_{0.0f};
+    /// Result of GetEffectiveTimeScale() on the main thread. The audio thread must not read the node.
+    std::atomic<float> timeScale_{};
     /// Effective master gain.
     float masterGain_{};
     /// Whether finished event should be sent on playback stop.
