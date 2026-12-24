@@ -89,4 +89,32 @@ TEST_CASE("The crowd does not use a cleared navigation mesh")
     Tests::RunFrame(context, 0.2f, 0.1f);
 }
 
+TEST_CASE("The formation handler can remove an agent which stays alive")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    REQUIRE(Tests::CreateNavMesh<NavigationMesh>(scene)->Rebuild());
+    auto* manager = scene->CreateComponent<CrowdManager>();
+    const SharedPtr<CrowdAgent> agent{scene->CreateChild("Agent")->CreateComponent<CrowdAgent>()};
+    manager->SubscribeToEvent(manager, E_CROWD_AGENT_FORMATION, [&] { agent->Remove(); });
+
+    manager->SetCrowdTarget({1.0f, 0.0f, 1.0f});
+    CHECK_FALSE(agent->IsInCrowd());
+}
+
+TEST_CASE("The formation event reaches the agent node")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto scene = MakeShared<Scene>(context);
+    REQUIRE(Tests::CreateNavMesh<NavigationMesh>(scene)->Rebuild());
+    auto* manager = scene->CreateComponent<CrowdManager>();
+    Node* node = scene->CreateChild("Agent");
+    auto* agent = node->CreateComponent<CrowdAgent>();
+    node->SubscribeToEvent(node, E_CROWD_AGENT_NODE_FORMATION,
+        [](VariantMap& eventData) { eventData[CrowdAgentFormation::P_POSITION] = Vector3{2.0f, 0.0f, 2.0f}; });
+
+    manager->SetCrowdTarget({1.0f, 0.0f, 1.0f});
+    CHECK(agent->GetTargetPosition() == Vector3{2.0f, 0.0f, 2.0f});
+}
+
 #endif

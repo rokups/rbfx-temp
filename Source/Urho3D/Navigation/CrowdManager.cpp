@@ -222,6 +222,9 @@ void CrowdManager::SetCrowdTarget(const Vector3& position, Node* node)
         map[P_POSITION] = moveTarget;   // Expect the event handler will modify this position accordingly
 
         SendEvent(E_CROWD_AGENT_FORMATION, map);
+        // A removed agent can stay alive without a node
+        if (agents[i] && agent->GetNode())
+            agent->GetNode()->SendEvent(E_CROWD_AGENT_NODE_FORMATION, map);
 
         moveTarget = map[P_POSITION].GetVector3();
         if (agents[i])
