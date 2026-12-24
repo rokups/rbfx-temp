@@ -5,6 +5,8 @@
 #include "../CommonUtils.h"
 
 #include <Urho3D/IO/MemoryBuffer.h>
+#include <Urho3D/Scene/Scene.h>
+#include <Urho3D/Urho2D/AnimatedSprite2D.h>
 #include <Urho3D/Urho2D/AnimationSet2D.h>
 
 using namespace Urho3D;
@@ -47,4 +49,20 @@ TEST_CASE("AnimationSet2D rejects invalid Spriter indices")
     CHECK_FALSE(LoadScml(animationSet, Entity(0, "a", "idle", "<object_ref id='0' parent='0' timeline='0' key='0'/>")));
     CHECK_FALSE(LoadScml(animationSet, Entity(0, "a", "idle", "<bone_ref id='0' timeline='0' key='0'/>")));
     CHECK_FALSE(LoadScml(animationSet, "<entity id='0' name='a'><animation id='0' name='idle'/></entity>"));
+}
+
+TEST_CASE("AnimatedSprite2D plays an animation of the second entity")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto animationSet = MakeShared<AnimationSet2D>(context);
+    const ea::string ref = "<object_ref id='0' timeline='0' key='0'/>";
+    REQUIRE(LoadScml(animationSet, Entity(0, "a", "idle", ref.c_str()) + Entity(1, "b", "walk", ref.c_str())));
+
+    auto scene = MakeShared<Scene>(context);
+    auto sprite = scene->CreateChild()->CreateComponent<AnimatedSprite2D>();
+    sprite->SetAnimationSet(animationSet);
+    sprite->SetEntity("b");
+    sprite->SetAnimation("walk");
+
+    CHECK(sprite->GetSourceBatches()[0].vertices_.size() == 4);
 }

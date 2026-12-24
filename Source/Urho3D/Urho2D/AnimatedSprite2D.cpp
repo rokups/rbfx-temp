@@ -171,11 +171,11 @@ void AnimatedSprite2D::SetAnimation(const ea::string& name, LoopMode2D loopMode)
     animationName_ = name;
     loopMode_ = loopMode;
 
-    if (!animationSet_ || !animationSet_->HasAnimation(animationName_))
+    if (!animationSet_)
         return;
 
 #ifdef URHO3D_SPINE
-    if (skeleton_)
+    if (skeleton_ && animationSet_->HasAnimation(animationName_))
         SetSpineAnimation();
 #endif
     if (spriterInstance_)
@@ -389,6 +389,9 @@ void AnimatedSprite2D::SetSpriterAnimation()
     if (!spriterInstance_)
         spriterInstance_ = ea::make_unique<Spriter::SpriterInstance>(this, animationSet_->GetSpriterData());
 
+    if (animationSet_->GetSpriterData()->entities_.empty())
+        return;
+
     // Use entity is empty first entity
     if (entity_.empty())
         entity_ = animationSet_->GetSpriterData()->entities_[0]->name_;
@@ -399,11 +402,9 @@ void AnimatedSprite2D::SetSpriterAnimation()
         return;
     }
 
+    // The selected entity decides. HasAnimation() of the set knows the first entity only.
     if (!spriterInstance_->SetAnimation(animationName_.c_str(), (Spriter::LoopMode)loopMode_))
-    {
-        URHO3D_LOGERROR("Set animation failed");
         return;
-    }
 
     UpdateAnimation(0.0f);
 }
