@@ -446,6 +446,29 @@ TEST_CASE("ShaderParameterFromTo tweening")
 
 namespace
 {
+/// Counts the calls and runs a function on each call.
+class ActionCallback : public Object
+{
+    URHO3D_OBJECT(ActionCallback, Object)
+public:
+    using Object::Object;
+
+    void Handle(Object* target)
+    {
+        ++calls_;
+        if (function_)
+            function_(target);
+    }
+
+    SharedPtr<Actions::FiniteTimeAction> MakeAction()
+    {
+        return ActionBuilder(context_).CallFunc<ActionCallback>(this, &ActionCallback::Handle).Build();
+    }
+
+    ea::function<void(Object*)> function_;
+    unsigned calls_{};
+};
+
 class CallReceiver : public Object
 {
     URHO3D_OBJECT(CallReceiver, Object)
@@ -797,4 +820,81 @@ TEST_CASE("All serializable actions can be loaded")
     SaveAndLoadAction(MakeShared<Actions::Disable>(context).Get());
     SaveAndLoadAction(MakeShared<Actions::RemoveSelf>(context).Get());
     SaveAndLoadAction(MakeShared<Actions::ActionInstant>(context).Get());
+}
+
+TEST_CASE("Callbacks can change the actions while actions complete")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto actionManager = MakeShared<ActionManager>(context, false);
+    const auto callback = MakeShared<ActionCallback>(context);
+    const auto later = MakeShared<ActionCallback>(context);
+    auto node = MakeShared<Node>(context);
+    ea::vector<SharedPtr<Node>> otherNodes;
+
+    SECTION("Add actions to the same target and to new targets")
+    {
+        callback->function_ = [&](Object* target)
+        {
+            for (int i = 0; i < 100; ++i)
+            {
+                actionManager->AddAction(ActionBuilder(context).DelayTime(1.0f).Build(), target);
+                otherNodes.push_back(MakeShared<Node>(context));
+                actionManager->AddAction(ActionBuilder(context).DelayTime(1.0f).Build(), otherNodes.back());
+            }
+        };
+        actionManager->AddAction(callback->MakeAction(), node);
+        actionManager->AddAction(later->MakeAction(), node);
+        actionManager->CompleteAllActions();
+        CHECK(callback->calls_ == 1);
+        CHECK(later->calls_ == 1);
+        CHECK(actionManager->GetNumActions(node) == 100);
+        CHECK(actionManager->GetNumActions(otherNodes.back()) == 1);
+    }
+
+    SECTION("Cancel and complete again")
+    {
+        callback->function_ = [&](Object* target)
+        {
+            actionManager->CompleteAllActions();
+            actionManager->CancelAllActions();
+        };
+        actionManager->AddAction(callback->MakeAction(), node);
+        actionManager->AddAction(later->MakeAction(), node);
+        actionManager->CompleteAllActions();
+        CHECK(callback->calls_ == 1);
+        CHECK(later->calls_ == 1);
+        CHECK(actionManager->GetNumActions(node) == 0);
+    }
+
+    SECTION("Release the target")
+    {
+        const WeakPtr<Node> weakNode{node};
+        callback->function_ = [&](Object* target) { node = nullptr; };
+        const auto move = ActionBuilder(context).MoveBy(1.0f, Vector3::ONE).Build();
+        ActionBuilder(context).Then(callback->MakeAction()).Then(move).Run(actionManager, node);
+        actionManager->CompleteAllActions();
+        CHECK(callback->calls_ == 1);
+        CHECK(weakNode.Expired());
+        actionManager->Update(0.1f);
+    }
+
+    SECTION("Complete the running action")
+    {
+        callback->function_ = [&](Object* target) { actionManager->CompleteAllActionsOnTarget(target); };
+        const auto move = ActionBuilder(context).MoveBy(1.0f, Vector3::ONE).Build();
+        ActionBuilder(context).Then(callback->MakeAction()).Then(move).Repeat(3).Run(actionManager, node);
+        actionManager->AddAction(later->MakeAction(), node);
+        actionManager->Update(0.1f);
+        CHECK(callback->calls_ == 3);
+        CHECK(later->calls_ == 1);
+        CHECK(node->GetPosition().Equals(Vector3(3, 3, 3)));
+        CHECK(actionManager->GetNumActions(node) == 0);
+    }
+
+    SECTION("The target is dead")
+    {
+        ActionBuilder(context).MoveBy(1.0f, Vector3::ONE).Run(actionManager, node);
+        node = nullptr;
+        actionManager->CompleteAllActions();
+    }
 }

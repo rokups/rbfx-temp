@@ -149,23 +149,14 @@ void ActionManager::HandleUpdate(StringHash eventType, VariantMap& eventData)
 
 void ActionManager::CompleteAllActions()
 {
-    if (targets_.empty())
-        return;
+    // Action callbacks can change the map and call this function again.
+    ea::vector<Object*> targets;
+    targets.reserve(targets_.size());
+    for (const auto& item : targets_)
+        targets.push_back(item.first);
 
-    auto count = targets_.size();
-
-    tmpKeysArray_.clear();
-    tmpKeysArray_.reserve(targets_.size() * 2);
-
-    for (auto target : targets_)
-    {
-        tmpKeysArray_.push_back(target.first);
-    }
-
-    for (auto target : tmpKeysArray_)
-    {
+    for (Object* target : targets)
         CompleteAllActionsOnTarget(target);
-    }
 }
 
 void ActionManager::CancelAllActions()
@@ -189,72 +180,76 @@ void ActionManager::CancelAllActions()
     }
 }
 
+ea::vector<SharedPtr<ActionState>> ActionManager::DetachActionStates(Object* target, bool complete)
+{
+    const auto targetIt = targets_.find(target);
+    if (targetIt == targets_.end())
+        return {};
+
+    HashElement& element = targetIt->second;
+    if (element.Target.Expired())
+    {
+        targets_.erase(targetIt);
+        return {};
+    }
+
+    ea::vector<SharedPtr<ActionState>> states;
+    states.swap(element.ActionStates);
+
+    if (currentTarget_ != target)
+    {
+        targets_.erase(targetIt);
+        return states;
+    }
+
+    // The current action is in the middle of its step. Update() finishes it after the step.
+    const auto currentIt = ea::find(states.begin(), states.end(), element.CurrentActionState);
+    if (currentIt != states.end())
+    {
+        states.erase(currentIt);
+        element.CurrentActionSalvaged = true;
+        element.CurrentActionCompleted = complete;
+    }
+    currentTargetSalvaged_ = true;
+    return states;
+}
+
 void ActionManager::CancelAllActionsFromTarget(Object* target)
 {
-    if (target == nullptr)
-        return;
-
-    const auto targetIt = targets_.find(target);
-    if (targetIt != targets_.end())
-    {
-        HashElement& element = targetIt->second;
-
-        if (element.ActionStates.contains(element.CurrentActionState) && !element.CurrentActionSalvaged)
-            element.CurrentActionSalvaged = true;
-
-        element.ActionStates.clear();
-        if (currentTarget_ == target)
-        {
-            currentTargetSalvaged_ = true;
-        }
-        else
-        {
-            targets_.erase(targetIt);
-        }
-    }
+    DetachActionStates(target, false);
 }
 
 void ActionManager::CompleteAllActionsOnTarget(Object* target)
 {
-    if (target == nullptr)
+    // Action callbacks can add actions to any target, so take the states out of the map first.
+    const auto states = DetachActionStates(target, true);
+    if (states.empty())
         return;
 
-    const auto targetIt = targets_.find(target);
-    if (targetIt != targets_.end())
+    // Keep the target alive, unless nobody owns it by reference.
+    const SharedPtr<Object> targetHolder{target->Refs() > 0 ? target : nullptr};
+    for (const auto& state : states)
+        CompleteAction(state);
+}
+
+void ActionManager::CompleteAction(ActionState* actionState)
+{
+    // Do a zero step to be sure that the action is initialized.
+    actionState->Step(0.0f);
+    float duration = ea::numeric_limits<float>::max();
+    const auto finiteTimeAction = dynamic_cast<FiniteTimeAction*>(actionState->GetAction());
+    if (finiteTimeAction)
     {
-        HashElement& element = targetIt->second;
-
-        if (element.ActionStates.contains(element.CurrentActionState) && !element.CurrentActionSalvaged)
-            element.CurrentActionSalvaged = true;
-
-        for (const auto& action: element.ActionStates)
+        duration = finiteTimeAction->GetDuration();
+        if (duration >= ea::numeric_limits<float>::max())
         {
-            // Do a zero step to be sure that the action is initialized.
-            action->Step(0.0f);
-            float duration = ea::numeric_limits<float>::max();
-            const auto finiteTimeAction = dynamic_cast<FiniteTimeAction*>(action->GetAction());
-            if (finiteTimeAction)
-            {
-                duration = finiteTimeAction->GetDuration();
-                if (duration >= ea::numeric_limits<float>::max())
-                {
-                    duration = 0.0f;
-                }
-            }
-            // Do a step beyond duration to complete the action.
-            action->Step(duration * 2.0f);
-        }
-        element.ActionStates.clear();
-        if (currentTarget_ == target)
-        {
-            currentTargetSalvaged_ = true;
-        }
-        else
-        {
-            targets_.erase(targetIt);
+            duration = 0.0f;
         }
     }
+    // Do a step beyond duration to complete the action.
+    actionState->Step(duration * 2.0f);
 }
+
 void ActionManager::CancelAction(ActionState* actionState)
 {
     if (!actionState || !actionState->GetOriginalTarget())
@@ -368,6 +363,7 @@ void ActionManager::Update(float dt)
                     break;
 
                 element.CurrentActionSalvaged = false;
+                element.CurrentActionCompleted = false;
 
                 element.CurrentActionState->Step(dt);
 
@@ -378,6 +374,9 @@ void ActionManager::Update(float dt)
                     // it. Now that step is done, it's safe to release it.
 
                     // currentTarget->currentAction->release();
+
+                    if (element.CurrentActionCompleted)
+                        CompleteAction(element.CurrentActionState);
                 }
                 else if (element.CurrentActionState->IsDone())
                 {

@@ -30,6 +30,7 @@ private:
         ea::vector<SharedPtr<Actions::ActionState>> ActionStates;
         SharedPtr<Actions::ActionState> CurrentActionState;
         bool CurrentActionSalvaged {};
+        bool CurrentActionCompleted {};
         bool Paused {};
         WeakPtr<Object> Target;
     };
@@ -62,6 +63,11 @@ public:
 
 private:
     void HandleUpdate(StringHash eventType, VariantMap& eventData);
+
+    /// Remove all actions of the target from the map and return them, except for the action that runs now.
+    ea::vector<SharedPtr<Actions::ActionState>> DetachActionStates(Object* target, bool complete);
+    /// Run the action to its end.
+    void CompleteAction(Actions::ActionState* actionState);
 
 private:
     // Current target strong pointer to keep target alive while manager operates on actions.
