@@ -34,7 +34,7 @@ public:
     void SetRemapMousePos(bool remap) { remapMousePos_ = remap; }
     /// Return whether input remapping is enabled.
     bool GetRemapMousePos() const { return remapMousePos_; }
-    void SetClearColor(const Color& clearColor) { clearColor_ = clearColor; }
+    void SetClearColor(const Color& clearColor);
     const Color& GetClearColor() const { return clearColor_; }
 
     /// Return off-screen RmlUI instance.

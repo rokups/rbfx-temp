@@ -98,6 +98,14 @@ void RmlCanvasComponent::SetUISize(IntVector2 size)
     ClearTexture();
 }
 
+void RmlCanvasComponent::SetClearColor(const Color& clearColor)
+{
+    clearColor_ = clearColor;
+    // "Texture" loads before "Clear Color", so send the color to the UI again
+    if (texture_ && texture_->GetRenderSurface())
+        offScreenUI_->SetRenderTarget(texture_->GetRenderSurface(), clearColor_);
+}
+
 void RmlCanvasComponent::SetTextureRef(const ResourceRef& texture)
 {
     ResourceCache* cache = GetSubsystem<ResourceCache>();
