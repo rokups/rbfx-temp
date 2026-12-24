@@ -37,3 +37,9 @@ TEST_CASE_METHOD(ConsoleFixture, "Console keeps the selected interpreter on refr
 
     CHECK(console->GetCommandInterpreter() == "Scene");
 }
+
+TEST_CASE_METHOD(ConsoleFixture, "Console without interpreters returns an empty name")
+{
+    auto console = MakeShared<Console>(context_);
+    CHECK(console->GetCommandInterpreter().empty());
+}

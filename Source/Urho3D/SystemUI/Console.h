@@ -44,7 +44,11 @@ public:
     /// Return true when console is set to automatically visible when receiving an error log message.
     bool IsAutoVisibleOnError() const { return autoVisibleOnError_; }
     /// Return the last used command interpreter.
-    const ea::string& GetCommandInterpreter() const { return interpreters_[currentInterpreter_]; }
+    const ea::string& GetCommandInterpreter() const
+    {
+        return static_cast<unsigned>(currentInterpreter_) < interpreters_.size() ? interpreters_[currentInterpreter_]
+                                                                                  : EMPTY_STRING;
+    }
     /// Return history maximum size.
     unsigned GetNumHistoryRows() const { return historyRows_; }
     /// Remove all rows.
