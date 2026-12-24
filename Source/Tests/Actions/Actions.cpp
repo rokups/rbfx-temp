@@ -554,7 +554,10 @@ TEST_CASE("Cancel Action")
 
     SharedPtr<Actions::BaseAction> action = ActionBuilder(context).MoveBy(2.0f, Vector3(10, 0, 0)).Build();
     actionManager->AddAction(action, target);
+    actionManager->Update(0.0f);
     actionManager->CancelAllActions();
+    CHECK(actionManager->GetNumActions(target) == 0);
+    actionManager->Update(1.0f);
 
     CHECK(target->GetPosition() == Vector3::ZERO);
 }
