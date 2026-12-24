@@ -61,8 +61,6 @@ private:
     /// Create 3D UI.
     void Init3DUI();
 
-    /// The Scene.
-    SharedPtr<Scene> scene_;
     /// The Window.
     SharedPtr<Window> window_;
     /// The UI's root UIElement.
