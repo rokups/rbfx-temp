@@ -10,7 +10,6 @@
 #include "Urho3D/Audio/SoundSource.h"
 #include "Urho3D/Core/Context.h"
 #include "Urho3D/IO/Log.h"
-#include "Urho3D/Resource/JSONFile.h"
 #include "Urho3D/Resource/ResourceCache.h"
 #include "Urho3D/RmlUI/RmlUI.h"
 #include "Urho3D/RmlUI/RmlUIComponent.h"
@@ -62,48 +61,6 @@ ea::optional<ea::pair<ea::string, float>> ParseSound(ea::string_view str)
     const ea::string resource = match.str(2).c_str();
     const float volume = match.str(1).empty() ? 1.0f : FromString<int>(match.str(1).c_str()) / 100.0f;
     return ea::make_pair(resource, volume);
-}
-
-Variant ToVariant(const JSONValue& json)
-{
-    switch (json.GetValueType())
-    {
-    case JSON_NULL: return Variant();
-    case JSON_BOOL: return json.GetBool();
-    case JSON_NUMBER:
-    {
-        switch (json.GetNumberType())
-        {
-        case JSONNT_NAN: return Variant(NAN);
-        case JSONNT_INT: return json.GetInt();
-        case JSONNT_UINT: return json.GetUInt();
-        case JSONNT_FLOAT_DOUBLE:
-        case JSONNT_INT64:
-        case JSONNT_UINT64: return json.GetFloat();
-        default: assert(0); break;
-        }
-        break;
-    }
-    case JSON_STRING: return json.GetString();
-    case JSON_ARRAY:
-    {
-        VariantVector array;
-        for (int i = 0; i < json.Size(); i++)
-            array.push_back(ToVariant(json[i]));
-        return array;
-    }
-    case JSON_OBJECT:
-    {
-        VariantMap map;
-        for (auto it : json)
-            map[it.first] = ToVariant(it.second);
-        return map;
-    }
-    default:
-        assert(0);
-        break;
-    }
-    return Variant();
 }
 
 ea::pair<ea::string, VariantMap> ParseEvent(ea::string_view str)
