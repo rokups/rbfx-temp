@@ -45,3 +45,12 @@ TEST_CASE("Tile index round trip")
     CheckTileIndexRoundTrip(O_STAGGERED, {0.7f, 0.25f});
     CheckTileIndexRoundTrip(O_HEXAGONAL, {0.6f, 0.4f});
 }
+
+TEST_CASE("Position left of or below the map is not a tile")
+{
+    TileMapInfo2D info{O_ORTHOGONAL, 2, 2, 0.32f, 0.32f};
+    int x{};
+    int y{};
+    CHECK_FALSE(info.PositionToTileIndex(x, y, {-0.1f, 0.1f}));
+    CHECK_FALSE(info.PositionToTileIndex(x, y, {0.1f, -0.1f}));
+}

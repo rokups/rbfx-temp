@@ -86,32 +86,32 @@ bool TileMapInfo2D::PositionToTileIndex(int& x, int& y, const Vector2& position)
         const float ox = position.x_ / tileWidth_;
         const float oy = position.y_ / tileHeight_;
 
-        x = (int)(height_ - width_ * 0.5f + ox - oy);
-        y = (int)(height_ + width_ * 0.5f - ox - oy);
+        x = FloorToInt(height_ - width_ * 0.5f + ox - oy);
+        y = FloorToInt(height_ + width_ * 0.5f - ox - oy);
     }
         break;
 
     case O_STAGGERED:
-        y = height_ - 1 - (int)(position.y_ * 2.0f / tileHeight_);
+        y = height_ - 1 - FloorToInt(position.y_ * 2.0f / tileHeight_);
         if (y % 2 == 0)
-            x = (int)(position.x_ / tileWidth_);
+            x = FloorToInt(position.x_ / tileWidth_);
         else
-            x = (int)(position.x_ / tileWidth_ - 0.5f);
+            x = FloorToInt(position.x_ / tileWidth_ - 0.5f);
 
         break;
 
     case O_HEXAGONAL:
-        y = height_ - 1 - (int)(position.y_ / 0.75f / tileHeight_);
+        y = height_ - 1 - FloorToInt(position.y_ / 0.75f / tileHeight_);
         if (y % 2 == 0)
-            x = (int)(position.x_ / tileWidth_);
+            x = FloorToInt(position.x_ / tileWidth_);
         else
-            x = (int)(position.x_ / tileWidth_ - 0.5f);
+            x = FloorToInt(position.x_ / tileWidth_ - 0.5f);
         break;
 
     case O_ORTHOGONAL:
     default:
-        x = (int)(position.x_ / tileWidth_);
-        y = height_ - 1 - int(position.y_ / tileHeight_);
+        x = FloorToInt(position.x_ / tileWidth_);
+        y = height_ - 1 - FloorToInt(position.y_ / tileHeight_);
         break;
 
     }
