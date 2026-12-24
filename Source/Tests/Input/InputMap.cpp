@@ -90,7 +90,7 @@ TEST_CASE("ActionMapping serialization")
 
     SerializeValue(xmlInputArchive, "root", actualMapping);
 
-    CHECK(expectedMapping.controllerAxes_.size() == actualMapping.controllerAxes_.size());
+    REQUIRE(expectedMapping.controllerAxes_.size() == actualMapping.controllerAxes_.size());
     for (unsigned i = 0; i < expectedMapping.controllerAxes_.size(); ++i)
     {
         CHECK(expectedMapping.controllerAxes_[i].controller_ == actualMapping.controllerAxes_[i].controller_);
@@ -98,23 +98,23 @@ TEST_CASE("ActionMapping serialization")
         CHECK(Equals(expectedMapping.controllerAxes_[i].neutral_, actualMapping.controllerAxes_[i].neutral_));
         CHECK(Equals(expectedMapping.controllerAxes_[i].pressed_, actualMapping.controllerAxes_[i].pressed_));
     }
-    CHECK(expectedMapping.controllerButtons_.size() == actualMapping.controllerButtons_.size());
+    REQUIRE(expectedMapping.controllerButtons_.size() == actualMapping.controllerButtons_.size());
     for (unsigned i = 0; i < expectedMapping.controllerButtons_.size(); ++i)
     {
         CHECK(expectedMapping.controllerButtons_[i].controller_ == actualMapping.controllerButtons_[i].controller_);
         CHECK(expectedMapping.controllerButtons_[i].button_ == actualMapping.controllerButtons_[i].button_);
     }
-    CHECK(expectedMapping.controllerHats_.size() == actualMapping.controllerHats_.size());
+    REQUIRE(expectedMapping.controllerHats_.size() == actualMapping.controllerHats_.size());
     for (unsigned i = 0; i < expectedMapping.controllerHats_.size(); ++i)
     {
         CHECK(expectedMapping.controllerHats_[i].hatPosition_ == actualMapping.controllerHats_[i].hatPosition_);
     }
-    CHECK(expectedMapping.mouseButtons_.size() == actualMapping.mouseButtons_.size());
+    REQUIRE(expectedMapping.mouseButtons_.size() == actualMapping.mouseButtons_.size());
     for (unsigned i = 0; i < expectedMapping.mouseButtons_.size(); ++i)
     {
         CHECK(expectedMapping.mouseButtons_[i].mouseButton_ == actualMapping.mouseButtons_[i].mouseButton_);
     }
-    CHECK(expectedMapping.keyboardKeys_.size() == actualMapping.keyboardKeys_.size());
+    REQUIRE(expectedMapping.keyboardKeys_.size() == actualMapping.keyboardKeys_.size());
     for (unsigned i = 0; i < expectedMapping.keyboardKeys_.size(); ++i)
     {
         CHECK(expectedMapping.keyboardKeys_[i].scancode_ == actualMapping.keyboardKeys_[i].scancode_);
