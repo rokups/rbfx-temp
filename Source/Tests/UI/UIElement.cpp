@@ -116,3 +116,16 @@ TEST_CASE("Indented child keeps its size in a horizontal layout")
 
     CHECK(child->GetWidth() > 100);
 }
+
+TEST_CASE("Anchor change moves a UI element without enabled anchors")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto element = MakeShared<UIElement>(context);
+    element->SetSize(100, 100);
+    UIElement* child = element->CreateChild<UIElement>();
+    REQUIRE(child->GetScreenPosition() == IntVector2::ZERO);
+
+    child->SetMinAnchor(0.5f, 0.5f);
+
+    CHECK(child->GetScreenPosition() == IntVector2(50, 50));
+}

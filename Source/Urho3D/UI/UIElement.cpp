@@ -788,6 +788,8 @@ void UIElement::SetMinAnchor(const Vector2& anchor)
     if (anchor != anchorMin_)
     {
         anchorMin_ = anchor;
+        // The screen position uses the anchor also without enabled anchors
+        MarkDirty();
         if (enableAnchor_)
             UpdateAnchoring();
     }
@@ -803,6 +805,8 @@ void UIElement::SetMaxAnchor(const Vector2& anchor)
     if (anchor != anchorMax_)
     {
         anchorMax_ = anchor;
+        // The screen position uses the anchor also without enabled anchors
+        MarkDirty();
         if (enableAnchor_)
             UpdateAnchoring();
     }
