@@ -102,7 +102,7 @@ void SoundSynthesis::CreateInstructions()
 
     // Construct new Text object, set string to display and font to use
     instructionText_ = GetUIRoot()->CreateChild<Text>();
-    instructionText_->SetText("Use cursor up and down to control sound filtering");
+    UpdateInstructions();
     instructionText_->SetFont(cache->GetResource<Font>("Fonts/Anonymous Pro.ttf"), 15);
 
     // Position the text relative to the screen center
@@ -112,12 +112,20 @@ void SoundSynthesis::CreateInstructions()
     instructionText_->SetPosition(0, GetUIRoot()->GetHeight() / 4);
 }
 
+void SoundSynthesis::UpdateInstructions()
+{
+    instructionText_->SetText("Use cursor up and down to control sound filtering\n"
+        "Coefficient: " + ea::to_string(filter_));
+}
+
 void SoundSynthesis::SubscribeToEvents()
 {
 }
 
 void SoundSynthesis::Update(float timeStep)
 {
+    const float oldFilter = filter_;
+
     // Use keys to control the filter constant
     auto* input = GetSubsystem<Input>();
     if (input->GetKeyDown(KEY_UP))
@@ -126,8 +134,8 @@ void SoundSynthesis::Update(float timeStep)
         filter_ -= timeStep * 0.5f;
     filter_ = Clamp(filter_, 0.01f, 1.0f);
 
-    instructionText_->SetText("Use cursor up and down to control sound filtering\n"
-        "Coefficient: " + ea::to_string(filter_));
+    if (filter_ != oldFilter)
+        UpdateInstructions();
 
     UpdateSound();
 }

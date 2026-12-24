@@ -65,6 +65,8 @@ private:
     void UpdateSound();
     /// Construct an instruction text to the UI.
     void CreateInstructions();
+    /// Show the current filter coefficient in the instruction text.
+    void UpdateInstructions();
     /// Subscribe to application-wide logic update events.
     void SubscribeToEvents();
     /// Handle the logic update event.
