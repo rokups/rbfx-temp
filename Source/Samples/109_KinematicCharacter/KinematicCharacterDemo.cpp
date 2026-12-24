@@ -321,10 +321,9 @@ void KinematicCharacterDemo::HandlePostRenderUpdate(StringHash eventType, Varian
         scene_->GetComponent<PhysicsWorld>()->DrawDebugGeometry(true);
         DebugRenderer* dbgRenderer = scene_->GetComponent<DebugRenderer>();
 
-        Node* objectNode = scene_->GetChild("Player");
-        if (objectNode)
+        if (character_)
         {
-            dbgRenderer->AddSphere(Sphere(objectNode->GetWorldPosition(), 0.1f), Color::YELLOW);
+            dbgRenderer->AddSphere(Sphere(character_->GetNode()->GetWorldPosition(), 0.1f), Color::YELLOW);
         }
     }
 }
