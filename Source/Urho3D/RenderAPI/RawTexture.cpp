@@ -435,11 +435,12 @@ Diligent::ITextureView* RawTexture::GetUAV(const RawTextureUAVKey& key) const
 bool RawTexture::Create(const RawTextureParams& params)
 {
     // Optimize repeated calls.
-    if (params == params_ && handles_)
+    if (params == requestedParams_ && handles_)
         return true;
 
     Destroy();
 
+    requestedParams_ = params;
     params_ = params;
 
     if (!ValidateBindings(params_))
@@ -468,6 +469,7 @@ bool RawTexture::Create(const RawTextureParams& params)
 bool RawTexture::CreateFromHandle(Diligent::ITexture* texture, TextureFormat format, int msaaLevel)
 {
     DestroyGPU();
+    requestedParams_ = {};
 
     const Diligent::TextureDesc& textureDesc = texture->GetDesc();
 

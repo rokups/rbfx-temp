@@ -206,6 +206,8 @@ private:
         ea::vector<Diligent::RefCntAutoPtr<Diligent::ITextureView>>& renderSurfaces);
 
     RawTextureParams params_;
+    /// Parameters as passed to Create(). `params_` holds the validated values.
+    RawTextureParams requestedParams_;
     SamplerStateDesc samplerDesc_;
 
     RawTextureHandles handles_;
