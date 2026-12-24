@@ -537,7 +537,8 @@ ResourceRef SoundSource::GetSoundAttr() const
 
 int SoundSource::GetPositionAttr() const
 {
-    if (sound_ && position_)
+    // With a stream, position_ points into the stream buffer
+    if (sound_ && position_ && !soundStream_)
         return (int)(GetPlayPosition() - sound_->GetStart());
     else
         return 0;
