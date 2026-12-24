@@ -40,6 +40,8 @@ void TextRenderer3D::AddText3D(const Vector3& position, const Quaternion& rotati
     desc.params_ = params;
     if (!desc.params_.font_)
         desc.params_.font_ = defaultFont_;
+    if (desc.params_.fontSize_ <= 0)
+        desc.params_.fontSize_ = defaultFontSize_;
     desc.params_.RecalculateHash();
     queuedTextNodes_.push_back(desc);
 }
