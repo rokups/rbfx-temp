@@ -128,6 +128,9 @@ void IKSolverComponent::OnTreeDirty()
 
 Matrix3x4 IKSolverComponent::GetParentTransform(Node* node, Node* parent)
 {
+    if (node == parent)
+        return Matrix3x4::IDENTITY;
+
     Matrix3x4 result = node->GetTransformMatrix();
     while (node->GetParent() && node->GetParent() != parent)
     {
