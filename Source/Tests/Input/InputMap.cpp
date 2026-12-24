@@ -39,6 +39,29 @@ TEST_CASE("Build MoveAndOrbit config")
     map->MapControllerAxis(MoveAndOrbitController::ACTION_LOOKUP, CONTROLLER_AXIS_RIGHTY, 0.0f, -1.0f);
     map->MapControllerAxis(MoveAndOrbitController::ACTION_LOOKDOWN, CONTROLLER_AXIS_RIGHTY, 0.0f, 1.0f);
 
+    // Opposite directions use the same axis. A new mapping does not remove the opposite one.
+    const auto checkMapping = [&](const ea::string& action, const ea::vector<Scancode>& keys, ControllerAxis axis, float pressed)
+    {
+        INFO(action.c_str());
+        const Detail::ActionMapping& mapping = map->GetMapping(action);
+        REQUIRE(mapping.keyboardKeys_.size() == keys.size());
+        for (unsigned i = 0; i < keys.size(); ++i)
+            CHECK(mapping.keyboardKeys_[i].scancode_ == keys[i]);
+        REQUIRE(mapping.controllerAxes_.size() == 1);
+        CHECK(mapping.controllerAxes_[0].axis_ == static_cast<int>(axis));
+        CHECK(mapping.controllerAxes_[0].neutral_ == 0.0f);
+        CHECK(mapping.controllerAxes_[0].pressed_ == pressed);
+    };
+    using Controller = MoveAndOrbitController;
+    checkMapping(Controller::ACTION_FORWARD, {SCANCODE_W, SCANCODE_UP}, CONTROLLER_AXIS_LEFTY, -1.0f);
+    checkMapping(Controller::ACTION_BACK, {SCANCODE_S, SCANCODE_DOWN}, CONTROLLER_AXIS_LEFTY, 1.0f);
+    checkMapping(Controller::ACTION_LEFT, {SCANCODE_A, SCANCODE_LEFT}, CONTROLLER_AXIS_LEFTX, -1.0f);
+    checkMapping(Controller::ACTION_RIGHT, {SCANCODE_D, SCANCODE_RIGHT}, CONTROLLER_AXIS_LEFTX, 1.0f);
+    checkMapping(Controller::ACTION_TURNLEFT, {}, CONTROLLER_AXIS_RIGHTX, -1.0f);
+    checkMapping(Controller::ACTION_TURNRIGHT, {}, CONTROLLER_AXIS_RIGHTX, 1.0f);
+    checkMapping(Controller::ACTION_LOOKUP, {}, CONTROLLER_AXIS_RIGHTY, -1.0f);
+    checkMapping(Controller::ACTION_LOOKDOWN, {}, CONTROLLER_AXIS_RIGHTY, 1.0f);
+
     // Uncomment this to save the file:
     //map->SaveFile(FileIdentifier("", "Input/MoveAndOrbit.inputmap"));
 }
