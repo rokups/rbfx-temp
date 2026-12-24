@@ -10,6 +10,7 @@
 namespace Urho3D
 {
     class Node;
+    class RigidBody2D;
     class Scene;
     class ConstraintDistance2D;
     class ConstraintFriction2D;
@@ -100,4 +101,8 @@ private:
     bool drawDebug_{};
     /// Camera object.
     Camera* camera_{};
+    /// Node that the user drags.
+    WeakPtr<Node> pickedNode_;
+    /// Static body used as the other body of the mouse constraint.
+    WeakPtr<RigidBody2D> dummyBody_;
 };

@@ -45,9 +45,6 @@
 #include <Urho3D/DebugNew.h>
 
 
-Node* pickedNode;
-RigidBody2D* dummyBody;
-
 Urho2DConstraints::Urho2DConstraints(Context* context) :
     Sample(context)
 {
@@ -109,8 +106,8 @@ void Urho2DConstraints::CreateScene()
     {
         Node* edgeNode = scene_->CreateChild("VerticalEdge");
         auto* edgeBody = edgeNode->CreateComponent<RigidBody2D>();
-        if (!dummyBody)
-            dummyBody = edgeBody; // Mark first edge as dummy body (used by mouse pick)
+        if (!dummyBody_)
+            dummyBody_ = edgeBody; // Mark first edge as dummy body (used by mouse pick)
         auto* edgeShape = edgeNode->CreateComponent<CollisionEdge2D>();
         edgeShape->SetVertices(Vector2(i*2.5f -5.0f, -3.0f), Vector2(i*2.5f -5.0f, 3.0f));
         edgeShape->SetFriction(0.5f); // Set friction
@@ -480,17 +477,17 @@ void Urho2DConstraints::HandleMouseButtonDown(StringHash eventType, VariantMap& 
     RigidBody2D* rigidBody = physicsWorld->GetRigidBody(input->GetMousePosition().x_, input->GetMousePosition().y_); // Raycast for RigidBody2Ds to pick
     if (rigidBody)
     {
-        pickedNode = rigidBody->GetNode();
-        //log.Info(pickedNode.name);
-        auto* staticSprite = pickedNode->GetComponent<StaticSprite2D>();
+        pickedNode_ = rigidBody->GetNode();
+        //log.Info(pickedNode_.name);
+        auto* staticSprite = pickedNode_->GetComponent<StaticSprite2D>();
         staticSprite->SetColor(Color(1.0f, 0.0f, 0.0f, 1.0f)); // Temporary modify color of the picked sprite
 
-        // Create a ConstraintMouse2D - Temporary apply this constraint to the pickedNode to allow grasping and moving with the mouse
-        auto* constraintMouse = pickedNode->CreateComponent<ConstraintMouse2D>();
+        // Create a ConstraintMouse2D - Temporary apply this constraint to the pickedNode_ to allow grasping and moving with the mouse
+        auto* constraintMouse = pickedNode_->CreateComponent<ConstraintMouse2D>();
         constraintMouse->SetTarget(GetMousePositionXY());
         constraintMouse->SetMaxForce(1000 * rigidBody->GetMass());
         constraintMouse->SetCollideConnected(true);
-        constraintMouse->SetOtherBody(dummyBody);  // Use dummy body instead of rigidBody. It's better to create a dummy body automatically in ConstraintMouse2D
+        constraintMouse->SetOtherBody(dummyBody_);  // Use dummy body instead of rigidBody. It's better to create a dummy body automatically in ConstraintMouse2D
     }
     SubscribeToEvent(E_MOUSEMOVE, URHO3D_HANDLER(Urho2DConstraints, HandleMouseMove));
     SubscribeToEvent(E_MOUSEBUTTONUP, URHO3D_HANDLER(Urho2DConstraints, HandleMouseButtonUp));
@@ -498,13 +495,13 @@ void Urho2DConstraints::HandleMouseButtonDown(StringHash eventType, VariantMap& 
 
 void Urho2DConstraints::HandleMouseButtonUp(StringHash eventType, VariantMap& eventData)
 {
-    if (pickedNode)
+    if (pickedNode_)
     {
-        auto* staticSprite = pickedNode->GetComponent<StaticSprite2D>();
+        auto* staticSprite = pickedNode_->GetComponent<StaticSprite2D>();
         staticSprite->SetColor(Color(1.0f, 1.0f, 1.0f, 1.0f)); // Restore picked sprite color
 
-        pickedNode->RemoveComponent<ConstraintMouse2D>(); // Remove temporary constraint
-        pickedNode = nullptr;
+        pickedNode_->RemoveComponent<ConstraintMouse2D>(); // Remove temporary constraint
+        pickedNode_ = nullptr;
     }
     UnsubscribeFromEvent(E_MOUSEMOVE);
     UnsubscribeFromEvent(E_MOUSEBUTTONUP);
@@ -521,9 +518,9 @@ Vector2 Urho2DConstraints::GetMousePositionXY()
 
 void Urho2DConstraints::HandleMouseMove(StringHash eventType, VariantMap& eventData)
 {
-    if (pickedNode)
+    if (pickedNode_)
     {
-        auto* constraintMouse = pickedNode->GetComponent<ConstraintMouse2D>();
+        auto* constraintMouse = pickedNode_->GetComponent<ConstraintMouse2D>();
         constraintMouse->SetTarget(GetMousePositionXY());
     }
 }
@@ -536,18 +533,18 @@ void Urho2DConstraints::HandleTouchBegin3(StringHash eventType, VariantMap& even
     RigidBody2D* rigidBody = physicsWorld->GetRigidBody(eventData[P_X].GetInt(), eventData[P_Y].GetInt()); // Raycast for RigidBody2Ds to pick
     if (rigidBody)
     {
-        pickedNode = rigidBody->GetNode();
-        auto* staticSprite = pickedNode->GetComponent<StaticSprite2D>();
+        pickedNode_ = rigidBody->GetNode();
+        auto* staticSprite = pickedNode_->GetComponent<StaticSprite2D>();
         staticSprite->SetColor(Color(1.0f, 0.0f, 0.0f, 1.0f)); // Temporary modify color of the picked sprite
-        auto* rigidBody = pickedNode->GetComponent<RigidBody2D>();
+        auto* rigidBody = pickedNode_->GetComponent<RigidBody2D>();
 
-        // Create a ConstraintMouse2D - Temporary apply this constraint to the pickedNode to allow grasping and moving with touch
-        auto* constraintMouse = pickedNode->CreateComponent<ConstraintMouse2D>();
+        // Create a ConstraintMouse2D - Temporary apply this constraint to the pickedNode_ to allow grasping and moving with touch
+        auto* constraintMouse = pickedNode_->CreateComponent<ConstraintMouse2D>();
         Vector3 pos = camera_->ScreenToWorldPoint(Vector3((float)eventData[P_X].GetInt() / graphics->GetWidth(), (float)eventData[P_Y].GetInt() / graphics->GetHeight(), 0.0f));
         constraintMouse->SetTarget(Vector2(pos.x_, pos.y_));
         constraintMouse->SetMaxForce(1000 * rigidBody->GetMass());
         constraintMouse->SetCollideConnected(true);
-        constraintMouse->SetOtherBody(dummyBody);  // Use dummy body instead of rigidBody. It's better to create a dummy body automatically in ConstraintMouse2D
+        constraintMouse->SetOtherBody(dummyBody_);  // Use dummy body instead of rigidBody. It's better to create a dummy body automatically in ConstraintMouse2D
         constraintMouse->SetDampingRatio(0);
     }
     SubscribeToEvent(E_TOUCHMOVE, URHO3D_HANDLER(Urho2DConstraints, HandleTouchMove3));
@@ -556,10 +553,10 @@ void Urho2DConstraints::HandleTouchBegin3(StringHash eventType, VariantMap& even
 
 void Urho2DConstraints::HandleTouchMove3(StringHash eventType, VariantMap& eventData)
 {
-    if (pickedNode)
+    if (pickedNode_)
     {
         auto* graphics = GetSubsystem<Graphics>();
-        auto* constraintMouse = pickedNode->GetComponent<ConstraintMouse2D>();
+        auto* constraintMouse = pickedNode_->GetComponent<ConstraintMouse2D>();
         using namespace TouchMove;
         Vector3 pos = camera_->ScreenToWorldPoint(Vector3(float(eventData[P_X].GetInt()) / graphics->GetWidth(), float(eventData[P_Y].GetInt()) / graphics->GetHeight(), 0.0f));
         constraintMouse->SetTarget(Vector2(pos.x_, pos.y_));
@@ -568,13 +565,13 @@ void Urho2DConstraints::HandleTouchMove3(StringHash eventType, VariantMap& event
 
 void Urho2DConstraints::HandleTouchEnd3(StringHash eventType, VariantMap& eventData)
 {
-    if (pickedNode)
+    if (pickedNode_)
     {
-        auto* staticSprite = pickedNode->GetComponent<StaticSprite2D>();
+        auto* staticSprite = pickedNode_->GetComponent<StaticSprite2D>();
         staticSprite->SetColor(Color(1.0f, 1.0f, 1.0f, 1.0f)); // Restore picked sprite color
 
-        pickedNode->RemoveComponent<ConstraintMouse2D>(); // Remove temporary constraint
-        pickedNode = nullptr;
+        pickedNode_->RemoveComponent<ConstraintMouse2D>(); // Remove temporary constraint
+        pickedNode_ = nullptr;
     }
     UnsubscribeFromEvent(E_TOUCHMOVE);
     UnsubscribeFromEvent(E_TOUCHEND);
