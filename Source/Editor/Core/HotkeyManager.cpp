@@ -295,12 +295,12 @@ void HotkeyManager::RemoveExpired()
     ea::erase_if(hotkeyByOwner_, [&](const auto& elem)
     {
         const auto& [owner, bindings] = elem;
-        if (!owner && !bindings.empty())
-        {
-            commandsToCheck.insert(bindings[0]->hotkey_.command_);
-            return true;
-        }
-        return false;
+        if (owner)
+            return false;
+
+        for (const HotkeyBindingPtr& binding : bindings)
+            commandsToCheck.insert(binding->hotkey_.command_);
+        return true;
     });
 
     for (const ea::string& command : commandsToCheck)
