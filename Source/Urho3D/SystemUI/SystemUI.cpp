@@ -122,6 +122,25 @@ void SystemUI::PlatformShutdown()
     ImGui_ImplSDL2_Shutdown();
 }
 
+/// Return the position of a touch in ImGui coordinates.
+static ImVec2 GetTouchPosition(const SDL_TouchFingerEvent& evt)
+{
+    const ImGuiIO& io = ui::GetIO();
+    int window_x = 0;
+    int window_y = 0;
+    int size_x = static_cast<int>(io.DisplaySize.x);
+    int size_y = static_cast<int>(io.DisplaySize.y);
+    // The window ID is 0 on some platforms.
+    if (SDL_Window* window = SDL_GetWindowFromID(evt.windowID))
+    {
+        SDL_GetWindowSize(window, &size_x, &size_y);
+        if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
+            SDL_GetWindowPosition(window, &window_x, &window_y);
+    }
+    // SDL reports the position in the range from 0 to 1.
+    return ImVec2(window_x + evt.x * size_x, window_y + evt.y * size_y);
+}
+
 void SystemUI::OnRawEvent(VariantMap& args)
 {
     assert(imContext_ != nullptr);
@@ -146,41 +165,15 @@ void SystemUI::OnRawEvent(VariantMap& args)
     }
     case SDL_FINGERDOWN:
     {
+        const ImVec2 mouse_pos = GetTouchPosition(evt->tfinger);
         io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-        ImVec2 mouse_pos((float)evt->tfinger.x, (float)evt->tfinger.y);
-        // TODO: is this condition actually relevant, looks not?
-        if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-        {
-            int window_x, window_y;
-            int size_x, size_y;
-            auto win = SDL_GetWindowFromID(evt->tfinger.windowID);
-            SDL_GetWindowPosition(win, &window_x, &window_y);
-            SDL_GetWindowSize(win, &size_x, &size_y);
-            mouse_pos.x *= size_x;
-            mouse_pos.y *= size_y;
-            mouse_pos.x += window_x;
-            mouse_pos.y += window_y;
-        }
         io.AddMousePosEvent(mouse_pos.x, mouse_pos.y);
         io.AddMouseButtonEvent(0, true);
-        io.AddMousePosEvent(mouse_pos.x, mouse_pos.y);
         break;
     }
     case SDL_FINGERMOTION:
     {
-        ImVec2 mouse_pos((float)evt->tfinger.x, (float)evt->tfinger.y);
-        if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-        {
-            int window_x, window_y;
-            int size_x, size_y;
-            auto win = SDL_GetWindowFromID(evt->tfinger.windowID);
-            SDL_GetWindowPosition(win, &window_x, &window_y);
-            SDL_GetWindowSize(win, &size_x, &size_y);
-            mouse_pos.x *= size_x;
-            mouse_pos.y *= size_y;
-            mouse_pos.x += window_x;
-            mouse_pos.y += window_y;
-        }
+        const ImVec2 mouse_pos = GetTouchPosition(evt->tfinger);
         io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
         io.AddMousePosEvent(mouse_pos.x, mouse_pos.y);
         break;
