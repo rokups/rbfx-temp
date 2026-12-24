@@ -101,3 +101,16 @@ TEST_CASE("Looped source fills each speaker mode")
         }
     }
 }
+
+TEST_CASE("Surround volumes do not depend on interpolation")
+{
+    ea::vector<short> output[2];
+    for (const bool interpolation : {false, true})
+    {
+        auto context = Tests::CreateAudioContext(SPK_SURROUND_5_1, interpolation);
+        TestSource test(context, false, true, true);
+        test.source_->SetPanning(-1.0f);
+        output[interpolation] = test.Mix(10);
+    }
+    CHECK(output[0] == output[1]);
+}
