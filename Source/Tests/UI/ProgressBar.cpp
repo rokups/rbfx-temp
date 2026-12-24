@@ -57,3 +57,18 @@ TEST_CASE("ProgressBar clamps the value to a smaller range")
     CHECK(bar->GetValue() == 0.5f);
     CHECK(GetPercentText(bar) == "100 %");
 }
+
+TEST_CASE("ProgressBar saves the enabled state")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto bar = MakeShared<ProgressBar>(context);
+    bar->SetEnabled(true);
+    auto file = MakeShared<XMLFile>(context);
+    XMLElement root = file->CreateRoot("element");
+    REQUIRE(bar->SaveXML(root));
+
+    auto loaded = MakeShared<ProgressBar>(context);
+    REQUIRE(loaded->LoadXML(root));
+
+    CHECK(loaded->IsEnabled());
+}
