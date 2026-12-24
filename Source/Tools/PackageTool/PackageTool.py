@@ -355,26 +355,6 @@ def main():
         print("Error: No files found", file=sys.stderr)
         sys.exit(1)
 
-    # Check if package is up to date
-    if os.path.exists(package_name):
-        package_time = os.path.getmtime(package_name)
-        try:
-            pkg = PackageFile(package_name)
-            if pkg.num_files == len(file_names):
-                files_out_of_date = False
-                for filename in file_names:
-                    file_path = os.path.join(dir_name, filename)
-                    if os.path.getmtime(file_path) > package_time:
-                        files_out_of_date = True
-                        break
-
-                if not files_out_of_date:
-                    print(f"Package {package_name} is up to date.")
-                    return
-        except:
-            # If we can't read the package, rebuild it
-            pass
-
     # Process files
     entries = [process_file(filename, dir_name) for filename in file_names]
 
