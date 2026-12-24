@@ -287,7 +287,7 @@ UIElement* UIElement::LoadChildXML(const XMLElement& childElem, XMLFile* styleFi
             styleFile = GetDefaultStyle();
         if (!child->LoadXML(childElem, styleFile))
         {
-            RemoveChild(child, index);
+            RemoveChild(child);
             return nullptr;
         }
     }

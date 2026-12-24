@@ -53,3 +53,31 @@ TEST_CASE("UIElement color gradient survives save and load")
     CHECK(loaded->GetColor(C_TOPLEFT) == Color::RED);
     CHECK(loaded->GetColor(C_TOPRIGHT) == Color::WHITE);
 }
+
+namespace
+{
+
+class FailingElement : public UIElement
+{
+    URHO3D_OBJECT(FailingElement, UIElement);
+
+public:
+    using UIElement::UIElement;
+    bool LoadXML(const XMLElement& source, XMLFile* styleFile) override { return false; }
+};
+
+} // namespace
+
+TEST_CASE("UIElement removes a child that fails to load")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    if (!context->IsReflected<FailingElement>())
+        context->AddFactoryReflection<FailingElement>();
+    auto xml = MakeShared<XMLFile>(context);
+    XMLElement source = xml->CreateRoot("element");
+    source.SetAttribute("type", "FailingElement");
+    auto element = MakeShared<UIElement>(context);
+
+    CHECK(element->LoadChildXML(source, nullptr) == nullptr);
+    CHECK(element->GetNumChildren() == 0);
+}
