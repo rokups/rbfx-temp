@@ -193,12 +193,8 @@ private:
     void MixMonoToStereoIP(Sound* sound, int dest[], unsigned samples, int mixRate, float effectiveFrequency);
     /// Mix stereo sample to mono buffer.
     void MixStereoToMono(Sound* sound, int dest[], unsigned samples, int mixRate, float effectiveFrequency);
-    /// Mix stereo sample to stereo buffer.
-    void MixStereoToStereo(Sound* sound, int dest[], unsigned samples, int mixRate, float effectiveFrequency);
     /// Mix stereo sample to mono buffer interpolated.
     void MixStereoToMonoIP(Sound* sound, int dest[], unsigned samples, int mixRate, float effectiveFrequency);
-    /// Mix stereo sample to stereo buffer interpolated.
-    void MixStereoToStereoIP(Sound* sound, int dest[], unsigned samples, int mixRate, float effectiveFrequency);
     /// Mix a mono track to surround buffer.
     void MixMonoToSurround(
         Sound* sound, int* dest, unsigned samples, int mixRate, float effectiveFrequency, SpeakerMode speakers);
