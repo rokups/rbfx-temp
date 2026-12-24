@@ -1427,6 +1427,10 @@ bool OpenXR::InitializeSession(const VRSessionParameters& params)
 {
     auto cache = GetSubsystem<ResourceCache>();
 
+    // A second set of action sets cannot use the same names.
+    if (session_)
+        ShutdownSession();
+
     manifest_ = cache->GetResource<XMLFile>(params.manifestPath_);
     if (!manifest_)
     {
@@ -1862,6 +1866,11 @@ void OpenXR::BindActions(XMLFile* xmlFile)
     for (auto child = rootElement.GetChild("actionset"); child.NotNull(); child = child.GetNext("actionset"))
     {
         auto actionGroup = CreateActionGroup(instance_.Raw(), session_.Raw(), child, activeExtensions_);
+        if (!actionGroup)
+        {
+            URHO3D_LOGERROR("Cannot create XR action set '{}'", child.GetAttribute("name"));
+            continue;
+        }
         if (actionSets_.insert({actionGroup->GetName(), actionGroup}).second)
             CollectSuggestedBindings(instance_.Raw(), child, actionGroup, activeExtensions_, suggestedBindings);
     }
