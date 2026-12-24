@@ -137,3 +137,21 @@ TEST_CASE("Transparent action does not complete the incomplete action")
     CHECK(undoManager->Undo());
     CHECK(selection->numUndo_ == 1);
 }
+
+TEST_CASE("Undo history continues after the removal of blocked actions")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto undoManager = MakeShared<UndoManager>(context);
+    const auto material = MakeShared<PendingTestAction>();
+    const auto scene = MakeShared<PendingTestAction>();
+
+    undoManager->PushAction(material);
+    undoManager->NewFrame();
+    undoManager->PushAction(scene);
+    undoManager->RemoveActions([&](const EditorAction& action) { return &action == scene; });
+
+    CHECK(undoManager->CanUndo());
+    CHECK(undoManager->Undo());
+    CHECK(material->numUndo_ == 1);
+    CHECK(scene->numUndo_ == 0);
+}

@@ -110,6 +110,7 @@ private:
     void OnProjectInitialized();
     void OnProjectRequest(ProjectRequest* request);
     void DoSaveResource(const ea::string& resourceName, ResourceData& data);
+    void RemoveResourceActions(const ea::string& resourceName);
 
     bool loadResources_{};
     ea::map<ea::string, ResourceData> resources_;
@@ -132,6 +133,11 @@ public:
     void Undo() const override;
     bool MergeWith(const EditorAction& other) override;
     /// @}
+
+    bool IsForResource(const ResourceEditorTab* tab, const ea::string& resourceName) const
+    {
+        return tab_ == tab && resourceName_ == resourceName;
+    }
 
 private:
     void FocusMe() const;

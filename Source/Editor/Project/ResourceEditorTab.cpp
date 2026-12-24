@@ -104,8 +104,7 @@ void ResourceEditorTab::CloseResource(const ea::string& resourceName)
 {
     if (resources_.contains(resourceName))
     {
-        auto undoManager = GetProject()->GetUndoManager();
-        const bool isActive = resourceName == activeResourceName_;
+        RemoveResourceActions(resourceName);
 
         if (loadResources_ && IsResourceUnsaved(resourceName))
             OnResourceDiscarded(resourceName);
@@ -125,6 +124,17 @@ void ResourceEditorTab::CloseResource(const ea::string& resourceName)
                 SetActiveResource("");
         }
     }
+}
+
+void ResourceEditorTab::RemoveResourceActions(const ea::string& resourceName)
+{
+    // Actions of a closed resource cannot be undone and block the older actions of other resources
+    auto undoManager = GetProject()->GetUndoManager();
+    undoManager->RemoveActions([&](const EditorAction& action)
+    {
+        const auto wrapper = dynamic_cast<const ResourceActionWrapper*>(&action);
+        return wrapper && wrapper->IsForResource(this, resourceName);
+    });
 }
 
 StringVector ResourceEditorTab::GetResourceNames() const
@@ -186,6 +196,9 @@ void ResourceEditorTab::SetCurrentAction(const ea::string& resourceName, ea::opt
 
 void ResourceEditorTab::CloseAllResources()
 {
+    for (const auto& [resourceName, data] : resources_)
+        RemoveResourceActions(resourceName);
+
     if (loadResources_)
     {
         for (const auto& [resourceName, data] : resources_)
