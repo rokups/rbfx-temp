@@ -292,12 +292,20 @@ TEST_CASE("Client-side prediction is stable when latency is stable")
 
     const unsigned numValues = ea::min({serverPosition.Size(), serverRotation.Size(), clientPosition.Size(), clientRotation.Size()});
 
+    // The random movement takes about 13 seconds, with 100 values in each second
+    REQUIRE(numValues > 500);
+
     // Compare every 4th element because client and server are synchronized only on frames
+    float distance = 0.0f;
     for (unsigned i = 0; i < numValues; i += 4)
     {
+        if (i > 0)
+            distance += (serverPosition[i].GetVector3() - serverPosition[i - 4].GetVector3()).ToXZ().Length();
         REQUIRE(serverPosition[i].GetVector3() == clientPosition[i].GetVector3());
         REQUIRE(serverRotation[i].GetQuaternion() == clientRotation[i].GetQuaternion());
     }
+    // The jumps do not count. The walk velocity is 5 units in each second.
+    CHECK(distance > 20.0f);
 }
 
 TEST_CASE("Server survives bad messages from a client")
