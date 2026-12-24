@@ -7,7 +7,6 @@
 
 #include "Sample.h"
 #include "KinematicCharacter.h"
-#include <Urho3D/Input/DirectionalPadAdapter.h>
 
 namespace Urho3D
 {
@@ -105,10 +104,8 @@ private:
 
     /// The controllable character component.
     WeakPtr<KinematicCharacter> character_;
-    WeakPtr<KinematicCharacterController> kinematicCharacter_;
     /// First person camera flag.
     bool firstPerson_;
 
     bool drawDebug_;
-    DirectionalPadAdapter dPadAdapter_;
 };

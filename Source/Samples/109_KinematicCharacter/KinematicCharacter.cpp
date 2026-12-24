@@ -6,11 +6,9 @@
 #include <Urho3D/Core/Context.h>
 #include <Urho3D/Graphics/Animation.h>
 #include <Urho3D/Graphics/AnimationController.h>
-#include <Urho3D/Physics/PhysicsEvents.h>
 #include <Urho3D/Physics/PhysicsWorld.h>
 #include <Urho3D/Physics/RigidBody.h>
 #include <Urho3D/Physics/KinematicCharacterController.h>
-#include <Urho3D/Physics/CollisionShape.h>
 #include <Urho3D/Scene/Scene.h>
 #include <Urho3D/Resource/ResourceCache.h>
 #include <Urho3D/Math/Ray.h>
@@ -30,7 +28,7 @@ KinematicCharacter::KinematicCharacter(Context* context) :
     jumpStarted_(false)
 {
     // Only the physics update event is needed: unsubscribe from the rest for optimization
-    SetUpdateEventMask(USE_FIXEDUPDATE | USE_FIXEDPOSTUPDATE);
+    SetUpdateEventMask(USE_FIXEDUPDATE);
 }
 
 void KinematicCharacter::RegisterObject(Context* context)
@@ -50,14 +48,8 @@ void KinematicCharacter::RegisterObject(Context* context)
 
 void KinematicCharacter::DelayedStart()
 {
-    collisionShape_ = node_->FindComponent<CollisionShape>();
     animController_ = node_->FindComponent<AnimationController>();
     kinematicController_ = node_->FindComponent<KinematicCharacterController>();
-}
-void KinematicCharacter::Start()
-{
-    // Component has been inserted into its scene node. Subscribe to events now
-    SubscribeToEvent(GetNode(), E_NODECOLLISION, URHO3D_HANDLER(KinematicCharacter, HandleNodeCollision));
 }
 
 void KinematicCharacter::FixedUpdate(float timeStep)
@@ -163,34 +155,6 @@ void KinematicCharacter::FixedUpdate(float timeStep)
     }
 }
 
-void KinematicCharacter::FixedPostUpdate(float timeStep)
-{
-    if (movingData_[0] == movingData_[1])
-    {
-        // TODO: Implement riding on platforms
-#if 0
-        Matrix3x4 delta = movingData_[0].transform_ * movingData_[1].transform_.Inverse();
-
-        // add delta
-        Vector3 kPos;
-        Quaternion kRot;
-        kinematicController_->GetTransform(kPos, kRot);
-        Matrix3x4 matKC(kPos, kRot, Vector3::ONE);
-
-        // update
-        matKC = delta * matKC;
-        kinematicController_->SetTransform(matKC.Translation(), matKC.Rotation());
-
-        // update yaw control (directly rotates char)
-        controls_.yaw_ += delta.Rotation().YawAngle();
-#endif
-    }
-
-    // shift and clear
-    movingData_[1] = movingData_[0];
-    movingData_[0].node_ = 0;
-}
-
 void KinematicCharacter::SetInputMap(InputMap* inputMap)
 {
     inputMap_ = inputMap;
@@ -205,42 +169,4 @@ void KinematicCharacter::SetInputMapAttr(const ResourceRef& value)
 ResourceRef KinematicCharacter::GetInputMapAttr() const
 {
     return GetResourceRef(inputMap_, InputMap::GetTypeStatic());
-}
-
-bool KinematicCharacter::IsNodeMovingPlatform(Node *node) const
-{
-    // TODO: Implement riding on platforms
-    return false;
-#if 0
-    if (node == 0)
-    {
-        return false;
-    }
-
-    const Variant& var = node->GetVar(StringHash("IsMovingPlatform"));
-    return (var != Variant::EMPTY && var.GetBool());
-#endif
-}
-
-void KinematicCharacter::NodeOnMovingPlatform(Node *node)
-{
-    if (!IsNodeMovingPlatform(node))
-    {
-        return;
-    }
-
-    movingData_[0].node_ = node;
-    movingData_[0].transform_ = node->GetWorldTransform();
-}
-
-void KinematicCharacter::HandleNodeCollision(StringHash eventType, VariantMap& eventData)
-{
-    // Check collision contacts and see if character is standing on ground (look for a contact that has near vertical normal)
-    using namespace NodeCollision;
-
-    // possible moving platform trigger volume
-    if (((RigidBody*)eventData[P_OTHERBODY].GetVoidPtr())->IsTrigger())
-    {
-        NodeOnMovingPlatform((Node*)eventData[P_OTHERNODE].GetVoidPtr());
-    }
 }

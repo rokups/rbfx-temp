@@ -11,46 +11,14 @@
 namespace Urho3D
 {
 class AnimationController;
-class RigidBody;
-class CollisionShape;
 class KinematicCharacterController;
 }
 
 using namespace Urho3D;
 
-const unsigned CTRL_FORWARD = 1;
-const unsigned CTRL_BACK = 2;
-const unsigned CTRL_LEFT = 4;
-const unsigned CTRL_RIGHT = 8;
-const unsigned CTRL_JUMP = 16;
-const unsigned CTRL_CROUCH = 32;
-
 const float MOVE_FORCE = 0.2f;
 const float INAIR_MOVE_FORCE = 0.2f;
-const float BRAKE_FORCE = 0.2f;
-const float JUMP_FORCE = 7.0f;
 const float INAIR_THRESHOLD_TIME = 0.1f;
-
-//=============================================================================
-//=============================================================================
-struct MovingData
-{
-    MovingData() : node_(0){}
-
-    MovingData& operator =(const MovingData& rhs)
-    {
-        node_ = rhs.node_;
-        transform_ = rhs.transform_;
-        return *this;
-    }
-    bool operator == (const MovingData& rhs)
-    {
-        return (node_ && node_ == rhs.node_);
-    }
-
-    Node *node_;
-    Matrix3x4 transform_;
-};
 
 //=============================================================================
 //=============================================================================
@@ -68,18 +36,8 @@ public:
 
     void DelayedStart() override;
 
-    /// Handle startup. Called by LogicComponent base class.
-    void Start() override;
     /// Handle physics world update. Called by LogicComponent base class.
     void FixedUpdate(float timeStep) override;
-    void FixedPostUpdate(float timeStep) override;
-
-    void SetOnMovingPlatform(RigidBody *platformBody)
-    {
-        //onMovingPlatform_ = (platformBody != NULL);
-        //platformBody_ = platformBody;
-    }
-
     /// Set input map.
     void SetInputMap(InputMap* inputMap);
     /// Return input map.
@@ -88,12 +46,6 @@ public:
     void SetInputMapAttr(const ResourceRef& value);
     /// Return input map attribute.
     ResourceRef GetInputMapAttr() const;
-
-private:
-    bool IsNodeMovingPlatform(Node *node) const;
-    void NodeOnMovingPlatform(Node *node);
-    /// Handle physics collision event.
-    void HandleNodeCollision(StringHash eventType, VariantMap& eventData);
 
 protected:
     /// Grounded flag for movement.
@@ -108,12 +60,9 @@ protected:
     bool isJumping_;
     bool jumpStarted_;
 
-    WeakPtr<CollisionShape> collisionShape_;
     WeakPtr<AnimationController> animController_;
     WeakPtr<KinematicCharacterController> kinematicController_;
 
-    // moving platform data
-    MovingData movingData_[2];
     /// Input map.
     SharedPtr<InputMap> inputMap_;
 };

@@ -41,7 +41,6 @@ KinematicCharacterDemo::KinematicCharacterDemo(Context* context)
     : Sample(context)
     , firstPerson_(false)
     , drawDebug_(false)
-    , dPadAdapter_(context)
 {
     if (!context_->IsReflected<KinematicCharacter>())
         KinematicCharacter::RegisterObject(context);
@@ -53,8 +52,6 @@ void KinematicCharacterDemo::Start()
 {
     // Execute base class startup
     Sample::Start();
-
-    dPadAdapter_.SetEnabled(true);
 
     // Create static scene content
     CreateScene();
@@ -200,10 +197,10 @@ void KinematicCharacterDemo::CreateCharacter(const Vector3& position)
     moveAndOrbit->LoadInputMap("Input/MoveAndOrbit.inputmap");
     character_->SetInputMap(moveAndOrbit->GetInputMap());
 
-    kinematicCharacter_ = objectNode->CreateComponent<KinematicCharacterController>();
-    kinematicCharacter_->SetDiameter(0.7f);
-    kinematicCharacter_->SetHeight(1.8f);
-    kinematicCharacter_->SetOffset(Vector3(0.0f, 0.9f, 0.0f));
+    auto* kinematicController = objectNode->CreateComponent<KinematicCharacterController>();
+    kinematicController->SetDiameter(0.7f);
+    kinematicController->SetHeight(1.8f);
+    kinematicController->SetOffset(Vector3(0.0f, 0.9f, 0.0f));
 }
 
 void KinematicCharacterDemo::CreateInstructions()

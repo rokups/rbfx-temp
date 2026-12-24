@@ -38,7 +38,6 @@ const float CAMERA_MAX_DIST = 20.0f;
 CharacterDemo::CharacterDemo(Context* context)
     : Sample(context)
     , firstPerson_(false)
-    , dPadAdapter_(context)
 {
     // Register factory and attributes for the Character component so it can be created via CreateComponent, and loaded
     // / saved
@@ -52,8 +51,6 @@ void CharacterDemo::Start()
 {
     // Execute base class startup
     Sample::Start();
-
-    dPadAdapter_.SetEnabled(true);
 
     // Create static scene content
     CreateScene();
