@@ -134,6 +134,13 @@ IntVector3 LightClusterGrid::GetCluster(const Vector3& worldPos) const
         Clamp(FloorToInt(p.y_ / p.w_), 0, static_cast<int>(SizeY) - 1), GetSlice(p.z_)};
 }
 
+/// Return the squared distance from the value to the interval.
+static float DistanceSquared(float value, float min, float max)
+{
+    const float distance = Max(min, Min(value, max)) - value;
+    return distance * distance;
+}
+
 void LightClusterGrid::Assign(ea::span<const ClusteredLight> lights)
 {
     // shortcut: single thread, use WorkQueue if this shows in a profile
@@ -160,16 +167,27 @@ void LightClusterGrid::Assign(ea::span<const ClusteredLight> lights)
         const unsigned lastSlice = GetSlice(center.z_ + range);
         for (unsigned z = GetSlice(center.z_ - range); z <= lastSlice; ++z)
         {
+            // In one slice, the X bounds depend only on the column and the Y bounds only on the row
+            const BoundingBox* sliceBounds = &bounds_[z * SizeY * SizeX];
+            const float distanceZ = DistanceSquared(center.z_, sliceBounds->min_.z_, sliceBounds->max_.z_);
+            ea::array<float, SizeX> distanceX;
+            for (unsigned x = 0; x < SizeX; ++x)
+                distanceX[x] = DistanceSquared(center.x_, sliceBounds[x].min_.x_, sliceBounds[x].max_.x_);
+
             for (unsigned y = 0; y < SizeY; ++y)
             {
+                const BoundingBox& rowBox = sliceBounds[y * SizeX];
+                const float distanceYZ = distanceZ + DistanceSquared(center.y_, rowBox.min_.y_, rowBox.max_.y_);
+                if (distanceYZ > range * range)
+                    continue;
+
                 for (unsigned x = 0; x < SizeX; ++x)
                 {
-                    const unsigned cluster = (z * SizeY + y) * SizeX + x;
-                    const BoundingBox& box = bounds_[cluster];
-                    const Vector3 closest = VectorMax(box.min_, VectorMin(center, box.max_));
-                    if ((closest - center).LengthSquared() > range * range)
+                    if (distanceX[x] + distanceYZ > range * range)
                         continue;
 
+                    const unsigned cluster = (z * SizeY + y) * SizeX + x;
+                    const BoundingBox& box = bounds_[cluster];
                     if (isCone)
                     {
                         const float radius = box.HalfSize().Length();
