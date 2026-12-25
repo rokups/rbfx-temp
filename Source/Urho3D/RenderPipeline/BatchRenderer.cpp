@@ -290,6 +290,13 @@ private:
         current_.geometry_ = pipelineBatch.geometry_;
 
         current_.drawable_ = pipelineBatch.drawable_;
+
+        if (enabled_.lightMaskToStencil_)
+        {
+            const unsigned stencilRef = current_.drawable_->GetLightMaskInZone() & PORTABLE_LIGHTMASK;
+            dirty_.stencilRef_ = current_.stencilRef_ != stencilRef;
+            current_.stencilRef_ = stencilRef;
+        }
     }
 
     void CheckDirtyReflectionProbe(const LightAccumulator& lightAccumulator)
@@ -781,7 +788,7 @@ private:
                 drawQueue_.SetPipelineState(current_.pipelineState_);
 
             if (enabled_.lightMaskToStencil_)
-                drawQueue_.SetStencilRef(current_.drawable_->GetLightMaskInZone() & PORTABLE_LIGHTMASK);
+                drawQueue_.SetStencilRef(current_.stencilRef_);
 
             UpdateDirtyConstants();
             UpdateDirtyResources();
@@ -854,10 +861,11 @@ private:
         bool material_{};
         bool geometry_{};
         bool reflectionProbe_{};
+        bool stencilRef_{};
 
         bool IsStateDirty() const
         {
-            return pipelineState_ || material_ || geometry_ || reflectionProbe_;
+            return pipelineState_ || material_ || geometry_ || reflectionProbe_ || stencilRef_;
         }
         /// @}
 
@@ -895,6 +903,7 @@ private:
     {
         PipelineState* pipelineState_{};
         float constantDepthBias_{};
+        unsigned stencilRef_{};
 
         ea::array<const ReflectionProbeData*, 2> reflectionProbes_{};
         ea::array<TextureCube*, 2> reflectionProbeTextures_{};
