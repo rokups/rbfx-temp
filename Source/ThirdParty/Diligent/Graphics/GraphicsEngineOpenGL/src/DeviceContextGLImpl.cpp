@@ -367,6 +367,13 @@ GLuint DeviceContextGLImpl::GetDefaultFBO() const
     return m_pSwapChain ? m_pSwapChain->GetDefaultFBO() : 0;
 }
 
+//rbfx: The driver can give an sRGB default framebuffer when the swap chain format is linear.
+// The conversion must be off in this case.
+bool DeviceContextGLImpl::IsDefaultFBOSRGB() const
+{
+    return !m_pSwapChain || GetTextureFormatAttribs(m_pSwapChain->GetDesc().ColorBufferFormat).ComponentType == COMPONENT_TYPE_UNORM_SRGB;
+}
+
 void DeviceContextGLImpl::CommitRenderTargets()
 {
     DEV_CHECK_ERR(m_pActiveRenderPass == nullptr, "This method must not be called inside render pass");
@@ -381,7 +388,7 @@ void DeviceContextGLImpl::CommitRenderTargets()
         {
             m_DefaultFBO = GLObjectWrappers::GLFrameBufferObj{true, GLObjectWrappers::GLFBOCreateReleaseHelper{DefaultFBOHandle}};
         }
-        m_ContextState.BindFBO(m_DefaultFBO);
+        m_ContextState.BindFBO(m_DefaultFBO, IsDefaultFBOSRGB()); //rbfx
     }
     else
     {
@@ -474,7 +481,7 @@ void DeviceContextGLImpl::BeginSubpass()
         {
             m_DefaultFBO = GLObjectWrappers::GLFrameBufferObj{true, GLObjectWrappers::GLFBOCreateReleaseHelper{DefaultFBOHandle}};
         }
-        m_ContextState.BindFBO(m_DefaultFBO);
+        m_ContextState.BindFBO(m_DefaultFBO, IsDefaultFBOSRGB()); //rbfx
     }
 
     for (Uint32 rt = 0; rt < SubpassDesc.RenderTargetAttachmentCount; ++rt)
@@ -558,6 +565,7 @@ void DeviceContextGLImpl::EndSubpass()
         {
             ResolveDstFBO = m_pSwapChain.RawPtr<ISwapChainGL>()->GetDefaultFBO();
         }
+        m_ContextState.EnableFramebufferSRGB(SubpassFBOs.Resolve != 0 || IsDefaultFBOSRGB()); //rbfx
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, ResolveDstFBO);
         DEV_CHECK_GL_ERROR("Failed to bind resolve destination FBO as draw framebuffer");
 
@@ -1952,6 +1960,7 @@ void DeviceContextGLImpl::ResolveTextureSubresource(ITexture*                   
 
         TextureViewGLImpl* pDstViews[] = {&DstTexView};
         const auto&        DstFBO      = FBOCache.GetFBO(1, pDstViews, nullptr, m_ContextState);
+        m_ContextState.EnableFramebufferSRGB(true); //rbfx
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, DstFBO);
         DEV_CHECK_GL_ERROR("Failed to bind FBO as draw framebuffer");
     }
@@ -1959,6 +1968,7 @@ void DeviceContextGLImpl::ResolveTextureSubresource(ITexture*                   
     {
         auto*  pSwapChainGL     = m_pSwapChain.RawPtr<ISwapChainGL>();
         GLuint DefaultFBOHandle = pSwapChainGL->GetDefaultFBO();
+        m_ContextState.EnableFramebufferSRGB(IsDefaultFBOSRGB()); //rbfx
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, DefaultFBOHandle);
         DEV_CHECK_GL_ERROR("Failed to bind default FBO as draw framebuffer");
     }

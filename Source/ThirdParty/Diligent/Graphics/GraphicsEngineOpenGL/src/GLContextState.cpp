@@ -48,6 +48,7 @@ GLContextState::GLContextState(RenderDeviceGLImpl* pDeviceGL)
     m_Caps.IsFillModeSelectionSupported = AdapterInfo.Features.WireframeFill;
     m_Caps.IsProgramPipelineSupported   = AdapterInfo.Features.SeparablePrograms;
     m_Caps.IsDepthClampSupported        = AdapterInfo.Features.DepthClamp;
+    m_Caps.IsFramebufferSRGBSupported   = pDeviceGL->GetGLCaps().FramebufferSRGB; //rbfx
 
     {
         m_Caps.MaxCombinedTexUnits = 0;
@@ -116,6 +117,7 @@ void GLContextState::Invalidate()
         m_ColorWriteMasks[rt] = 0xFF;
 
     m_bIndependentWriteMasks = EnableStateHelper();
+    m_FramebufferSRGBEnable  = EnableStateHelper(); //rbfx
 
     m_iActiveTexture   = -1;
     m_NumPatchVertices = -1;
@@ -177,8 +179,10 @@ void GLContextState::BindVAO(const GLVertexArrayObj& VAO)
     }
 }
 
-void GLContextState::BindFBO(const GLFrameBufferObj& FBO)
+void GLContextState::BindFBO(const GLFrameBufferObj& FBO, bool bFramebufferSRGB)
 {
+    EnableFramebufferSRGB(bFramebufferSRGB); //rbfx
+
     GLuint FBOHandle = 0;
     if (UpdateBoundObject(m_FBOId, FBO, FBOHandle))
     {
@@ -708,6 +712,21 @@ void GLContextState::EnableScissorTest(bool bEnableScissorTest)
         }
 
         m_RSState.ScissorTestEnable = bEnableScissorTest;
+    }
+}
+
+//rbfx: The state depends on the bound framebuffer
+void GLContextState::EnableFramebufferSRGB(bool bEnable)
+{
+    if (m_Caps.IsFramebufferSRGBSupported && m_FramebufferSRGBEnable != bEnable)
+    {
+        if (bEnable)
+            glEnable(GL_FRAMEBUFFER_SRGB);
+        else
+            glDisable(GL_FRAMEBUFFER_SRGB);
+        DEV_CHECK_GL_ERROR("Failed to set framebuffer sRGB state");
+
+        m_FramebufferSRGBEnable = bEnable;
     }
 }
 

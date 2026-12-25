@@ -300,8 +300,6 @@ void ImGuiDiligentRendererEx::RenderWindow(ImGuiViewport* viewport, void* render
         deviceContextGL->SetSwapChain(swapChainGL);
         deviceContextGL->InvalidateState();
         deviceContextGL->UpdateCurrentGLContext();
-
-        glEnable(GL_FRAMEBUFFER_SRGB);
     }
     #endif
 

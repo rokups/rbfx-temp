@@ -287,7 +287,7 @@ RenderDeviceGLImpl::RenderDeviceGLImpl(IReferenceCounters*       pRefCounters,
         // then OpenGL will assume the shader's output is in the linear RGB colorspace. It will therefore
         // convert the output from linear RGB to sRGB.
         // Any writes to images that are not in the sRGB format should not be affected.
-        // Thus this setting should be just set once and left that way
+        //rbfx: GLContextState turns it off when a linear swap chain has an sRGB default framebuffer
         glEnable(GL_FRAMEBUFFER_SRGB);
         if (glGetError() != GL_NO_ERROR)
         {

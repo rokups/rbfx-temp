@@ -49,7 +49,7 @@ public:
     void SetProgram        (const GLObjectWrappers::GLProgramObj&     GLProgram);
     void SetPipeline       (const GLObjectWrappers::GLPipelineObj&    GLPipeline);
     void BindVAO           (const GLObjectWrappers::GLVertexArrayObj& VAO);
-    void BindFBO           (const GLObjectWrappers::GLFrameBufferObj& FBO);
+    void BindFBO           (const GLObjectWrappers::GLFrameBufferObj& FBO, bool bFramebufferSRGB = true); //rbfx: bFramebufferSRGB
     void SetActiveTexture  (Int32 Index);
     void BindTexture       (Int32 Index, GLenum BindTarget, const GLObjectWrappers::GLTextureObj& Tex);
     void BindUniformBuffer (Int32 Index,       const GLObjectWrappers::GLBufferObj& Buff, GLintptr Offset, GLsizeiptr Size);
@@ -76,6 +76,7 @@ public:
     void SetDepthBias           (float DepthBias, float fSlopeScaledDepthBias);
     void SetDepthClamp          (bool bEnableDepthClamp);
     void EnableScissorTest      (bool bEnableScissorTest);
+    void EnableFramebufferSRGB  (bool bEnable); //rbfx
 
     void SetBlendFactors(const float* BlendFactors);
     void SetBlendState(const BlendStateDesc& BSDsc, Uint32 SampleMask);
@@ -116,6 +117,7 @@ public:
         bool  IsFillModeSelectionSupported = true;
         bool  IsProgramPipelineSupported   = true;
         bool  IsDepthClampSupported        = true;
+        bool  IsFramebufferSRGBSupported   = false; //rbfx
         GLint MaxCombinedTexUnits          = 0;
         GLint MaxDrawBuffers               = 0;
         GLint MaxUniformBufferBindings     = 0;
@@ -305,6 +307,8 @@ private:
     } m_RSState;
 
     ContextCaps m_Caps;
+
+    EnableStateHelper m_FramebufferSRGBEnable; //rbfx
 
     Uint32            m_ColorWriteMasks[MAX_RENDER_TARGETS] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     EnableStateHelper m_bIndependentWriteMasks;

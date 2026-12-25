@@ -307,6 +307,7 @@ public:
     virtual void ResetRenderTargets() override final;
 
     GLuint GetDefaultFBO() const;
+    bool   IsDefaultFBOSRGB() const; //rbfx
 
 protected:
     friend class BufferGLImpl;

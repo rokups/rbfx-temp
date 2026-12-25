@@ -356,7 +356,7 @@ ea::shared_ptr<SDL_Window> CreateOpenGLWindow(bool es, const WindowSettings& set
             {
                 SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, stencilBits);
 
-                for (bool srgb : {true, false})
+                for (bool srgb : {settings.sRGB_, false})
                 {
                     SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, srgb);
 
@@ -588,6 +588,10 @@ private:
 
     bool IsSRGB() const
     {
+        // The driver can give an sRGB framebuffer that is not requested, it is used as a linear one then
+        if (!IsTextureFormatSRGB(m_SwapChainDesc.ColorBufferFormat))
+            return false;
+
         int effectiveSRGB{};
         if (SDL_GL_GetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, &effectiveSRGB) != 0)
             return false;
@@ -845,7 +849,7 @@ void RenderDevice::InitializeWindow()
 
         int effectiveSRGB{};
         if (SDL_GL_GetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, &effectiveSRGB) == 0)
-            windowSettings_.sRGB_ = effectiveSRGB != 0;
+            windowSettings_.sRGB_ = windowSettings_.sRGB_ && effectiveSRGB != 0;
 
         SDL_GL_SetSwapInterval(windowSettings_.vSync_ ? 1 : 0);
     }
