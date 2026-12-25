@@ -9,6 +9,39 @@
     #error Include _InternalSamplers.glsl before _Shadow.glsl
 #endif
 
+#if defined(URHO3D_PIXEL_SHADER) && (defined(URHO3D_HAS_SHADOW) || defined(URHO3D_CLUSTERED_SHADOWS))
+
+/// Convert 3D direction to UV coordinate of unwrapped 3x2 cubemap.
+highp vec3 DirectionToUV(highp vec3 vec, highp vec2 bias)
+{
+    highp vec3 vecAbs = abs(vec);
+    highp float invDominantAxis;
+    highp vec2 uv;
+    highp vec2 faceOffset;
+    if (vecAbs.z >= vecAbs.x && vecAbs.z >= vecAbs.y)
+    {
+        faceOffset = vec.z < 0.0 ? vec2(2.0, 1.0) : vec2(1.0, 1.0);
+        invDominantAxis = 1.0 / vecAbs.z;
+        uv = vec2(vec.z < 0.0 ? -vec.x : vec.x, -vec.y);
+    }
+    else if (vecAbs.y >= vecAbs.x)
+    {
+        faceOffset = vec.y < 0.0 ? vec2(0.0, 1.0) : vec2(2.0, 0.0);
+        invDominantAxis = 1.0 / vecAbs.y;
+        uv = vec2(vec.x, vec.y < 0.0 ? -vec.z : vec.z);
+    }
+    else
+    {
+        faceOffset = vec.x < 0.0 ? vec2(1.0, 0.0) : vec2(0.0, 0.0);
+        invDominantAxis = 1.0 / vecAbs.x;
+        uv = vec2(vec.x < 0.0 ? vec.z : -vec.z, -vec.y);
+    }
+    uv *= bias;
+    return vec3(uv * 0.5 * invDominantAxis + vec2(0.5, 0.5) + faceOffset, invDominantAxis);
+}
+
+#endif
+
 #ifdef URHO3D_HAS_SHADOW
 
 #ifdef URHO3D_VERTEX_SHADER
@@ -37,35 +70,6 @@ void WorldSpaceToShadowCoord(out vec4 shadowPos[URHO3D_MAX_SHADOW_CASCADES], vec
 #endif // URHO3D_VERTEX_SHADER
 
 #ifdef URHO3D_PIXEL_SHADER
-
-/// Convert 3D direction to UV coordinate of unwrapped 3x2 cubemap.
-vec3 DirectionToUV(vec3 vec, vec2 bias)
-{
-    vec3 vecAbs = abs(vec);
-    float invDominantAxis;
-    vec2 uv;
-    vec2 faceOffset;
-    if (vecAbs.z >= vecAbs.x && vecAbs.z >= vecAbs.y)
-    {
-        faceOffset = vec.z < 0.0 ? vec2(2.0, 1.0) : vec2(1.0, 1.0);
-        invDominantAxis = 1.0 / vecAbs.z;
-        uv = vec2(vec.z < 0.0 ? -vec.x : vec.x, -vec.y);
-    }
-    else if (vecAbs.y >= vecAbs.x)
-    {
-        faceOffset = vec.y < 0.0 ? vec2(0.0, 1.0) : vec2(2.0, 0.0);
-        invDominantAxis = 1.0 / vecAbs.y;
-        uv = vec2(vec.x, vec.y < 0.0 ? -vec.z : vec.z);
-    }
-    else
-    {
-        faceOffset = vec.x < 0.0 ? vec2(1.0, 0.0) : vec2(0.0, 0.0);
-        invDominantAxis = 1.0 / vecAbs.x;
-        uv = vec2(vec.x < 0.0 ? vec.z : -vec.z, -vec.y);
-    }
-    uv *= bias;
-    return vec3(uv * 0.5 * invDominantAxis + vec2(0.5, 0.5) + faceOffset, invDominantAxis);
-}
 
 #ifdef URHO3D_VARIANCE_SHADOW_MAP
     /// Calculate shadow value from sampled VSM texture and fragment depth

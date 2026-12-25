@@ -37,6 +37,40 @@ void LightClusterGrid::Define(
     UpdateBounds(projection, nearClip, farClip, orthographic);
 }
 
+void LightClusterGrid::DefineStereo(const Matrix3x4& headTransform, ea::span<const Vector3> corners)
+{
+    const Matrix3x4 headView = headTransform.Inverse();
+    const float eyeDistance = Max((corners[0] - corners[8]).Length(), M_MIN_NEARCLIP);
+    float minZ = M_LARGE_VALUE;
+    for (const Vector3& corner : corners)
+        minZ = Min(minZ, (headView * corner).z_);
+
+    // The virtual camera is behind the eyes, so that all corners are in front of it
+    const float pullBack = eyeDistance - Min(minZ, 0.0f);
+    Matrix3x4 view = headView;
+    view.m23_ += pullBack;
+
+    BoundingBox tangents;
+    float nearClip = M_LARGE_VALUE;
+    float farClip = 0.0f;
+    for (const Vector3& corner : corners)
+    {
+        const Vector3 p = view * corner;
+        tangents.Merge(Vector3(p.x_ / p.z_, p.y_ / p.z_, 0.0f));
+        nearClip = Min(nearClip, p.z_);
+        farClip = Max(farClip, p.z_);
+    }
+
+    // The margin hides the rounding errors
+    const Vector3 min = tangents.min_ - tangents.Size() * 0.001f;
+    const Vector3 size = tangents.Size() * 1.002f;
+    const Matrix4 projection(2.0f / size.x_, 0.0f, -1.0f - 2.0f * min.x_ / size.x_, 0.0f, //
+        0.0f, 2.0f / size.y_, -1.0f - 2.0f * min.y_ / size.y_, 0.0f, //
+        0.0f, 0.0f, 1.0f, 0.0f, //
+        0.0f, 0.0f, 1.0f, 0.0f);
+    Define(view, projection, nearClip, farClip, false);
+}
+
 void LightClusterGrid::UpdateBounds(const Matrix4& projection, float nearClip, float farClip, bool orthographic)
 {
     // The depth row is not used: it can be oblique for a reflection camera.
@@ -89,7 +123,8 @@ void LightClusterGrid::UpdateBounds(const Matrix4& projection, float nearClip, f
 int LightClusterGrid::GetSlice(float depth) const
 {
     const float t = depthParams_.z_ != 0.0f ? depth : std::log2(Max(depth, 1e-6f));
-    return Clamp(FloorToInt(t * depthParams_.x_ + depthParams_.y_), 0, static_cast<int>(SizeZ) - 1);
+    // Clamp before the conversion: the depth of a very large light does not fit in int
+    return FloorToInt(Clamp(t * depthParams_.x_ + depthParams_.y_, 0.0f, SizeZ - 1.0f));
 }
 
 IntVector3 LightClusterGrid::GetCluster(const Vector3& worldPos) const

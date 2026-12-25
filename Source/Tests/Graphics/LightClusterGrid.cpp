@@ -106,6 +106,121 @@ TEST_CASE("LightClusterGrid finds the light of every lit point", "[LightClusterG
     CHECK(numMissed == 0);
 }
 
+TEST_CASE("LightClusterGrid finds the light of every point that one of two eyes sees", "[LightClusterGrid]")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto scene = MakeShared<Scene>(context);
+    const auto head = scene->CreateChild();
+    head->SetPosition({3.0f, 5.0f, -7.0f});
+    head->SetRotation({20.0f, 35.0f, 5.0f});
+
+    float eyeAngle = 0.0f;
+    float nearClip = 0.1f;
+    SECTION("parallel eyes")
+    {
+    }
+    SECTION("small near clip distance")
+    {
+        nearClip = 0.01f;
+    }
+    SECTION("eyes with 10 degrees between them")
+    {
+        eyeAngle = 10.0f;
+    }
+    SECTION("eyes with 120 degrees between them")
+    {
+        eyeAngle = 120.0f;
+    }
+
+    Camera* cameras[2]{};
+    ea::array<Vector3, 2 * NUM_FRUSTUM_VERTICES> corners;
+    for (unsigned eye = 0; eye < 2; ++eye)
+    {
+        const float side = eye == 0 ? -1.0f : 1.0f;
+        const auto node = head->CreateChild();
+        node->SetPosition({side * 0.0325f, 0.0f, 0.0f});
+        node->SetRotation(Quaternion(side * eyeAngle * 0.5f, Vector3::UP));
+        cameras[eye] = node->CreateComponent<Camera>();
+        cameras[eye]->SetNearClip(nearClip);
+        cameras[eye]->SetFarClip(200.0f);
+        cameras[eye]->SetFov(100.0f);
+        cameras[eye]->SetProjectionOffset({-side * 0.08f, 0.03f});
+        const Frustum frustum = cameras[eye]->GetFrustum();
+        ea::copy_n(frustum.vertices_, NUM_FRUSTUM_VERTICES, corners.begin() + eye * NUM_FRUSTUM_VERTICES);
+    }
+
+    Matrix3x4 headTransform = cameras[0]->GetEffectiveWorldTransform();
+    headTransform.SetTranslation(head->GetWorldPosition());
+    LightClusterGrid grid;
+    grid.DefineStereo(headTransform, corners);
+
+    RandomEngine random(1234);
+    unsigned numMissed = 0;
+    unsigned numOutside = 0;
+    for (unsigned i = 0; i < 4000; ++i)
+    {
+        const Vector3 point = GetVisiblePoint(random, cameras[i % 2]);
+        REQUIRE_FALSE(point.IsNaN());
+        const Vector3 direction = random.GetDirectionVector3();
+
+        ClusteredLight light;
+        light.range_ = random.GetFloat(0.01f, 40.0f);
+        light.position_ = point - direction * random.GetFloat(0.0f, 0.999f) * light.range_;
+
+        // GetVisiblePoint also returns points behind the far clip distance, the GPU clips them
+        if (cameras[i % 2]->GetFrustum().IsInside(point) == OUTSIDE)
+            continue;
+
+        const Vector4 p = grid.GetWorldToCluster() * Vector4(point, 1.0f);
+        if (p.x_ < 0.0f || p.y_ < 0.0f || p.x_ > LightClusterGrid::SizeX * p.w_ || p.y_ > LightClusterGrid::SizeY * p.w_)
+            ++numOutside;
+
+        grid.Assign({&light, 1});
+        if (GetList(grid, point)[0] != 1)
+            ++numMissed;
+    }
+    CHECK(numOutside == 0);
+    CHECK(numMissed == 0);
+}
+
+TEST_CASE("LightClusterGrid puts a very large light in all clusters", "[LightClusterGrid]")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto scene = MakeShared<Scene>(context);
+    const auto node = scene->CreateChild();
+    node->SetPosition({3.0f, 5.0f, -7.0f});
+    node->SetRotation({20.0f, 35.0f, 5.0f});
+    const auto camera = node->CreateComponent<Camera>();
+
+    SECTION("perspective")
+    {
+    }
+    SECTION("orthographic")
+    {
+        camera->SetOrthographic(true);
+    }
+    SECTION("orthographic with a thin depth range")
+    {
+        camera->SetOrthographic(true);
+        camera->SetNearClip(0.1f);
+        camera->SetFarClip(0.6f);
+    }
+
+    LightClusterGrid grid;
+    Define(grid, camera);
+    const ClusteredLight light{node->GetWorldPosition(), M_LARGE_VALUE, Vector3::FORWARD, -1.0f};
+    grid.Assign({&light, 1});
+
+    const auto& indices = grid.GetIndices();
+    unsigned numMissed = 0;
+    for (unsigned i = 0; i < indices.size(); i += LightClusterGrid::MaxLightsPerCluster)
+    {
+        if (indices[i] != 1)
+            ++numMissed;
+    }
+    CHECK(numMissed == 0);
+}
+
 TEST_CASE("LightClusterGrid limits the light lists", "[LightClusterGrid]")
 {
     const auto projection = Matrix4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.1f, 0, 0, 1, 0);

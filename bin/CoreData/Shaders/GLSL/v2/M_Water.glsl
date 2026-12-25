@@ -115,7 +115,7 @@ void main()
     gl_FragColor = vec4(mix(surfaceData.backgroundColor, waterColor, reflectedColor.a), 1.0);
     #ifdef URHO3D_CLUSTERED_LIGHTS
     // Not scaled by reflectedColor.a, the same as in the additive light pass.
-    gl_FragColor.rgb += CalculateClusteredLighting(surfaceData) * surfaceData.fogFactor;
+    gl_FragColor.rgb = max(gl_FragColor.rgb + CalculateClusteredLighting(surfaceData) * surfaceData.fogFactor, vec3(0.0));
     #endif
 #endif
 

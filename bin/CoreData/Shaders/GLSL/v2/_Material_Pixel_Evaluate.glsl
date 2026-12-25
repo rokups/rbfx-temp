@@ -101,7 +101,7 @@
 #endif
 
 #ifdef URHO3D_CLUSTERED_LIGHTS
-    /// Calculate lighting from all point and spot lights of the cluster of the pixel.
+    /// Calculate lighting from all lights of the cluster of the pixel.
     half3 CalculateClusteredLighting(SurfaceData surfaceData)
     {
         ivec2 texel = GetClusterTexel(vWorldPos);
@@ -141,7 +141,8 @@ half3 GetSurfaceColor(SurfaceData surfaceData)
     surfaceColor += CalculateDirectLighting(surfaceData);
 #endif
 #ifdef URHO3D_CLUSTERED_LIGHTS
-    surfaceColor += CalculateClusteredLighting(surfaceData);
+    // Negative lights must not make the color negative
+    surfaceColor = max(surfaceColor + CalculateClusteredLighting(surfaceData), vec3(0.0));
 #endif
     return surfaceColor;
 }

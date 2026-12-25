@@ -22,6 +22,9 @@ SAMPLER(0, sampler2D sLightRamp)
 #ifdef URHO3D_CLUSTERED_LIGHTS
     SAMPLER_HIGHP(11, sampler2D sClusterLights)
     SAMPLER_HIGHP(12, sampler2D sClusterIndices)
+    #ifdef URHO3D_CLUSTERED_SHADOWS
+        SAMPLER_HIGHP(13, sampler2DShadow sClusterShadowMap)
+    #endif
 #endif
 
 #endif // URHO3D_PIXEL_SHADER

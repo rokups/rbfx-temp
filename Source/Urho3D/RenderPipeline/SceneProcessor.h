@@ -8,6 +8,8 @@
 #include "Urho3D/RenderPipeline/RenderPipelineDefs.h"
 #include "Urho3D/RenderPipeline/PipelineBatchSortKey.h"
 
+#include <EASTL/tuple.h>
+
 namespace Urho3D
 {
 
@@ -97,6 +99,9 @@ public:
 protected:
     virtual void DrawOccluders();
 
+    /// Assign eligible lights to clusters and mark them as clustered.
+    void UpdateLightClusters();
+
 private:
     /// Callbacks from RenderPipeline
     /// @{
@@ -111,9 +116,6 @@ private:
     unsigned GetShadowMapSize(Light* light, unsigned numActiveSplits) const override;
     ShadowMapRegion AllocateTransientShadowMap(const IntVector2& size) override;
     /// @}
-
-    /// Assign eligible lights to clusters and mark them as clustered.
-    void UpdateLightClusters();
 
     template <class T>
     void RenderBatchesInternal(ea::string_view debugName, Camera* camera, const PipelineBatchGroup<T>& batchGroup,
@@ -159,10 +161,16 @@ protected:
     /// @{
     LightClusterGrid lightClusterGrid_;
     ea::vector<ClusteredLight> clusteredLights_;
-    /// 4 texels per light.
+    /// Sort key (directional, local or negative light; distance / brightness; component ID) and light.
+    ea::vector<ea::tuple<unsigned, float, unsigned, LightProcessor*>> clusterCandidates_;
+    /// LightClusterGrid::LightTexels texels per light.
     ea::vector<Vector4> clusterLightData_;
     SharedPtr<Texture2D> clusterIndexTexture_;
     SharedPtr<Texture2D> clusterLightTexture_;
+    /// Shadow atlas page of all shadowed clustered lights, null if there are none.
+    Texture2D* clusterShadowMap_{};
+    /// Bound if there is no page, because the shader always declares the sampler.
+    SharedPtr<Texture2D> clusterDummyShadowMap_;
     ea::vector<ShaderResourceDesc> clusterResources_;
     ea::vector<ShaderParameterDesc> clusterParameters_;
     bool isClusterOverflowReported_{};

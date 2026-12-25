@@ -35,6 +35,8 @@ public:
     static constexpr unsigned SizeX = 16;
     static constexpr unsigned SizeY = 8;
     static constexpr unsigned SizeZ = 24;
+    /// Number of RGBA32F texels of one light in the light texture.
+    static constexpr unsigned LightTexels = 8;
     static constexpr unsigned MaxLights = 255;
     static constexpr unsigned MaxLightsPerCluster = 64;
     /// Size of the index texture in RGBA8 texels.
@@ -45,6 +47,10 @@ public:
 
     /// Set the camera. Call it before Assign.
     void Define(const Matrix3x4& view, const Matrix4& projection, float nearClip, float farClip, bool orthographic);
+    /// Set one grid for two eyes. Call it instead of Define.
+    /// The head transform has the rotation of an eye and the mid point of the eyes.
+    /// The corners are the Frustum::vertices_ of the left eye, then of the right eye.
+    void DefineStereo(const Matrix3x4& headTransform, ea::span<const Vector3> corners);
     /// Rebuild the light lists of all clusters. Only the first MaxLights lights are used.
     void Assign(ea::span<const ClusteredLight> lights);
 

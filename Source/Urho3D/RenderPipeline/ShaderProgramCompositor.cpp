@@ -280,7 +280,12 @@ void ShaderProgramCompositor::ApplyAmbientLightingVertexAndCommonDefinesForUserP
 
     // Common define: the vertex and the pixel shader need the same layout of the Camera buffer.
     if (!isGeometryBufferPass && settings_.sceneProcessor_.IsClusteredLighting() && drawable->GetLightMaskInZone() != 0)
+    {
         result.AddCommonShaderDefines("URHO3D_CLUSTERED_LIGHTS");
+        // Settings only, so the variants do not change with the lights
+        if (settings_.sceneProcessor_.enableShadows_ && !settings_.shadowMapAllocator_.enableVarianceShadowMaps_)
+            result.AddCommonShaderDefines("URHO3D_CLUSTERED_SHADOWS");
+    }
 
     if (drawable->GetGlobalIlluminationType() == GlobalIlluminationType::UseLightMap)
         result.AddCommonShaderDefines("URHO3D_HAS_LIGHTMAP");

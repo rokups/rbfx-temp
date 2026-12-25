@@ -120,6 +120,37 @@
         return int(data[slot % 4] * 255.0 + 0.5) - 1;
     }
 
+#ifdef URHO3D_CLUSTERED_SHADOWS
+    /// Return the shadow factor of point or spot light. Texels 4-7 hold the shadow parameters.
+    half GetClusterLightShadow(int index, highp vec3 worldPos, highp vec3 lightPos, half shadowType, half intensity)
+    {
+        highp vec4 data0 = texelFetch(sClusterLights, ivec2(4, index), 0);
+        highp vec4 data1 = texelFetch(sClusterLights, ivec2(5, index), 0);
+        highp vec3 shadowUV;
+        if (shadowType > 1.5)
+        {
+            // Point light, the same as PointShadowCoordToUV
+            shadowUV = DirectionToUV(worldPos - lightPos, data1.xy);
+            shadowUV.xy = shadowUV.xy * data0.xy + data0.zw;
+            shadowUV.z = data1.z + data1.w * shadowUV.z;
+        }
+        else
+        {
+            // Spot light, the same as worldPos * cLightMatrices[0]
+            highp vec4 data2 = texelFetch(sClusterLights, ivec2(6, index), 0);
+            highp vec4 data3 = texelFetch(sClusterLights, ivec2(7, index), 0);
+            highp vec4 pos = vec4(worldPos, 1.0);
+            highp vec4 coord = vec4(dot(pos, data0), dot(pos, data1), dot(pos, data2), dot(pos, data3));
+            // Behind the light the attenuation is 0 already
+            if (coord.w <= 0.0)
+                return 1.0;
+            shadowUV = coord.xyz / coord.w;
+        }
+        // Explicit LOD: implicit derivatives are not valid in the light loop
+        return intensity + (1.0 - intensity) * textureLod(sClusterShadowMap, shadowUV, 0.0);
+    }
+#endif
+
     /// Return data of point or spot light. Point lights have cutoff -2 and inverse cutoff 1.
     /// Attenuation is the same as in the additive light pass without custom ramp and shape.
     void GetClusterLightData(int index, highp vec3 worldPos,
@@ -128,7 +159,17 @@
         highp vec4 positionData = texelFetch(sClusterLights, ivec2(0, index), 0);
         half4 colorData = texelFetch(sClusterLights, ivec2(1, index), 0);
         half4 directionData = texelFetch(sClusterLights, ivec2(2, index), 0);
-        half inverseCutoff = texelFetch(sClusterLights, ivec2(3, index), 0).x;
+        half3 extraData = texelFetch(sClusterLights, ivec2(3, index), 0).xyz;
+
+        specularIntensity = colorData.a;
+        // Directional light
+        if (positionData.w == 0.0)
+        {
+            color = colorData.rgb;
+            lightVec = directionData.xyz;
+            attenuation = 1.0;
+            return;
+        }
 
         highp vec3 delta = (positionData.xyz - worldPos) * positionData.w;
         half3 scaledDelta = delta;
@@ -136,9 +177,12 @@
         half invDistance = max(0.0, 1.0 - lightDist);
 
         lightVec = scaledDelta / lightDist;
-        color = colorData.rgb * clamp((dot(lightVec, directionData.xyz) - directionData.w) * inverseCutoff, 0.0, 1.0);
-        specularIntensity = colorData.a;
+        color = colorData.rgb * clamp((dot(lightVec, directionData.xyz) - directionData.w) * extraData.x, 0.0, 1.0);
         attenuation = invDistance * invDistance;
+    #ifdef URHO3D_CLUSTERED_SHADOWS
+        if (extraData.y > 0.5)
+            attenuation *= GetClusterLightShadow(index, worldPos, positionData.xyz, extraData.y, extraData.z);
+    #endif
     }
 
 #endif // URHO3D_CLUSTERED_LIGHTS && URHO3D_PIXEL_SHADER

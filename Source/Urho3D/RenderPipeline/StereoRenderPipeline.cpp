@@ -229,6 +229,8 @@ public:
         drawableProcessor_->ProcessVisibleDrawables(drawables_,
             currentOcclusionBuffer_ ? ea::span(&currentOcclusionBuffer_, 1u) : ea::span<OcclusionBuffer*>());
         drawableProcessor_->ProcessLights(this);
+        if (settings_.IsClusteredLighting())
+            UpdateLightClusters();
         drawableProcessor_->ProcessForwardLighting();
 
         batchCompositor_->ComposeSceneBatches();
@@ -298,10 +300,7 @@ protected:
 StereoRenderPipelineView::StereoRenderPipelineView(RenderPipeline* pipeline)
     : RenderPipelineView(pipeline)
 {
-    auto settings = renderPipeline_->GetSettings();
-    settings.sceneProcessor_.lightingMode_ = DirectLightingMode::Forward;
-
-    SetSettings(settings);
+    SetSettings(renderPipeline_->GetSettings());
     SetRenderPath(renderPipeline_->GetRenderPath());
     MarkParametersDirty();
 
@@ -318,6 +317,9 @@ void StereoRenderPipelineView::SetSettings(const RenderPipelineSettings& setting
 {
     settings_ = settings;
     settings_.renderBufferManager_.colorSpace_ = RenderPipelineColorSpace::Optimized;
+    // There is no deferred lighting in stereo
+    if (settings_.sceneProcessor_.IsDeferredLighting())
+        settings_.sceneProcessor_.lightingMode_ = DirectLightingMode::Forward;
 
     settings_.Validate();
     settings_.AdjustToSupported(context_);
@@ -403,7 +405,8 @@ bool StereoRenderPipelineView::Define(RenderSurface* renderTarget, Viewport* vie
 
         postOpaquePass_ =
             sceneProcessor_->CreatePass<UnorderedScenePass>(DrawableProcessorPassFlag::StereoInstancing, "postopaque");
-        alphaPass_ = sceneProcessor_->CreatePass<BackToFrontScenePass>(DrawableProcessorPassFlag::NeedReadableDepth
+        alphaPass_ = sceneProcessor_->CreatePass<BackToFrontScenePass>(
+            DrawableProcessorPassFlag::HasAmbientLighting | DrawableProcessorPassFlag::NeedReadableDepth
                 | DrawableProcessorPassFlag::RefractionPass | DrawableProcessorPassFlag::StereoInstancing,
             "", "alpha", "alpha", "litalpha");
         postAlphaPass_ =
@@ -492,8 +495,9 @@ void StereoRenderPipelineView::Update(const FrameInfo& frameInfo)
     SendViewEvent(E_BEGINVIEWUPDATE);
 
     // Invalidate pipeline states if necessary
-    const unsigned pipelineStateHash = settings_.CalculatePipelineStateHash();
-    if (settingsHash_ != pipelineStateHash)
+    unsigned pipelineStateHash = settingsHash_;
+    CombineHash(pipelineStateHash, sceneProcessor_->GetCameraProcessor()->GetPipelineStateHash());
+    if (oldPipelineStateHash_ != pipelineStateHash)
     {
         oldPipelineStateHash_ = pipelineStateHash;
         OnPipelineStatesInvalidated(this);

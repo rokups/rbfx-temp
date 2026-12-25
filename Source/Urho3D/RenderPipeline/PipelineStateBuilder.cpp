@@ -355,6 +355,8 @@ void PipelineStateBuilder::SetupSamplersForUserOrShadowPass(
             // A float texture with a linear filter is incomplete on GLES and reads as 0.
             pipelineStateDesc_.samplers_.Add(ShaderResources::ClusterLights, SamplerStateDesc::Nearest());
             pipelineStateDesc_.samplers_.Add(ShaderResources::ClusterIndices, SamplerStateDesc::Nearest());
+            pipelineStateDesc_.samplers_.Add(
+                ShaderResources::ClusterShadowMap, shadowMapAllocator_->GetSamplerStateDesc());
         }
     }
 

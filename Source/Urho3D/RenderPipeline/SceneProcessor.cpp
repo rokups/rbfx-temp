@@ -38,6 +38,9 @@
 #include "Urho3D/RenderAPI/RenderScope.h"
 #include "Urho3D/Scene/Scene.h"
 
+#include <EASTL/sort.h>
+#include <EASTL/vector_map.h>
+
 #include "Urho3D/DebugNew.h"
 
 namespace Urho3D
@@ -327,33 +330,139 @@ void SceneProcessor::UpdateLightClusters()
     clusteredLights_.clear();
     clusterLightData_.clear();
 
-    // Light processors are sorted by component ID, so the selection is stable
+    // The base pass can merge one non-negative directional light, so one stays outside the clusters
+    bool hasBaseLight = false;
+    // The base pass clamps the color at zero. Negative lights must draw after all additive lights, so they enter
+    // the clusters only if no other light is additive. The base light counts: many materials have no lit base pass.
+    bool hasAdditiveLights = false;
+    clusterCandidates_.clear();
+    clusterShadowMap_ = nullptr;
+    // Variance shadow maps have a different shader code, they stay in additive lights
+    const bool enableShadows = settings_.enableShadows_ && shadowMapAllocator_->GetSamplerStateDesc().shadowCompare_;
     for (LightProcessor* lightProcessor : drawableProcessor_->GetLightProcessors())
     {
-        if (clusteredLights_.size() >= LightClusterGrid::MaxLights)
-            break;
-
         const Light* light = lightProcessor->GetLight();
-        const LightType lightType = light->GetLightType();
+        const bool isDirectional = light->GetLightType() == LIGHT_DIRECTIONAL;
         const CookedLightParams& params = lightProcessor->GetParams();
-        if ((lightType != LIGHT_POINT && lightType != LIGHT_SPOT) || light->IsNegative() || lightProcessor->HasShadow()
-            || params.lightRamp_ || params.lightShape_ || light->GetLightMaskEffective() != M_MAX_UNSIGNED
-            || !lightProcessor->HasForwardLitGeometries())
+        if (!lightProcessor->HasForwardLitGeometries())
             continue;
+        if ((lightProcessor->HasShadow() && (isDirectional || !enableShadows)) || params.lightRamp_
+            || params.lightShape_ || light->GetLightMaskEffective() != M_MAX_UNSIGNED)
+        {
+            hasAdditiveLights = hasAdditiveLights || !light->IsNegative();
+            hasBaseLight = hasBaseLight || (isDirectional && !light->IsNegative());
+            continue;
+        }
 
-        lightProcessor->SetClustered(true);
-        clusteredLights_.push_back({params.position_, 1.0f / params.inverseRange_, -params.direction_,
-            lightType == LIGHT_SPOT ? params.spotCutoff_ : -1.0f});
+        // GetIntensityDivisor is not usable here: it is zero for negative lights
+        const float brightness = Abs(light->GetEffectiveColor().SumRGB()) + M_EPSILON;
+        const float divisor = Max(light->GetDistance(), M_MIN_NEARCLIP) / brightness;
+        const unsigned group = light->IsNegative() ? 2 : (isDirectional ? 0 : 1);
+        clusterCandidates_.emplace_back(group, divisor, light->GetID(), lightProcessor);
+    }
 
-        clusterLightData_.emplace_back(params.position_, params.inverseRange_);
-        clusterLightData_.emplace_back(params.GetColor(isLinear), params.effectiveSpecularIntensity_);
-        clusterLightData_.emplace_back(params.direction_, params.spotCutoff_);
-        clusterLightData_.emplace_back(params.inverseSpotCutoff_, 0.0f, 0.0f, 0.0f);
+    // Directional lights come first, then strong and near lights, then negative lights.
+    // Weak lights drop first at the limits.
+    ea::sort(clusterCandidates_.begin(), clusterCandidates_.end());
+    if (clusterCandidates_.size() > LightClusterGrid::MaxLights)
+    {
+        const Light* firstDropped = ea::get<3>(clusterCandidates_[LightClusterGrid::MaxLights])->GetLight();
+        hasAdditiveLights = hasAdditiveLights || !firstDropped->IsNegative();
+        clusterCandidates_.resize(LightClusterGrid::MaxLights);
+    }
+
+    // One sampler holds one atlas page, so use the page with the most lights. Other shadowed lights stay additive.
+    ea::vector_map<Texture2D*, unsigned> numLightsPerPage;
+    unsigned maxLightsPerPage = 0;
+    for (const auto& candidate : clusterCandidates_)
+    {
+        Texture2D* page = ea::get<3>(candidate)->GetShadowMap().texture_;
+        if (page && ++numLightsPerPage[page] > maxLightsPerPage)
+        {
+            maxLightsPerPage = numLightsPerPage[page];
+            clusterShadowMap_ = page;
+        }
     }
 
     const Camera* camera = frameInfo_.camera_;
-    lightClusterGrid_.Define(camera->GetView(), camera->GetProjection(), camera->GetNearClip(), camera->GetFarClip(),
-        camera->IsOrthographic());
+    const Vector3 cameraPosition = camera->GetNode()->GetWorldPosition();
+    for (const auto& candidate : clusterCandidates_)
+    {
+        LightProcessor* lightProcessor = ea::get<3>(candidate);
+        const Light* light = lightProcessor->GetLight();
+        if (light->IsNegative() && hasAdditiveLights)
+            break;
+
+        const LightType lightType = light->GetLightType();
+        const CookedLightParams& params = lightProcessor->GetParams();
+        const bool isDirectional = lightType == LIGHT_DIRECTIONAL;
+        if (isDirectional && !hasBaseLight && !light->IsNegative())
+        {
+            hasBaseLight = true;
+            hasAdditiveLights = true;
+            continue;
+        }
+
+        const bool hasShadow = lightProcessor->HasShadow();
+        if (hasShadow && lightProcessor->GetShadowMap().texture_ != clusterShadowMap_)
+        {
+            hasAdditiveLights = hasAdditiveLights || !light->IsNegative();
+            continue;
+        }
+
+        const Vector3 color = params.GetColor(isLinear);
+
+        lightProcessor->SetClustered(true);
+        // A directional light is a sphere around the camera that reaches all clusters
+        clusteredLights_.push_back({isDirectional ? cameraPosition : params.position_,
+            isDirectional ? M_LARGE_VALUE : 1.0f / params.inverseRange_, -params.direction_,
+            lightType == LIGHT_SPOT ? params.spotCutoff_ : -1.0f});
+
+        // Zero inverse range marks a directional light
+        const unsigned offset = clusterLightData_.size();
+        clusterLightData_.resize(offset + LightClusterGrid::LightTexels, Vector4::ZERO);
+        Vector4* data = &clusterLightData_[offset];
+        data[0] = {params.position_, params.inverseRange_};
+        data[1] = {light->IsNegative() ? -color : color, params.effectiveSpecularIntensity_};
+        data[2] = {params.direction_, isDirectional ? -2.0f : params.spotCutoff_};
+        data[3].x_ = isDirectional ? 1.0f : params.inverseSpotCutoff_;
+        if (!hasShadow)
+            continue;
+
+        // Shadow type and intensity, then the spot matrix rows or the point cube parameters
+        data[3].y_ = lightType == LIGHT_SPOT ? 1.0f : 2.0f;
+        data[3].z_ = params.shadowIntensity_.y_;
+        if (lightType == LIGHT_SPOT)
+        {
+            for (unsigned i = 0; i < 4; ++i)
+                data[4 + i] = params.lightMatrices_[0].Row(i);
+        }
+        else
+        {
+            data[4] = params.shadowCubeAdjust_;
+            data[5] = {params.shadowCubeUVBias_.x_, params.shadowCubeUVBias_.y_, params.shadowDepthFade_.x_,
+                params.shadowDepthFade_.y_};
+        }
+    }
+
+    if (const Camera* rightEye = frameInfo_.additionalCameras_[1])
+    {
+        Matrix3x4 headTransform = camera->GetEffectiveWorldTransform();
+        headTransform.SetTranslation(
+            headTransform.Translation().Lerp(rightEye->GetEffectiveWorldTransform().Translation(), 0.5f));
+
+        ea::array<Vector3, 2 * NUM_FRUSTUM_VERTICES> corners;
+        const Frustum leftFrustum = camera->GetFrustum();
+        const Frustum rightFrustum = rightEye->GetFrustum();
+        ea::copy_n(leftFrustum.vertices_, NUM_FRUSTUM_VERTICES, corners.begin());
+        ea::copy_n(rightFrustum.vertices_, NUM_FRUSTUM_VERTICES, corners.begin() + NUM_FRUSTUM_VERTICES);
+        lightClusterGrid_.DefineStereo(headTransform, corners);
+    }
+    else
+    {
+        lightClusterGrid_.Define(camera->GetView(), camera->GetProjection(), camera->GetNearClip(),
+            camera->GetFarClip(), camera->IsOrthographic());
+    }
     lightClusterGrid_.Assign(clusteredLights_);
 
     if (lightClusterGrid_.GetNumDropped() > 0 && !isClusterOverflowReported_)
@@ -407,15 +516,22 @@ void SceneProcessor::PrepareDrawablesBeforeRendering()
         };
         clusterIndexTexture_ = createTexture(
             LightClusterGrid::TextureWidth, LightClusterGrid::TextureHeight, TextureFormat::TEX_FORMAT_RGBA8_UNORM);
-        clusterLightTexture_ =
-            createTexture(4, LightClusterGrid::MaxLights, TextureFormat::TEX_FORMAT_RGBA32_FLOAT);
+        clusterLightTexture_ = createTexture(
+            LightClusterGrid::LightTexels, LightClusterGrid::MaxLights, TextureFormat::TEX_FORMAT_RGBA32_FLOAT);
+
+        clusterDummyShadowMap_ = MakeShared<Texture2D>(context_);
+        clusterDummyShadowMap_->SetNumLevels(1);
+        clusterDummyShadowMap_->SetShadowCompare(true);
+        clusterDummyShadowMap_->SetSize(
+            1, 1, shadowMapAllocator_->GetShadowOutputDesc().depthStencilFormat_, TextureFlag::BindDepthStencil);
     }
 
     // Upload on each frame, so a lost device needs no special handling
     clusterIndexTexture_->SetData(0, 0, 0, LightClusterGrid::TextureWidth, LightClusterGrid::TextureHeight,
         lightClusterGrid_.GetIndices().data());
     if (!clusteredLights_.empty())
-        clusterLightTexture_->SetData(0, 0, 0, 4, clusteredLights_.size(), clusterLightData_.data());
+        clusterLightTexture_->SetData(
+            0, 0, 0, LightClusterGrid::LightTexels, clusteredLights_.size(), clusterLightData_.data());
 }
 
 void SceneProcessor::RenderShadowMaps()
@@ -527,6 +643,8 @@ void SceneProcessor::RenderBatchesInternal(ea::string_view debugName, Camera* ca
         clusterResources_.assign(globalResources.begin(), globalResources.end());
         clusterResources_.push_back({ShaderResources::ClusterLights, clusterLightTexture_});
         clusterResources_.push_back({ShaderResources::ClusterIndices, clusterIndexTexture_});
+        clusterResources_.push_back({ShaderResources::ClusterShadowMap,
+            clusterShadowMap_ ? clusterShadowMap_ : clusterDummyShadowMap_.Get()});
         ctx.globalResources_ = clusterResources_;
 
         clusterParameters_.assign(cameraParameters.begin(), cameraParameters.end());

@@ -23,8 +23,8 @@
 #endif
 #ifdef URHO3D_IS_LIT
 #include "_IndirectLighting.glsl"
-#include "_DirectLighting.glsl"
 #include "_Shadow.glsl"
+#include "_DirectLighting.glsl"
 #endif
 #include "_Fog.glsl"
 
