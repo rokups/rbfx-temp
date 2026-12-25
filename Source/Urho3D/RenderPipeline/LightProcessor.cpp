@@ -15,6 +15,7 @@
 #include "Urho3D/Graphics/OctreeQuery.h"
 #include "Urho3D/Graphics/Renderer.h"
 #include "Urho3D/Graphics/Texture2D.h"
+#include "Urho3D/RenderAPI/RenderAPIUtils.h"
 #include "Urho3D/RenderPipeline/LightProcessor.h"
 #include "Urho3D/RenderPipeline/LightProcessorQuery.h"
 #include "Urho3D/Scene/Node.h"
@@ -501,6 +502,7 @@ void LightProcessor::UpdateHashes()
     CombineHash(commonHash, light_->IsNegative());
     CombineHash(commonHash, HasShadow());
     CombineHash(commonHash, light_->GetShapeTexture() ? light_->GetShapeTexture()->GetSamplerStateDesc().ToHash() : 0);
+    CombineHash(commonHash, light_->GetShapeTexture() && IsGrayscaleTextureFormat(light_->GetShapeTexture()->GetFormat()));
     CombineHash(commonHash, light_->GetRampTexture() ? light_->GetRampTexture()->GetSamplerStateDesc().ToHash() : 0);
     CombineHash(commonHash, light_->GetSpecularIntensity() > 0.0f);
     CombineHash(commonHash, biasParameters.normalOffset_ > 0.0f);

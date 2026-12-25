@@ -234,6 +234,14 @@ bool IsDepthStencilTextureFormat(TextureFormat format)
     return Diligent::GetTextureFormatAttribs(format).ComponentType == Diligent::COMPONENT_TYPE_DEPTH_STENCIL;
 }
 
+bool IsGrayscaleTextureFormat(TextureFormat format)
+{
+    const auto& formatInfo = Diligent::GetTextureFormatAttribs(format);
+    // Packed color formats, for example RGB10A2, are reported as one component
+    return formatInfo.ComponentType != Diligent::COMPONENT_TYPE_COMPOUND
+        && (formatInfo.NumComponents == 1 || formatInfo.NumComponents == 2);
+}
+
 bool IsColorTextureFormat(TextureFormat format)
 {
     return Diligent::GetTextureFormatAttribs(format).ComponentType != Diligent::COMPONENT_TYPE_UNDEFINED

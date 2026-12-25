@@ -54,6 +54,12 @@
 
     /// Return light color at given direction.
     #ifdef URHO3D_LIGHT_CUSTOM_SHAPE
+        #ifdef URHO3D_LIGHT_GRAYSCALE_SHAPE
+            #define LIGHT_SHAPE_CHANNELS rrr
+        #else
+            #define LIGHT_SHAPE_CHANNELS rgb
+        #endif
+
         #if defined(URHO3D_LIGHT_SPOT)
             half3 GetLightColorFromShape(vec4 shapePos)
             {
@@ -61,13 +67,13 @@
                 bvec3 binEnough = greaterThanEqual(shapePos.xyw, c.xxx);
                 bvec2 smallEnough = lessThanEqual(shapePos.xy, c.yy);
                 return all(binEnough) && all(smallEnough)
-                    ? textureProj(sLightShape, shapePos).rgb * cLightColor.rgb
+                    ? textureProj(sLightShape, shapePos).LIGHT_SHAPE_CHANNELS * cLightColor.rgb
                     : vec3(0.0, 0.0, 0.0);
             }
         #elif defined(URHO3D_LIGHT_POINT)
             half3 GetLightColorFromShape(vec4 shapePos)
             {
-                return texture(sLightShape, shapePos.xyz).rgb * cLightColor.rgb;
+                return texture(sLightShape, shapePos.xyz).LIGHT_SHAPE_CHANNELS * cLightColor.rgb;
             }
         #elif defined(URHO3D_LIGHT_DIRECTIONALPOINT)
             #define GetLightColorFromShape(shapePos) (cLightColor.rgb)

@@ -35,6 +35,8 @@ URHO3D_API TextureFormat SetTextureFormatSRGB(TextureFormat format, bool sRGB = 
 URHO3D_API bool IsDepthTextureFormat(TextureFormat format);
 URHO3D_API bool IsDepthStencilTextureFormat(TextureFormat format);
 URHO3D_API bool IsColorTextureFormat(TextureFormat format);
+/// Return whether the format has only the red channel, or red and green (luminance and alpha).
+URHO3D_API bool IsGrayscaleTextureFormat(TextureFormat format);
 
 URHO3D_API RenderBackend SelectRenderBackend(ea::optional<RenderBackend> requestedBackend);
 URHO3D_API ShaderTranslationPolicy SelectShaderTranslationPolicy(

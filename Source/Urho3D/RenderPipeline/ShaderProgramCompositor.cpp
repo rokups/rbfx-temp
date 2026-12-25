@@ -7,6 +7,7 @@
 #include "Urho3D/Graphics/Graphics.h"
 #include "Urho3D/Graphics/Renderer.h"
 #include "Urho3D/IO/Log.h"
+#include "Urho3D/RenderAPI/RenderAPIUtils.h"
 #include "Urho3D/RenderAPI/RenderDevice.h"
 #include "Urho3D/RenderPipeline/CameraProcessor.h"
 #include "Urho3D/RenderPipeline/InstancingBuffer.h"
@@ -201,8 +202,13 @@ void ShaderProgramCompositor::ApplyGeometryVertexDefines(ShaderProgramDesc& resu
 void ShaderProgramCompositor::ApplyPixelLightPixelAndCommonDefines(ShaderProgramDesc& result,
     Light* light, bool hasShadow, bool materialHasSpecular) const
 {
-    if (light->GetShapeTexture())
+    if (const Texture* shapeTexture = light->GetShapeTexture())
+    {
         result.AddCommonShaderDefines("URHO3D_LIGHT_CUSTOM_SHAPE");
+        // Grayscale images have only the red channel on GPU
+        if (IsGrayscaleTextureFormat(shapeTexture->GetFormat()))
+            result.AddShaderDefines(PS, "URHO3D_LIGHT_GRAYSCALE_SHAPE");
+    }
 
     if (light->GetRampTexture())
         result.AddShaderDefines(PS, "URHO3D_LIGHT_CUSTOM_RAMP");
