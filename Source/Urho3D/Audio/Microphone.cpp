@@ -104,7 +104,11 @@ void Microphone::SetEnabled(bool state)
             SendEvent(E_RECORDINGSTARTED, eventData);
         }
 
-        // Pause and resume take SDL locks that the callback holds when it takes lock_
+        // Drop the partial block of the previous recording
+        if (stream_ && enabled_)
+            SDL_ClearAudioStream(stream_);
+
+        // Clear, pause and resume take SDL locks that the callback holds when it takes lock_
         if (stream_ && !(enabled_ ? SDL_ResumeAudioStreamDevice(stream_) : SDL_PauseAudioStreamDevice(stream_)))
             URHO3D_LOGERROR("Could not {} microphone {}: {}", enabled_ ? "start" : "stop", name_, SDL_GetError());
     }

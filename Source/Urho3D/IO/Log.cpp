@@ -172,7 +172,9 @@ class IOSSink : public spdlog::sinks::base_sink<Mutex>
 protected:
     void sink_it_(const spdlog::details::log_msg& msg) override
     {
+#ifdef _DEBUG
         SDL_Log("%s", ea::string(msg.payload.begin(), msg.payload.end()).c_str());
+#endif
     }
 
     void flush_() override { }

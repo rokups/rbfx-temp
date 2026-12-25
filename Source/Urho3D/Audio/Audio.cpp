@@ -35,10 +35,16 @@ static const StringHash SOUND_MASTER_HASH("Master");
 static void SDLCALL MicrophoneCallback(void* userdata, SDL_AudioStream* stream, int additionalAmount, int totalAmount)
 {
     auto* mic = static_cast<Microphone*>(userdata);
-    unsigned char data[4096];
-    int size;
-    while ((size = SDL_GetAudioStreamData(stream, data, sizeof(data))) > 0)
-        mic->Update(data, size);
+    // Pass 500 ms blocks only: the silence gate cuts quiet pauses out of the recording if the blocks are short
+    const int blockSize = static_cast<int>(mic->GetFrequency() / 2 * sizeof(int16_t));
+    ea::vector<unsigned char> data;
+    while (blockSize > 0 && SDL_GetAudioStreamAvailable(stream) >= blockSize)
+    {
+        data.resize(blockSize);
+        if (SDL_GetAudioStreamData(stream, data.data(), blockSize) != blockSize)
+            break;
+        mic->Update(data.data(), blockSize);
+    }
 }
 
 /// Return recording devices and their names. Microphone::which_ is an index into this list.
