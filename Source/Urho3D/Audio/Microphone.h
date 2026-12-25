@@ -92,6 +92,8 @@ private:
     ea::vector<int16_t> buffer_;
     /// Captured data that the main thread did not take yet. No user code runs under lock_.
     ea::vector<int16_t> pending_;
+    /// Set while the main thread sends E_RECORDINGUPDATED.
+    bool sendingUpdate_{};
     /// SDL recording stream. Owns the device.
     SDL_AudioStream* stream_{};
     /// Last seen index by SDL.

@@ -54,14 +54,16 @@ void Microphone::CopyData(ea::vector<int16_t>& dest) const
     MutexLock lockHandle(lock_);
 
     dest = buffer_;
-    dest.insert(dest.end(), pending_.begin(), pending_.end());
+    if (!sendingUpdate_)
+        dest.insert(dest.end(), pending_.begin(), pending_.end());
 }
 
 void Microphone::ClearData()
 {
     MutexLock lockHandle(lock_);
     buffer_.clear();
-    pending_.clear();
+    if (!sendingUpdate_)
+        pending_.clear();
 }
 
 void Microphone::Init(const ea::string& name, SDL_AudioStream* stream, int bufferSize, unsigned frequency, unsigned which)
@@ -171,7 +173,10 @@ void Microphone::CheckDirtiness()
     data[RecordingUpdated::P_MICROPHONE] = this;
     data[RecordingUpdated::P_DATALENGTH] = (int)buffer_.size();
     data[RecordingUpdated::P_CLEARDATA] = false;
+    // A handler sees only buffer_, the callback can add to pending_ at the same time
+    sendingUpdate_ = true;
     SendEvent(E_RECORDINGUPDATED, data);
+    sendingUpdate_ = false;
 
     // This is generally not done, using an event-data param as a return value. Unsure about how I feel about it.
     if (data[RecordingUpdated::P_CLEARDATA].GetBool())
@@ -188,6 +193,7 @@ SharedPtr<BufferedSoundStream> Microphone::GetLinked() const
 
 void Microphone::Link(SharedPtr<BufferedSoundStream> stream)
 {
+    MutexLock lockHandle(lock_);
     linkedStream_ = stream;
     if (linkedStream_)
         linkedStream_->SetFormat(GetFrequency(), true, false);
@@ -195,6 +201,7 @@ void Microphone::Link(SharedPtr<BufferedSoundStream> stream)
 
 void Microphone::Unlink()
 {
+    MutexLock lockHandle(lock_);
     linkedStream_.Reset();
 }
 
