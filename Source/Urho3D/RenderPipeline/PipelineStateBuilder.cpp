@@ -125,7 +125,7 @@ SharedPtr<PipelineState> PipelineStateBuilder::CreateBatchPipelineState(
         const bool hasLightmap = key.drawable_->GetGlobalIlluminationType() == GlobalIlluminationType::UseLightMap;
 
         compositor_->ProcessUserBatch(shaderProgramDesc_, flags, key.drawable_, key.geometry_, key.geometryType_,
-            key.material_, key.pass_, light, hasShadow, subpass);
+            key.material_, key.pass_, light, hasShadow, subpass, batchCompositorPass->GetLightPassIndex());
         SetupUserPassState(key.drawable_, key.material_, key.pass_, lightMaskToStencil);
 
         // Light pass shader already applies alpha to the color and writes zero alpha

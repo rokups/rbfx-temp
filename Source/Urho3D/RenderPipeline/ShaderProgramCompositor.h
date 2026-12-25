@@ -79,7 +79,7 @@ public:
     /// @{
     void ProcessUserBatch(ShaderProgramDesc& result, const DrawableProcessorPassFlags flags,
         Drawable* drawable, Geometry* geometry, GeometryType geometryType, Material* material, Pass* pass,
-        Light* light, bool hasShadow, BatchCompositorSubpass subpass);
+        Light* light, bool hasShadow, BatchCompositorSubpass subpass, unsigned lightPassIndex = M_MAX_UNSIGNED);
     void ProcessShadowBatch(ShaderProgramDesc& result,
         Geometry* geometry, GeometryType geometryType, Material* material, Pass* pass, Light* light);
     void ProcessLightVolumeBatch(ShaderProgramDesc& result, Geometry* geometry, GeometryType geometryType,
@@ -108,6 +108,8 @@ private:
     void ApplyMaterialPixelDefinesForUserPass(ShaderProgramDesc& result, Material* material, Pass* pass) const;
     void ApplyAmbientLightingVertexAndCommonDefinesForUserPass(ShaderProgramDesc& result,
         Drawable* drawable, bool isGeometryBufferPass) const;
+    void ApplyLightPassDefinesForClusteredBasePass(
+        ShaderProgramDesc& result, Material* material, Pass* pass, unsigned lightPassIndex) const;
     /// @}
 
     /// Apply internal pass defines

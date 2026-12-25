@@ -123,6 +123,7 @@ public:
     DrawableProcessorPassFlags GetFlags() const { return flags_; }
     bool IsFlagSet(DrawableProcessorPassFlags flag) const { return flags_.Test(flag); }
     bool HasLightPass() const { return lightPassIndex_ != M_MAX_UNSIGNED; }
+    unsigned GetLightPassIndex() const { return lightPassIndex_; }
 
 private:
     const DrawableProcessorPassFlags flags_{};

@@ -65,7 +65,7 @@ void ShaderProgramCompositor::SetFrameSettings(const CameraProcessor* cameraProc
 
 void ShaderProgramCompositor::ProcessUserBatch(ShaderProgramDesc& result, DrawableProcessorPassFlags flags,
     Drawable* drawable, Geometry* geometry, GeometryType geometryType, Material* material, Pass* pass,
-    Light* light, bool hasShadow, BatchCompositorSubpass subpass)
+    Light* light, bool hasShadow, BatchCompositorSubpass subpass, unsigned lightPassIndex)
 {
     SetupShaders(result, pass);
     ApplyCommonDefines(result, flags, pass);
@@ -84,7 +84,11 @@ void ShaderProgramCompositor::ProcessUserBatch(ShaderProgramDesc& result, Drawab
     if (subpass == BatchCompositorSubpass::Light)
         result.AddCommonShaderDefines("URHO3D_ADDITIVE_LIGHT_PASS");
     else if (flags.Test(DrawableProcessorPassFlag::HasAmbientLighting))
+    {
         ApplyAmbientLightingVertexAndCommonDefinesForUserPass(result, drawable, isDeferred);
+        if (!isDeferred && settings_.sceneProcessor_.IsClusteredLighting())
+            ApplyLightPassDefinesForClusteredBasePass(result, material, pass, lightPassIndex);
+    }
 
     if (isDeferred)
         result.AddCommonShaderDefines("URHO3D_NUM_RENDER_TARGETS=4");
@@ -267,6 +271,35 @@ void ShaderProgramCompositor::ApplyMaterialPixelDefinesForUserPass(
         AddTextureDefine(result, VS, material, name);
     for (const ea::string& name : pass->GetPixelTextureDefines())
         AddTextureDefine(result, PS, material, name);
+}
+
+void ShaderProgramCompositor::ApplyLightPassDefinesForClusteredBasePass(
+    ShaderProgramDesc& result, Material* material, Pass* pass, unsigned lightPassIndex) const
+{
+    // Some techniques have defines like NORMALMAP only in the light pass, but here the base pass draws the lights.
+    for (const TechniqueEntry& entry : material->GetTechniques())
+    {
+        if (!entry.technique_ || entry.technique_->GetPass(pass->GetIndex()) != pass)
+            continue;
+
+        const Pass* lightPass = entry.technique_->GetPass(lightPassIndex);
+        if (!lightPass || lightPass->GetVertexShader() != pass->GetVertexShader()
+            || lightPass->GetPixelShader() != pass->GetPixelShader())
+            return;
+
+        const auto addMissingDefines = [&](ShaderType type, const ea::string& baseDefines, const ea::string& lightDefines)
+        {
+            const StringVector existingDefines = baseDefines.split(' ');
+            for (const ea::string& define : lightDefines.split(' '))
+            {
+                if (!existingDefines.contains(define))
+                    result.AddShaderDefines(type, define);
+            }
+        };
+        addMissingDefines(VS, pass->GetEffectiveVertexShaderDefines(), lightPass->GetEffectiveVertexShaderDefines());
+        addMissingDefines(PS, pass->GetEffectivePixelShaderDefines(), lightPass->GetEffectivePixelShaderDefines());
+        return;
+    }
 }
 
 void ShaderProgramCompositor::ApplyAmbientLightingVertexAndCommonDefinesForUserPass(ShaderProgramDesc& result,
