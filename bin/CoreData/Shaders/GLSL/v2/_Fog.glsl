@@ -22,7 +22,9 @@ fixed GetFogFactor(half depth)
     /// Evaluate final color of the fragment.
     half3 GetFragmentColor(half3 color, half alpha, fixed fogFactor)
     {
-        #ifdef URHO3D_ADDITIVE_BLENDING
+        #if defined(URHO3D_ADDITIVE_BLENDING) && defined(URHO3D_PREMULTIPLY_ALPHA)
+            return color * fogFactor;
+        #elif defined(URHO3D_ADDITIVE_BLENDING)
             return color * (alpha * fogFactor);
         #else
             return mix(GetConstantFragmentColor(cFogColor, alpha), color, fogFactor);
