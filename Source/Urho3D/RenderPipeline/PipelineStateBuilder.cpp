@@ -357,6 +357,7 @@ void PipelineStateBuilder::SetupSamplersForUserOrShadowPass(
             pipelineStateDesc_.samplers_.Add(ShaderResources::ClusterIndices, SamplerStateDesc::Nearest());
             pipelineStateDesc_.samplers_.Add(
                 ShaderResources::ClusterShadowMap, shadowMapAllocator_->GetSamplerStateDesc());
+            pipelineStateDesc_.samplers_.Add(ShaderResources::ClusterLightTextures, SamplerStateDesc::Trilinear());
         }
     }
 

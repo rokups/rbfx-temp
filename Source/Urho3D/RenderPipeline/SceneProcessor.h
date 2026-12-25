@@ -5,6 +5,7 @@
 #pragma once
 
 #include "Urho3D/RenderPipeline/LightClusterGrid.h"
+#include "Urho3D/RenderPipeline/LightTextureCache.h"
 #include "Urho3D/RenderPipeline/RenderPipelineDefs.h"
 #include "Urho3D/RenderPipeline/PipelineBatchSortKey.h"
 
@@ -171,6 +172,8 @@ protected:
     Texture2D* clusterShadowMap_{};
     /// Bound if there is no page, because the shader always declares the sampler.
     SharedPtr<Texture2D> clusterDummyShadowMap_;
+    /// Ramp textures and cookies of clustered lights.
+    SharedPtr<LightTextureCache> lightTextureCache_;
     ea::vector<ShaderResourceDesc> clusterResources_;
     ea::vector<ShaderParameterDesc> clusterParameters_;
     bool isClusterOverflowReported_{};

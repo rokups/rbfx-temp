@@ -16,6 +16,7 @@
 #include "Urho3D/Graphics/RenderSurface.h"
 #include "Urho3D/Graphics/Technique.h"
 #include "Urho3D/Graphics/Texture2D.h"
+#include "Urho3D/Graphics/Texture2DArray.h"
 #include "Urho3D/Graphics/Viewport.h"
 #include "Urho3D/RenderPipeline/BatchCompositor.h"
 #include "Urho3D/RenderPipeline/BatchRenderer.h"
@@ -194,6 +195,7 @@ SceneProcessor::SceneProcessor(RenderPipelineInterface* renderPipeline, const ea
     , batchRenderer_(MakeShared<BatchRenderer>(renderPipeline_, drawableProcessor_, instancingBuffer_))
     , batchStateCacheCallback_(pipelineStateBuilder_)
 {
+    lightTextureCache_ = MakeShared<LightTextureCache>(context_);
     renderPipeline_->OnUpdateBegin.Subscribe(this, &SceneProcessor::OnUpdateBegin);
     renderPipeline_->OnRenderBegin.Subscribe(this, &SceneProcessor::OnRenderBegin);
     renderPipeline_->OnRenderEnd.Subscribe(this, &SceneProcessor::OnRenderEnd);
@@ -329,6 +331,7 @@ void SceneProcessor::UpdateLightClusters()
     const bool isLinear = renderPipeline_->IsLinearColorSpace();
     clusteredLights_.clear();
     clusterLightData_.clear();
+    lightTextureCache_->BeginUpdate();
 
     // The base pass can merge one non-negative directional light, so one stays outside the clusters
     bool hasBaseLight = false;
@@ -346,8 +349,10 @@ void SceneProcessor::UpdateLightClusters()
         const CookedLightParams& params = lightProcessor->GetParams();
         if (!lightProcessor->HasForwardLitGeometries())
             continue;
-        if ((lightProcessor->HasShadow() && (isDirectional || !enableShadows)) || params.lightRamp_
-            || params.lightShape_ || light->GetLightMaskEffective() != M_MAX_UNSIGNED)
+        // Cube cookies and textures of directional lights are not in the clusters
+        if ((lightProcessor->HasShadow() && (isDirectional || !enableShadows)) || (params.lightRamp_ && isDirectional)
+            || (params.lightShape_ && light->GetLightType() != LIGHT_SPOT)
+            || light->GetLightMaskEffective() != M_MAX_UNSIGNED)
         {
             hasAdditiveLights = hasAdditiveLights || !light->IsNegative();
             hasBaseLight = hasBaseLight || (isDirectional && !light->IsNegative());
@@ -410,13 +415,30 @@ void SceneProcessor::UpdateLightClusters()
             continue;
         }
 
+        // LightTextureCache rejects some textures, such as render targets
+        const int rampLayer = params.lightRamp_ ? lightTextureCache_->GetLayer(params.lightRamp_) : -1;
+        const int cookieLayer = params.lightShape_ ? lightTextureCache_->GetLayer(params.lightShape_) : -1;
+        if ((params.lightRamp_ && rampLayer < 0) || (params.lightShape_ && cookieLayer < 0))
+        {
+            hasAdditiveLights = hasAdditiveLights || !light->IsNegative();
+            continue;
+        }
+
         const Vector3 color = params.GetColor(isLinear);
+        float cosCutoff = lightType == LIGHT_SPOT ? params.spotCutoff_ : -1.0f;
+        if (cookieLayer >= 0)
+        {
+            // A cookie lights a square pyramid. The cone contains its corners.
+            const float tanHalfFov = Tan(light->GetFov() * 0.5f);
+            const float aspectRatio = light->GetAspectRatio();
+            cosCutoff = 1.0f / Sqrt(1.0f + tanHalfFov * tanHalfFov * (1.0f + aspectRatio * aspectRatio));
+        }
 
         lightProcessor->SetClustered(true);
         // A directional light is a sphere around the camera that reaches all clusters
         clusteredLights_.push_back({isDirectional ? cameraPosition : params.position_,
             isDirectional ? M_LARGE_VALUE : 1.0f / params.inverseRange_, -params.direction_,
-            lightType == LIGHT_SPOT ? params.spotCutoff_ : -1.0f});
+            cosCutoff});
 
         // Zero inverse range marks a directional light
         const unsigned offset = clusterLightData_.size();
@@ -426,6 +448,15 @@ void SceneProcessor::UpdateLightClusters()
         data[1] = {light->IsNegative() ? -color : color, params.effectiveSpecularIntensity_};
         data[2] = {params.direction_, isDirectional ? -2.0f : params.spotCutoff_};
         data[3].x_ = isDirectional ? 1.0f : params.inverseSpotCutoff_;
+        data[3].w_ = static_cast<float>(rampLayer + 1);
+        if (cookieLayer >= 0)
+        {
+            // Negative value marks a cookie. Texels 8 and 9 give UV minus 0.5 from the position relative to the light.
+            data[3].x_ = static_cast<float>(-(cookieLayer + 1));
+            const Matrix4& shapeMatrix = params.lightShapeMatrix_;
+            data[8] = shapeMatrix.Row(0) - shapeMatrix.Row(3) * 0.5f;
+            data[9] = shapeMatrix.Row(1) - shapeMatrix.Row(3) * 0.5f;
+        }
         if (!hasShadow)
             continue;
 
@@ -645,6 +676,10 @@ void SceneProcessor::RenderBatchesInternal(ea::string_view debugName, Camera* ca
         clusterResources_.push_back({ShaderResources::ClusterIndices, clusterIndexTexture_});
         clusterResources_.push_back({ShaderResources::ClusterShadowMap,
             clusterShadowMap_ ? clusterShadowMap_ : clusterDummyShadowMap_.Get()});
+        // The default texture stands in until the first light has a texture
+        RawTexture* lightTextures = lightTextureCache_->GetTexture();
+        clusterResources_.push_back({ShaderResources::ClusterLightTextures,
+            lightTextures ? lightTextures : renderDevice_->GetDefaultTexture(TextureType::Texture2DArray)});
         ctx.globalResources_ = clusterResources_;
 
         clusterParameters_.assign(cameraParameters.begin(), cameraParameters.end());

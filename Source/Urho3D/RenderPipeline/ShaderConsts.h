@@ -110,6 +110,7 @@ namespace ShaderResources
     URHO3D_SHADER_RESOURCE(ClusterLights);
     URHO3D_SHADER_RESOURCE(ClusterIndices);
     URHO3D_SHADER_RESOURCE(ClusterShadowMap);
+    URHO3D_SHADER_RESOURCE(ClusterLightTextures);
 }
 
 }

@@ -100,6 +100,8 @@ TEST_CASE("Lit shader with clustered lighting translates for all target language
                             CHECK(output.contains("uniform highp sampler2D sClusterLights"));
                             CHECK(output.contains("uniform highp sampler2D sClusterIndices"));
                             CHECK(output.contains("texelFetch"));
+                            CHECK(output.contains("sampler2DArray sClusterLightTextures"));
+                            CHECK(output.contains("textureGrad"));
                             CHECK_FALSE(output.contains("image2D"));
                             CHECK_FALSE(output.contains("usampler"));
                             CHECK_FALSE(output.contains(" buffer "));
@@ -112,6 +114,7 @@ TEST_CASE("Lit shader with clustered lighting translates for all target language
                         else if (language == TargetShaderLanguage::HLSL_5_0)
                         {
                             CHECK(output.contains("sClusterLights"));
+                            CHECK(output.contains("SampleGrad"));
                             if (!shadow.empty())
                                 CHECK(output.contains("SampleCmpLevelZero"));
                         }

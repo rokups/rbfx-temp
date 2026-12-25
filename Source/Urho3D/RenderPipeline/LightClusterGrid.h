@@ -36,7 +36,7 @@ public:
     static constexpr unsigned SizeY = 8;
     static constexpr unsigned SizeZ = 24;
     /// Number of RGBA32F texels of one light in the light texture.
-    static constexpr unsigned LightTexels = 8;
+    static constexpr unsigned LightTexels = 10;
     static constexpr unsigned MaxLights = 255;
     static constexpr unsigned MaxLightsPerCluster = 64;
     /// Size of the index texture in RGBA8 texels.

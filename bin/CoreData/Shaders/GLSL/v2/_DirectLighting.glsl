@@ -152,14 +152,15 @@
 #endif
 
     /// Return data of point or spot light. Point lights have cutoff -2 and inverse cutoff 1.
-    /// Attenuation is the same as in the additive light pass without custom ramp and shape.
-    void GetClusterLightData(int index, highp vec3 worldPos,
+    /// Ramp and cookie are layers of sClusterLightTextures. dpdx and dpdy are derivatives of worldPos.
+    /// Attenuation and color are the same as in the additive light pass.
+    void GetClusterLightData(int index, highp vec3 worldPos, highp vec3 dpdx, highp vec3 dpdy,
         out half3 color, out half3 lightVec, out half specularIntensity, out half attenuation)
     {
         highp vec4 positionData = texelFetch(sClusterLights, ivec2(0, index), 0);
         half4 colorData = texelFetch(sClusterLights, ivec2(1, index), 0);
         half4 directionData = texelFetch(sClusterLights, ivec2(2, index), 0);
-        half3 extraData = texelFetch(sClusterLights, ivec2(3, index), 0).xyz;
+        half4 extraData = texelFetch(sClusterLights, ivec2(3, index), 0);
 
         specularIntensity = colorData.a;
         // Directional light
@@ -177,8 +178,39 @@
         half invDistance = max(0.0, 1.0 - lightDist);
 
         lightVec = scaledDelta / lightDist;
-        color = colorData.rgb * clamp((dot(lightVec, directionData.xyz) - directionData.w) * extraData.x, 0.0, 1.0);
-        attenuation = invDistance * invDistance;
+        // Explicit LOD and gradients: implicit derivatives are not valid in the light loop
+        if (extraData.x < 0.0)
+        {
+            // Cookie, the same as GetLightColorFromShape
+            highp vec3 axisX = texelFetch(sClusterLights, ivec2(8, index), 0).xyz;
+            highp vec3 axisY = texelFetch(sClusterLights, ivec2(9, index), 0).xyz;
+            highp vec3 p = worldPos - positionData.xyz;
+            highp float w = -dot(directionData.xyz, p);
+            color = vec3(0.0);
+            if (w > 0.0)
+            {
+                highp vec2 c = vec2(dot(axisX, p), dot(axisY, p)) / w;
+                if (all(lessThanEqual(abs(c), vec2(0.5))))
+                {
+                    highp vec2 gradX =
+                        (vec2(dot(axisX, dpdx), dot(axisY, dpdx)) + c * dot(directionData.xyz, dpdx)) / w;
+                    highp vec2 gradY =
+                        (vec2(dot(axisX, dpdy), dot(axisY, dpdy)) + c * dot(directionData.xyz, dpdy)) / w;
+                    highp vec3 uv = vec3(c + 0.5, -extraData.x - 1.0);
+                    color = colorData.rgb * textureGrad(sClusterLightTextures, uv, gradX, gradY).rgb;
+                }
+            }
+        }
+        else
+            color = colorData.rgb * clamp((dot(lightVec, directionData.xyz) - directionData.w) * extraData.x, 0.0, 1.0);
+
+        if (extraData.w > 0.5)
+        {
+            attenuation = lightDist < 1.0
+                ? textureLod(sClusterLightTextures, vec3(lightDist, 0.0, extraData.w - 1.0), 0.0).r : 0.0;
+        }
+        else
+            attenuation = invDistance * invDistance;
     #ifdef URHO3D_CLUSTERED_SHADOWS
         if (extraData.y > 0.5)
             attenuation *= GetClusterLightShadow(index, worldPos, positionData.xyz, extraData.y, extraData.z);

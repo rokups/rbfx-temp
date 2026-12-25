@@ -106,6 +106,9 @@
     {
         ivec2 texel = GetClusterTexel(vWorldPos);
         half3 result = vec3(0.0);
+        // For cookies. Derivatives are not valid in the light loop.
+        highp vec3 dpdx = dFdx(vWorldPos);
+        highp vec3 dpdy = dFdy(vWorldPos);
         for (int slot = 0; slot < 64; ++slot)
         {
             int index = GetClusterLight(texel, slot);
@@ -116,7 +119,7 @@
             half3 lightVec;
             half specularIntensity;
             half attenuation;
-            GetClusterLightData(index, vWorldPos, color, lightVec, specularIntensity, attenuation);
+            GetClusterLightData(index, vWorldPos, dpdx, dpdy, color, lightVec, specularIntensity, attenuation);
             result += EvaluateDirectLight(surfaceData, color, lightVec, specularIntensity) * attenuation;
         }
         return result;
