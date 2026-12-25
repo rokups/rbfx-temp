@@ -128,6 +128,10 @@ SharedPtr<PipelineState> PipelineStateBuilder::CreateBatchPipelineState(
             key.material_, key.pass_, light, hasShadow, subpass);
         SetupUserPassState(key.drawable_, key.material_, key.pass_, lightMaskToStencil);
 
+        // Light pass shader already applies alpha to the color and writes zero alpha
+        if (subpass == BatchCompositorSubpass::Light && pipelineStateDesc_.blendMode_ == BLEND_ADDALPHA)
+            pipelineStateDesc_.blendMode_ = BLEND_ADD;
+
         // Support negative lights
         if (light && light->IsNegative())
         {
