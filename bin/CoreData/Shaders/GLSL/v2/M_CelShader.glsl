@@ -66,6 +66,8 @@ void main()
     gl_FragData[1] = vec4(surfaceData.fogFactor * surfaceData.albedo.rgb, 0.0);
     gl_FragData[2] = vec4(surfaceData.fogFactor * surfaceData.specular, surfaceData.roughness);
     gl_FragData[3] = vec4(surfaceData.normal * 0.5 + 0.5, 0.0);
+#elif defined(URHO3D_LIGHT_PASS) && defined(URHO3D_SURFACE_VOLUMETRIC)
+    surfaceColor += CalculateDirectLighting(surfaceData);
 #elif defined(URHO3D_LIGHT_PASS)
     DirectLightData lightData = GetForwardDirectLightData();
     float NoL = dot(surfaceData.normal, lightData.lightVec.xyz);
@@ -77,7 +79,7 @@ void main()
     float brdf = BRDF_Direct_BlinnPhongSpecular(surfaceData.normal, halfVec, cMatSpecColor.a);
     half3 specular = max(NoL, 0.0) * surfaceData.specular * (brdf * cLightColor.a);
 #else
-    half3 specular = half3(0.0, 0.0, 0.0);
+    half3 specular = vec3(0.0);
 #endif
     surfaceColor += lightData.lightColor * (steppedNoL * surfaceData.albedo.rgb + specular) * GetDirectLightAttenuation(lightData);
 
