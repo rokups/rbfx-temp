@@ -1541,6 +1541,14 @@ bool RenderDevice::TakeScreenShot(IntVector2& size, ByteVector& data)
         destBuffer += rowSize;
     }
 
+    // The result is always RGBA, but the back buffer can be BGRA
+    const TextureFormat format = SetTextureFormatSRGB(desc.Format, false);
+    if (format == TextureFormat::TEX_FORMAT_BGRA8_UNORM || format == TextureFormat::TEX_FORMAT_BGRX8_UNORM)
+    {
+        for (unsigned i = 0; i < data.size(); i += elementSize)
+            ea::swap(data[i], data[i + 2]);
+    }
+
     deviceContext_->UnmapTextureSubresource(stagingTexture, 0, 0);
     return true;
 }
