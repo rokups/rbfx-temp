@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "Urho3D/RenderPipeline/LightClusterGrid.h"
 #include "Urho3D/RenderPipeline/RenderPipelineDefs.h"
 #include "Urho3D/RenderPipeline/PipelineBatchSortKey.h"
 
@@ -22,6 +23,7 @@ class RenderPipelineInterface;
 class RenderSurface;
 class ScenePass;
 class ShadowMapAllocator;
+class Texture2D;
 class Viewport;
 struct ShaderParameterDesc;
 struct ShaderResourceDesc;
@@ -110,6 +112,9 @@ private:
     ShadowMapRegion AllocateTransientShadowMap(const IntVector2& size) override;
     /// @}
 
+    /// Assign eligible lights to clusters and mark them as clustered.
+    void UpdateLightClusters();
+
     template <class T>
     void RenderBatchesInternal(ea::string_view debugName, Camera* camera, const PipelineBatchGroup<T>& batchGroup,
         ea::span<const ShaderResourceDesc> globalResources, ea::span<const ShaderParameterDesc> cameraParameters,
@@ -149,6 +154,19 @@ protected:
     OcclusionBuffer* currentOcclusionBuffer_{};
     ea::vector<Drawable*> occluders_;
     ea::vector<Drawable*> drawables_;
+
+    /// Clustered forward lighting.
+    /// @{
+    LightClusterGrid lightClusterGrid_;
+    ea::vector<ClusteredLight> clusteredLights_;
+    /// 4 texels per light.
+    ea::vector<Vector4> clusterLightData_;
+    SharedPtr<Texture2D> clusterIndexTexture_;
+    SharedPtr<Texture2D> clusterLightTexture_;
+    ea::vector<ShaderResourceDesc> clusterResources_;
+    ea::vector<ShaderParameterDesc> clusterParameters_;
+    bool isClusterOverflowReported_{};
+    /// @}
 };
 
 }

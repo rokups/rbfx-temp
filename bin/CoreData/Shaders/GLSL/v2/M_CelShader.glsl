@@ -84,6 +84,10 @@ void main()
     surfaceColor += lightData.lightColor * (steppedNoL * surfaceData.albedo.rgb + specular) * GetDirectLightAttenuation(lightData);
 
 #endif
+#ifdef URHO3D_CLUSTERED_LIGHTS
+    // Smooth light: the stepped code uses derivatives, which are not valid in the light loop.
+    surfaceColor += CalculateClusteredLighting(surfaceData);
+#endif
 
     gl_FragColor = GetFragmentColorAlpha(surfaceColor, surfaceData.albedo.a, surfaceData.fogFactor);
 #endif

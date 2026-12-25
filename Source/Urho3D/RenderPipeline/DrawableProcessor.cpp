@@ -671,7 +671,7 @@ void DrawableProcessor::ProcessForwardLighting()
     for (unsigned i = 0; i < lightProcessors_.size(); ++i)
     {
         const LightProcessor* lightProcessor = lightProcessors_[i];
-        if (lightProcessor->HasForwardLitGeometries())
+        if (lightProcessor->HasForwardLitGeometries() && !lightProcessor->IsClustered())
         {
             ProcessForwardLightingForLight(i, lightProcessor->GetLitGeometries());
             hasForwardLights = true;

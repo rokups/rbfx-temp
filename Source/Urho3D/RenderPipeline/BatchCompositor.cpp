@@ -93,6 +93,10 @@ void BatchCompositorPass::ProcessGeometryBatch(const GeometryBatch& geometryBatc
     if (!desc.material_)
         desc.material_ = defaultMaterial_;
 
+    // The light mask changes the shader defines in clustered lighting, but the cache key does not hold it.
+    if (desc.drawable_->GetLightMaskInZone() == 0)
+        CombineHash(desc.drawableHash_, 1);
+
     // Always add deferred batch if possible.
     if (desc.pass_)
     {

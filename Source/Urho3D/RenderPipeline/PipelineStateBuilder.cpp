@@ -350,6 +350,12 @@ void PipelineStateBuilder::SetupSamplersForUserOrShadowPass(
         if (!materialHasEnvironmentMap)
             pipelineStateDesc_.samplers_.Add(ShaderResources::Reflection0, reflectionMapSampler);
         pipelineStateDesc_.samplers_.Add(ShaderResources::Reflection1, reflectionMapSampler);
+        if (sceneProcessor_->GetSettings().IsClusteredLighting())
+        {
+            // A float texture with a linear filter is incomplete on GLES and reads as 0.
+            pipelineStateDesc_.samplers_.Add(ShaderResources::ClusterLights, SamplerStateDesc::Nearest());
+            pipelineStateDesc_.samplers_.Add(ShaderResources::ClusterIndices, SamplerStateDesc::Nearest());
+        }
     }
 
     if (isRefractionPass)

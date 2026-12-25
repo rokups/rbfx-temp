@@ -32,6 +32,8 @@ namespace ShaderConsts
     URHO3D_SHADER_CONST(Camera, FogParams);
     URHO3D_SHADER_CONST(Camera, FogColor);
     URHO3D_SHADER_CONST(Camera, NormalOffsetScale);
+    URHO3D_SHADER_CONST(Camera, ClusterMatrix);
+    URHO3D_SHADER_CONST(Camera, ClusterDepth);
 
     URHO3D_SHADER_CONST(Zone, CubemapCenter0);
     URHO3D_SHADER_CONST(Zone, CubemapCenter1);
@@ -105,6 +107,8 @@ namespace ShaderResources
     URHO3D_SHADER_RESOURCE(LightShape);
     URHO3D_SHADER_RESOURCE(ShadowMap);
     URHO3D_SHADER_RESOURCE(DepthBuffer);
+    URHO3D_SHADER_RESOURCE(ClusterLights);
+    URHO3D_SHADER_RESOURCE(ClusterIndices);
 }
 
 }

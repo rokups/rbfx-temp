@@ -15,6 +15,7 @@
 #include "Urho3D/Graphics/Renderer.h"
 #include "Urho3D/Graphics/RenderSurface.h"
 #include "Urho3D/Graphics/Technique.h"
+#include "Urho3D/Graphics/Texture2D.h"
 #include "Urho3D/Graphics/Viewport.h"
 #include "Urho3D/RenderPipeline/BatchCompositor.h"
 #include "Urho3D/RenderPipeline/BatchRenderer.h"
@@ -29,6 +30,8 @@
 #include "Urho3D/RenderPipeline/ScenePass.h"
 #include "Urho3D/RenderPipeline/SceneProcessor.h"
 #include "Urho3D/Graphics/OutlineGroup.h"
+#include "Urho3D/IO/Log.h"
+#include "Urho3D/RenderPipeline/ShaderConsts.h"
 #include "Urho3D/RenderPipeline/ShadowMapAllocator.h"
 #include "Urho3D/RenderAPI/RenderContext.h"
 #include "Urho3D/RenderAPI/RenderDevice.h"
@@ -305,6 +308,8 @@ void SceneProcessor::Update()
     // Process drawables
     drawableProcessor_->ProcessVisibleDrawables(drawables_, currentOcclusionBuffer_ ? ea::span(&currentOcclusionBuffer_, 1u) : ea::span<OcclusionBuffer*>() );
     drawableProcessor_->ProcessLights(this);
+    if (settings_.IsClusteredLighting())
+        UpdateLightClusters();
     drawableProcessor_->ProcessForwardLighting();
 
     batchCompositor_->ComposeSceneBatches();
@@ -312,6 +317,50 @@ void SceneProcessor::Update()
         batchCompositor_->ComposeShadowBatches();
     if (settings_.IsDeferredLighting())
         batchCompositor_->ComposeLightVolumeBatches();
+}
+
+void SceneProcessor::UpdateLightClusters()
+{
+    URHO3D_PROFILE("UpdateLightClusters");
+
+    const bool isLinear = renderPipeline_->IsLinearColorSpace();
+    clusteredLights_.clear();
+    clusterLightData_.clear();
+
+    // Light processors are sorted by component ID, so the selection is stable
+    for (LightProcessor* lightProcessor : drawableProcessor_->GetLightProcessors())
+    {
+        if (clusteredLights_.size() >= LightClusterGrid::MaxLights)
+            break;
+
+        const Light* light = lightProcessor->GetLight();
+        const LightType lightType = light->GetLightType();
+        const CookedLightParams& params = lightProcessor->GetParams();
+        if ((lightType != LIGHT_POINT && lightType != LIGHT_SPOT) || light->IsNegative() || lightProcessor->HasShadow()
+            || params.lightRamp_ || params.lightShape_ || light->GetLightMaskEffective() != M_MAX_UNSIGNED
+            || !lightProcessor->HasForwardLitGeometries())
+            continue;
+
+        lightProcessor->SetClustered(true);
+        clusteredLights_.push_back({params.position_, 1.0f / params.inverseRange_, -params.direction_,
+            lightType == LIGHT_SPOT ? params.spotCutoff_ : -1.0f});
+
+        clusterLightData_.emplace_back(params.position_, params.inverseRange_);
+        clusterLightData_.emplace_back(params.GetColor(isLinear), params.effectiveSpecularIntensity_);
+        clusterLightData_.emplace_back(params.direction_, params.spotCutoff_);
+        clusterLightData_.emplace_back(params.inverseSpotCutoff_, 0.0f, 0.0f, 0.0f);
+    }
+
+    const Camera* camera = frameInfo_.camera_;
+    lightClusterGrid_.Define(camera->GetView(), camera->GetProjection(), camera->GetNearClip(), camera->GetFarClip(),
+        camera->IsOrthographic());
+    lightClusterGrid_.Assign(clusteredLights_);
+
+    if (lightClusterGrid_.GetNumDropped() > 0 && !isClusterOverflowReported_)
+    {
+        isClusterOverflowReported_ = true;
+        URHO3D_LOGWARNING("Too many lights in a cluster: some lights are missing in crowded clusters");
+    }
 }
 
 void SceneProcessor::PrepareInstancingBuffer()
@@ -343,6 +392,30 @@ void SceneProcessor::PrepareInstancingBuffer()
 void SceneProcessor::PrepareDrawablesBeforeRendering()
 {
     drawableProcessor_->UpdateGeometries();
+
+    if (!settings_.IsClusteredLighting())
+        return;
+
+    if (!clusterIndexTexture_)
+    {
+        const auto createTexture = [this](int width, int height, TextureFormat format)
+        {
+            auto texture = MakeShared<Texture2D>(context_);
+            texture->SetNumLevels(1);
+            texture->SetSize(width, height, format);
+            return texture;
+        };
+        clusterIndexTexture_ = createTexture(
+            LightClusterGrid::TextureWidth, LightClusterGrid::TextureHeight, TextureFormat::TEX_FORMAT_RGBA8_UNORM);
+        clusterLightTexture_ =
+            createTexture(4, LightClusterGrid::MaxLights, TextureFormat::TEX_FORMAT_RGBA32_FLOAT);
+    }
+
+    // Upload on each frame, so a lost device needs no special handling
+    clusterIndexTexture_->SetData(0, 0, 0, LightClusterGrid::TextureWidth, LightClusterGrid::TextureHeight,
+        lightClusterGrid_.GetIndices().data());
+    if (!clusteredLights_.empty())
+        clusterLightTexture_->SetData(0, 0, 0, 4, clusteredLights_.size(), clusterLightData_.data());
 }
 
 void SceneProcessor::RenderShadowMaps()
@@ -448,6 +521,19 @@ void SceneProcessor::RenderBatchesInternal(ea::string_view debugName, Camera* ca
     ctx.globalResources_ = globalResources;
     ctx.cameraParameters_ = cameraParameters;
     ctx.frameParameters_ = frameParameters;
+
+    if (settings_.IsClusteredLighting())
+    {
+        clusterResources_.assign(globalResources.begin(), globalResources.end());
+        clusterResources_.push_back({ShaderResources::ClusterLights, clusterLightTexture_});
+        clusterResources_.push_back({ShaderResources::ClusterIndices, clusterIndexTexture_});
+        ctx.globalResources_ = clusterResources_;
+
+        clusterParameters_.assign(cameraParameters.begin(), cameraParameters.end());
+        clusterParameters_.push_back({ShaderConsts::Camera_ClusterMatrix, lightClusterGrid_.GetWorldToCluster()});
+        clusterParameters_.push_back({ShaderConsts::Camera_ClusterDepth, lightClusterGrid_.GetDepthParams()});
+        ctx.cameraParameters_ = clusterParameters_;
+    }
 
     if (batchGroup.scissorRect_ != IntRect::ZERO)
         drawQueue_->SetScissorRect(batchGroup.scissorRect_);

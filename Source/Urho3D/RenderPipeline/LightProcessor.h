@@ -108,6 +108,12 @@ public:
     unsigned GetNumSplits() const { return numActiveSplits_; }
     /// @}
 
+    /// A clustered light has no additive batches, vertex light or SH term. BeginUpdate resets the flag.
+    /// @{
+    void SetClustered(bool isClustered) { isClustered_ = isClustered; }
+    bool IsClustered() const { return isClustered_; }
+    /// @}
+
     /// Return values are valid after update is finished
     /// @{
     const ShadowSplitProcessor* GetSplit(unsigned splitIndex) const { return &splits_[splitIndex]; }
@@ -144,6 +150,7 @@ private:
     IntVector2 shadowMapSize_{};
     bool hasLitGeometries_{};
     bool hasForwardLitGeometries_{};
+    bool isClustered_{};
     /// Point and spot lights: only forward lit geometries.
     /// Directional lights: all lit geometries, for shadow focusing.
     ea::vector<Drawable*> litGeometries_;

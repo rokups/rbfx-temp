@@ -78,6 +78,12 @@ UNIFORM_BUFFER_BEGIN(1, Camera)
     UNIFORM(half3 cFogColor)
     /// Scale of normal shadow bias.
     UNIFORM(half cNormalOffsetScale)
+#ifdef URHO3D_CLUSTERED_LIGHTS
+    /// World space to cluster tile space matrix. xy / w is the tile, z is the depth for slices.
+    UNIFORM_HIGHP(mat4 cClusterMatrix)
+    /// x: Slice scale. y: Slice bias. z: 1 for linear depth slices, 0 for logarithmic slices. w: Unused.
+    UNIFORM_HIGHP(vec4 cClusterDepth)
+#endif
 UNIFORM_BUFFER_END(1, Camera)
 
 /// Zone: Reflection probe parameters.

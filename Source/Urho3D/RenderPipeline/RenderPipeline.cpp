@@ -58,6 +58,7 @@ static const ea::vector<ea::string> directLightingModeNames = {
     "Forward",
     "Deferred Blinn-Phong",
     "Deferred PBR",
+    "Clustered Forward",
 };
 
 } // namespace

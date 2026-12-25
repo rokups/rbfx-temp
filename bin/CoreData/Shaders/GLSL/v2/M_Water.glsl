@@ -113,6 +113,10 @@ void main()
 
     half3 waterColor = GetFragmentColorAlpha(reflectedColor.rgb, 1.0, surfaceData.fogFactor).rgb;
     gl_FragColor = vec4(mix(surfaceData.backgroundColor, waterColor, reflectedColor.a), 1.0);
+    #ifdef URHO3D_CLUSTERED_LIGHTS
+    // Not scaled by reflectedColor.a, the same as in the additive light pass.
+    gl_FragColor.rgb += CalculateClusteredLighting(surfaceData) * surfaceData.fogFactor;
+    #endif
 #endif
 
 }

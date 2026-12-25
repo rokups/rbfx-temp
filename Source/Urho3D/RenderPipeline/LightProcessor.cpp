@@ -147,6 +147,7 @@ void LightProcessor::BeginUpdate(DrawableProcessor* drawableProcessor, LightProc
     litGeometries_.clear();
     shadowCasterCandidates_.clear();
     shadowMap_ = {};
+    isClustered_ = false;
 
     // Initialize shadow
     isShadowRequested_ = callback->IsLightShadowed(light_);

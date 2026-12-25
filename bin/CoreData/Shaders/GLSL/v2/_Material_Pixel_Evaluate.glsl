@@ -46,6 +46,32 @@
     }
 #endif
 
+#if defined(URHO3D_LIGHT_PASS) || defined(URHO3D_CLUSTERED_LIGHTS)
+    /// Evaluate BRDF for one light. Light attenuation is not applied.
+    half3 EvaluateDirectLight(SurfaceData surfaceData, half3 lightColor, half3 lightVec, half specularIntensity)
+    {
+    #if defined(URHO3D_PHYSICAL_MATERIAL) || URHO3D_SPECULAR > 0
+        half3 halfVec = normalize(surfaceData.eyeVec + lightVec);
+    #endif
+
+    #if defined(URHO3D_SURFACE_VOLUMETRIC)
+        return Direct_Volumetric(lightColor, surfaceData.albedo.rgb);
+    #elif defined(URHO3D_PHYSICAL_MATERIAL)
+        return Direct_PBR(lightColor, surfaceData.albedo.rgb,
+            surfaceData.specular, surfaceData.roughness,
+            lightVec, surfaceData.normal, surfaceData.eyeVec, halfVec);
+    #elif URHO3D_SPECULAR > 0
+        return Direct_SimpleSpecular(lightColor,
+            surfaceData.albedo.rgb, surfaceData.specular,
+            lightVec, surfaceData.normal, halfVec,
+            RoughnessToSpecularPower(surfaceData.roughness), specularIntensity);
+    #else
+        return Direct_Simple(lightColor,
+            surfaceData.albedo.rgb, lightVec, surfaceData.normal);
+    #endif
+    }
+#endif
+
 #ifdef URHO3D_LIGHT_PASS
     /// Return pixel lighting data for forward rendering.
     DirectLightData GetForwardDirectLightData()
@@ -68,27 +94,32 @@
     half3 CalculateDirectLighting(SurfaceData surfaceData)
     {
         DirectLightData lightData = GetForwardDirectLightData();
-
-    #if defined(URHO3D_PHYSICAL_MATERIAL) || URHO3D_SPECULAR > 0
-        half3 halfVec = normalize(surfaceData.eyeVec + lightData.lightVec.xyz);
-    #endif
-
-    #if defined(URHO3D_SURFACE_VOLUMETRIC)
-        half3 lightColor = Direct_Volumetric(lightData.lightColor, surfaceData.albedo.rgb);
-    #elif defined(URHO3D_PHYSICAL_MATERIAL)
-        half3 lightColor = Direct_PBR(lightData.lightColor, surfaceData.albedo.rgb,
-            surfaceData.specular, surfaceData.roughness,
-            lightData.lightVec.xyz, surfaceData.normal, surfaceData.eyeVec, halfVec);
-    #elif URHO3D_SPECULAR > 0
-        half3 lightColor = Direct_SimpleSpecular(lightData.lightColor,
-            surfaceData.albedo.rgb, surfaceData.specular,
-            lightData.lightVec.xyz, surfaceData.normal, halfVec,
-            RoughnessToSpecularPower(surfaceData.roughness), cLightColor.a);
-    #else
-        half3 lightColor = Direct_Simple(lightData.lightColor,
-            surfaceData.albedo.rgb, lightData.lightVec.xyz, surfaceData.normal);
-    #endif
+        half3 lightColor = EvaluateDirectLight(
+            surfaceData, lightData.lightColor, lightData.lightVec.xyz, cLightColor.a);
         return lightColor * GetDirectLightAttenuation(lightData);
+    }
+#endif
+
+#ifdef URHO3D_CLUSTERED_LIGHTS
+    /// Calculate lighting from all point and spot lights of the cluster of the pixel.
+    half3 CalculateClusteredLighting(SurfaceData surfaceData)
+    {
+        ivec2 texel = GetClusterTexel(vWorldPos);
+        half3 result = vec3(0.0);
+        for (int slot = 0; slot < 64; ++slot)
+        {
+            int index = GetClusterLight(texel, slot);
+            if (index < 0)
+                break;
+
+            half3 color;
+            half3 lightVec;
+            half specularIntensity;
+            half attenuation;
+            GetClusterLightData(index, vWorldPos, color, lightVec, specularIntensity, attenuation);
+            result += EvaluateDirectLight(surfaceData, color, lightVec, specularIntensity) * attenuation;
+        }
+        return result;
     }
 #endif
 
@@ -108,6 +139,9 @@ half3 GetSurfaceColor(SurfaceData surfaceData)
     gl_FragData[3] = vec4(surfaceData.normal * 0.5 + 0.5, 0.0);
 #elif defined(URHO3D_LIGHT_PASS)
     surfaceColor += CalculateDirectLighting(surfaceData);
+#endif
+#ifdef URHO3D_CLUSTERED_LIGHTS
+    surfaceColor += CalculateClusteredLighting(surfaceData);
 #endif
     return surfaceColor;
 }

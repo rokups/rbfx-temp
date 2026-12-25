@@ -515,7 +515,8 @@ enum class DirectLightingMode
 {
     Forward,
     DeferredBlinnPhong,
-    DeferredPBR
+    DeferredPBR,
+    ClusteredForward
 };
 
 enum class SpecularQuality
@@ -559,6 +560,8 @@ struct SceneProcessorSettings
             return false;
         }
     }
+
+    bool IsClusteredLighting() const { return lightingMode_ == DirectLightingMode::ClusteredForward; }
 
     unsigned CalculatePipelineStateHash() const
     {

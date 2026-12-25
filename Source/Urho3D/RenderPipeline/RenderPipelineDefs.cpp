@@ -89,6 +89,12 @@ void RenderPipelineSettings::AdjustToSupported(Context* context)
     const bool deferredSupported = caps.readOnlyDepth_;
     if (sceneProcessor_.IsDeferredLighting() && !deferredSupported)
         sceneProcessor_.lightingMode_ = DirectLightingMode::Forward;
+    if (sceneProcessor_.IsClusteredLighting()
+        && !renderDevice->IsTextureFormatSupported(TextureFormat::TEX_FORMAT_RGBA32_FLOAT))
+    {
+        URHO3D_LOGWARNING("Clustered forward lighting is not supported, falling back to forward lighting");
+        sceneProcessor_.lightingMode_ = DirectLightingMode::Forward;
+    }
 
     // ShadowMapAllocatorSettings
     if (!renderDevice->IsRenderTargetFormatSupported(TextureFormat::TEX_FORMAT_RG32_FLOAT))

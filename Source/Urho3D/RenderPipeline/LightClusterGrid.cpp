@@ -1,0 +1,160 @@
+// Copyright (c) 2026-2026 the rbfx project.
+// This work is licensed under the terms of the MIT license.
+// For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
+
+#include "Urho3D/Precompiled.h"
+
+#include "Urho3D/RenderPipeline/LightClusterGrid.h"
+
+#include <EASTL/algorithm.h>
+
+#include <cmath>
+
+#include "Urho3D/DebugNew.h"
+
+namespace Urho3D
+{
+
+LightClusterGrid::LightClusterGrid()
+    : indices_(TextureWidth * TextureHeight * 4)
+{
+}
+
+void LightClusterGrid::Define(
+    const Matrix3x4& view, const Matrix4& projection, float nearClip, float farClip, bool orthographic)
+{
+    const Vector4 row3 = projection.Row(3);
+    const Vector4 x = (projection.Row(0) + row3) * (SizeX * 0.5f);
+    const Vector4 y = (projection.Row(1) + row3) * (SizeY * 0.5f);
+
+    view_ = view;
+    worldToCluster_ = Matrix4(x.x_, x.y_, x.z_, x.w_, //
+                          y.x_, y.y_, y.z_, y.w_, //
+                          0.0f, 0.0f, 1.0f, 0.0f, //
+                          row3.x_, row3.y_, row3.z_, row3.w_)
+        * view;
+
+    UpdateBounds(projection, nearClip, farClip, orthographic);
+}
+
+void LightClusterGrid::UpdateBounds(const Matrix4& projection, float nearClip, float farClip, bool orthographic)
+{
+    // The depth row is not used: it can be oblique for a reflection camera.
+    const Matrix4& p = projection;
+    const ea::array<float, 11> key{
+        p.m00_, p.m02_, p.m03_, p.m11_, p.m12_, p.m13_, p.m32_, p.m33_, nearClip, farClip, orthographic ? 1.0f : 0.0f};
+    if (!bounds_.empty() && key == boundsKey_)
+        return;
+    boundsKey_ = key;
+
+    const float zn = orthographic ? nearClip : Max(nearClip, farClip / 4096.0f);
+    const float zf = Max(farClip, zn + 0.001f);
+    const float scale = orthographic ? SizeZ / (zf - zn) : SizeZ / std::log2(zf / zn);
+    const float bias = -(orthographic ? zn : std::log2(zn)) * scale;
+    depthParams_ = Vector4(scale, bias, orthographic ? 1.0f : 0.0f, 0.0f);
+
+    for (unsigned i = 1; i < SizeZ; ++i)
+    {
+        const float factor = static_cast<float>(i) / SizeZ;
+        boundaries_[i] = orthographic ? Lerp(zn, zf, factor) : zn * std::pow(zf / zn, factor);
+    }
+    boundaries_[0] = nearClip;
+    // The last slice also covers the points behind the far clip distance that the shader clamps to it.
+    boundaries_[SizeZ] = zf + (zf - zn);
+
+    bounds_.resize(NumClusters);
+    unsigned index = 0;
+    for (unsigned z = 0; z < SizeZ; ++z)
+    {
+        for (unsigned y = 0; y < SizeY; ++y)
+        {
+            for (unsigned x = 0; x < SizeX; ++x)
+            {
+                BoundingBox& box = bounds_[index++];
+                box.Clear();
+                for (unsigned corner = 0; corner < 8; ++corner)
+                {
+                    const float depth = boundaries_[z + (corner >> 2)];
+                    const float ndcX = (x + (corner & 1)) * (2.0f / SizeX) - 1.0f;
+                    const float ndcY = (y + ((corner >> 1) & 1)) * (2.0f / SizeY) - 1.0f;
+                    const float w = p.m32_ * depth + p.m33_;
+                    box.Merge(Vector3((ndcX * w - p.m02_ * depth - p.m03_) / p.m00_,
+                        (ndcY * w - p.m12_ * depth - p.m13_) / p.m11_, depth));
+                }
+            }
+        }
+    }
+}
+
+int LightClusterGrid::GetSlice(float depth) const
+{
+    const float t = depthParams_.z_ != 0.0f ? depth : std::log2(Max(depth, 1e-6f));
+    return Clamp(FloorToInt(t * depthParams_.x_ + depthParams_.y_), 0, static_cast<int>(SizeZ) - 1);
+}
+
+IntVector3 LightClusterGrid::GetCluster(const Vector3& worldPos) const
+{
+    const Vector4 p = worldToCluster_ * Vector4(worldPos, 1.0f);
+    return {Clamp(FloorToInt(p.x_ / p.w_), 0, static_cast<int>(SizeX) - 1),
+        Clamp(FloorToInt(p.y_ / p.w_), 0, static_cast<int>(SizeY) - 1), GetSlice(p.z_)};
+}
+
+void LightClusterGrid::Assign(ea::span<const ClusteredLight> lights)
+{
+    // shortcut: single thread, use WorkQueue if this shows in a profile
+    ea::fill(indices_.begin(), indices_.end(), 0);
+    ea::array<unsigned char, NumClusters> counts{};
+
+    const unsigned numLights = Min<unsigned>(lights.size(), MaxLights);
+    numDropped_ = lights.size() - numLights;
+
+    const Matrix3 viewRotation = view_.ToMatrix3();
+    for (unsigned lightIndex = 0; lightIndex < numLights; ++lightIndex)
+    {
+        const ClusteredLight& light = lights[lightIndex];
+        const Vector3 center = view_ * light.position_;
+        const Vector3 axis = viewRotation * light.axis_;
+        // The margin hides the rounding errors.
+        const float range = light.range_ * 1.001f;
+        if (center.z_ + range < boundaries_[0] || center.z_ - range > boundaries_[SizeZ])
+            continue;
+
+        const bool isCone = light.cosCutoff_ > 0.0f;
+        const float sinCutoff = isCone ? Sqrt(Max(0.0f, 1.0f - light.cosCutoff_ * light.cosCutoff_)) : 0.0f;
+
+        const unsigned lastSlice = GetSlice(center.z_ + range);
+        for (unsigned z = GetSlice(center.z_ - range); z <= lastSlice; ++z)
+        {
+            for (unsigned y = 0; y < SizeY; ++y)
+            {
+                for (unsigned x = 0; x < SizeX; ++x)
+                {
+                    const unsigned cluster = (z * SizeY + y) * SizeX + x;
+                    const BoundingBox& box = bounds_[cluster];
+                    const Vector3 closest = VectorMax(box.min_, VectorMin(center, box.max_));
+                    if ((closest - center).LengthSquared() > range * range)
+                        continue;
+
+                    if (isCone)
+                    {
+                        const float radius = box.HalfSize().Length();
+                        const Vector3 v = box.Center() - center;
+                        const float d = v.DotProduct(axis);
+                        const float side = Sqrt(Max(0.0f, v.LengthSquared() - d * d));
+                        if (light.cosCutoff_ * side - d * sinCutoff > radius || d > range + radius || d < -radius)
+                            continue;
+                    }
+
+                    if (counts[cluster] == MaxLightsPerCluster)
+                    {
+                        ++numDropped_;
+                        continue;
+                    }
+                    indices_[cluster * MaxLightsPerCluster + counts[cluster]++] = lightIndex + 1;
+                }
+            }
+        }
+    }
+}
+
+} // namespace Urho3D
