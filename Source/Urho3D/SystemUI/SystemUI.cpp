@@ -133,11 +133,20 @@ void SystemUI::OnRawEvent(VariantMap& args)
 
     switch (evt->type)
     {
+    case SDL_EVENT_DISPLAY_ORIENTATION:
+    case SDL_EVENT_DISPLAY_ADDED:
+    case SDL_EVENT_DISPLAY_REMOVED:
+    case SDL_EVENT_DISPLAY_MOVED:
+    case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
+        // The next frame updates the monitor list and then builds the per-screen font atlases again.
+        fontTextures_.clear();
+        break;
     case SDL_EVENT_MOUSE_MOTION:
         relativeMouseMove_.x_ += evt->motion.xrel;
         relativeMouseMove_.y_ += evt->motion.yrel;
         break;
     case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:
     {
         io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
         io.AddMouseButtonEvent(0, false);
@@ -215,6 +224,7 @@ void SystemUI::OnRawEvent(VariantMap& args)
         case SDL_EVENT_MOUSE_WHEEL:
         case SDL_EVENT_FINGER_DOWN:
         case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
         case SDL_EVENT_FINGER_MOTION:
             args[P_CONSUMED] = io.WantCaptureMouse || isRelativeMouseEventConsumed;
             break;
@@ -254,6 +264,9 @@ void SystemUI::OnInputEnd()
         return;
 
     ImGuiIO& io = ui::GetIO();
+    impl_->NewFrame();
+    ImGui_ImplSDL3_NewFrame(); // Updates the monitor list, so it must precede the font atlases.
+
     if (fontTextures_.empty())
        ReallocateFontTexture();
 
@@ -262,9 +275,6 @@ void SystemUI::OnInputEnd()
     io.Fonts->TexID = ToImTextureID(fontTextures_[0]);
     for (int i = 1; i < io.AllFonts.size(); ++i)
         io.AllFonts[i]->TexID = ToImTextureID(fontTextures_[i]);
-
-    impl_->NewFrame();
-    ImGui_ImplSDL3_NewFrame();
 
     ui::NewFrame();
 

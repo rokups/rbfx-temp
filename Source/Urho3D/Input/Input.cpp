@@ -464,6 +464,8 @@ Input::Input(Context* context) :
     // Prevent mouse events from being registered as synthetic touch events and vice versa
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    // SDL 3 would switch to raw relative motion when a hidden cursor is warped, which changes the sensitivity.
+    SDL_SetHint(SDL_HINT_MOUSE_EMULATE_WARP_WITH_RELATIVE, "0");
     // SDL 3 makes both mouse and touch events for a pen. Keep only the type that SDL 2 made.
 #if defined(__ANDROID__) || defined(IOS)
     SDL_SetHint(SDL_HINT_PEN_MOUSE_EVENTS, "0");
