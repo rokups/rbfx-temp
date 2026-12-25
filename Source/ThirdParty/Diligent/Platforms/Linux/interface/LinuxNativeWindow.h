@@ -37,6 +37,8 @@ struct LinuxNativeWindow
     Uint32 WindowId      DEFAULT_INITIALIZER(0);
     void* pDisplay       DEFAULT_INITIALIZER(nullptr);
     void* pXCBConnection DEFAULT_INITIALIZER(nullptr);
+    //rbfx: wl_surface. If it is not null, pDisplay is wl_display.
+    void* pWaylandSurface DEFAULT_INITIALIZER(nullptr);
 };
 
 DILIGENT_END_NAMESPACE // namespace Diligent

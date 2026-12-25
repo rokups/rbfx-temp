@@ -25,6 +25,7 @@
 
 #include <SDL.h>
 #include <SDL_syswm.h>
+#include <SDL_vulkan.h>
 
 #if D3D11_SUPPORTED
     #include <Diligent/Graphics/GraphicsEngineD3D11/interface/DeviceContextD3D11.h>
@@ -407,7 +408,7 @@ Diligent::NativeWindow GetNativeWindow(SDL_Window* window, void* metalView)
     Diligent::NativeWindow result;
 
 #if !URHO3D_PLATFORM_WEB && !URHO3D_PLATFORM_MACOS
-    SDL_SysWMinfo sysInfo;
+    SDL_SysWMinfo sysInfo{};
     SDL_VERSION(&sysInfo.version);
     SDL_GetWindowWMInfo(window, &sysInfo);
 #endif
@@ -417,8 +418,20 @@ Diligent::NativeWindow GetNativeWindow(SDL_Window* window, void* metalView)
 #elif URHO3D_PLATFORM_UNIVERSAL_WINDOWS
     result.pCoreWindow = sysInfo.info.winrt.window;
 #elif URHO3D_PLATFORM_LINUX
-    result.pDisplay = sysInfo.info.x11.display;
-    result.WindowId = sysInfo.info.x11.window;
+    #if defined(SDL_VIDEO_DRIVER_X11)
+    if (sysInfo.subsystem == SDL_SYSWM_X11)
+    {
+        result.pDisplay = sysInfo.info.x11.display;
+        result.WindowId = sysInfo.info.x11.window;
+    }
+    #endif
+    #if defined(SDL_VIDEO_DRIVER_WAYLAND)
+    if (sysInfo.subsystem == SDL_SYSWM_WAYLAND)
+    {
+        result.pDisplay = sysInfo.info.wl.display;
+        result.pWaylandSurface = sysInfo.info.wl.surface;
+    }
+    #endif
 #elif URHO3D_PLATFORM_MACOS
     result.pNSView = metalView;
 #elif URHO3D_PLATFORM_IOS || URHO3D_PLATFORM_TVOS
@@ -791,6 +804,13 @@ IntVector2 CalculateSwapChainSize(SDL_Window* window)
     const float height = coreWindow->Bounds.Height * dpiScale;
     return VectorCeilToInt(Vector2{width, height});
 }
+#elif URHO3D_PLATFORM_LINUX
+IntVector2 CalculateSwapChainSize(SDL_Window* window)
+{
+    IntVector2 size;
+    SDL_Vulkan_GetDrawableSize(window, &size.x_, &size.y_);
+    return size;
+}
 #endif
 
 } // namespace
@@ -912,7 +932,8 @@ void RenderDevice::InitializeDevice()
     Diligent::SwapChainDesc swapChainDesc{};
     swapChainDesc.ColorBufferFormat = colorFormats[isBGRA][windowSettings_.sRGB_];
     swapChainDesc.DepthBufferFormat = TextureFormat::TEX_FORMAT_UNKNOWN;
-#if URHO3D_PLATFORM_UNIVERSAL_WINDOWS
+#if URHO3D_PLATFORM_UNIVERSAL_WINDOWS || URHO3D_PLATFORM_LINUX
+    // Wayland surface does not have its own size
     const IntVector2 swapChainSize = CalculateSwapChainSize(window_.get());
     swapChainDesc.Width = swapChainSize.x_;
     swapChainDesc.Height = swapChainSize.y_;
@@ -1121,6 +1142,11 @@ Diligent::RefCntAutoPtr<Diligent::ISwapChain> RenderDevice::CreateSecondarySwapC
     swapChainDesc.ColorBufferFormat = swapChain_->GetDesc().ColorBufferFormat;
     swapChainDesc.DepthBufferFormat =
         hasDepthBuffer ? swapChain_->GetDesc().DepthBufferFormat : TextureFormat::TEX_FORMAT_UNKNOWN;
+#if URHO3D_PLATFORM_LINUX
+    const IntVector2 swapChainSize = CalculateSwapChainSize(sdlWindow);
+    swapChainDesc.Width = swapChainSize.x_;
+    swapChainDesc.Height = swapChainSize.y_;
+#endif
     Diligent::FullScreenModeDesc fullscreenDesc{};
 
     switch (deviceSettings_.backend_)
@@ -1206,6 +1232,14 @@ void RenderDevice::UpdateSwapChainSize()
         {
             swapChain_->Resize(surfCapabilities.currentExtent.width, surfCapabilities.currentExtent.height);
         }
+    #if URHO3D_PLATFORM_LINUX
+        else if (err == VK_SUCCESS)
+        {
+            // Wayland surface does not have its own size
+            const IntVector2 swapChainSize = CalculateSwapChainSize(window_.get());
+            swapChain_->Resize(swapChainSize.x_, swapChainSize.y_);
+        }
+    #endif
         else
         {
             URHO3D_LOGERROR("Cannot resize Vulkan swap chain");

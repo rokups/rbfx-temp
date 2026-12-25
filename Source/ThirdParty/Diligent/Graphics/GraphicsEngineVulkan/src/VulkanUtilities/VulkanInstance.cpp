@@ -238,7 +238,9 @@ VulkanInstance::VulkanInstance(const CreateInfo& CI) :
         InstanceExtensions.push_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
 #endif
 #if defined(VK_USE_PLATFORM_WAYLAND_KHR)
-        InstanceExtensions.push_back(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
+        //rbfx: The extension is optional, X11 is also supported
+        if (IsExtensionAvailable(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME))
+            InstanceExtensions.push_back(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
 #endif
 #if defined(VK_USE_PLATFORM_XLIB_KHR)
         InstanceExtensions.push_back(VK_KHR_XLIB_SURFACE_EXTENSION_NAME);
