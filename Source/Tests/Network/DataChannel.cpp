@@ -7,6 +7,7 @@
 #include <Urho3D/Core/Timer.h>
 #include <Urho3D/Network/DataChannel/DataChannelConnection.h>
 #include <Urho3D/Network/DataChannel/DataChannelServer.h>
+#include <Urho3D/Network/Network.h>
 #include <Urho3D/Network/NetworkMessageLogger.h>
 #include <Urho3D/Network/NetworkStatisticsCounter.h>
 
@@ -51,6 +52,20 @@ public:
 };
 
 } // namespace
+
+TEST_CASE("Network creates the default server and connection")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    auto network = context->GetSubsystem<Network>();
+
+    const auto server = network->CreateServer();
+    REQUIRE(server);
+    CHECK(server->IsInstanceOf<DataChannelServer>());
+
+    const auto connection = network->CreateConnection();
+    REQUIRE(connection);
+    CHECK(connection->IsInstanceOf<DataChannelConnection>());
+}
 
 TEST_CASE("DataChannel server removes a client that leaves before the connection opens")
 {

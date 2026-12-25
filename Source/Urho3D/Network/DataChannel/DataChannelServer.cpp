@@ -39,7 +39,7 @@ DataChannelServer::~DataChannelServer()
 
 void DataChannelServer::RegisterObject(Context* context)
 {
-    context->AddAbstractReflection<DataChannelServer>(Category_Network);
+    context->AddReflection<DataChannelServer>(Category_Network);
 }
 
 bool DataChannelServer::Listen(const URL& url)

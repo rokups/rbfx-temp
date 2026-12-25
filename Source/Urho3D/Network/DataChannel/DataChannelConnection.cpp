@@ -55,7 +55,7 @@ DataChannelConnection::~DataChannelConnection()
 
 void DataChannelConnection::RegisterObject(Context* context)
 {
-    context->AddAbstractReflection<DataChannelConnection>(Category_Network);
+    context->AddReflection<DataChannelConnection>(Category_Network);
 }
 
 bool DataChannelConnection::Connect(const URL& url)
