@@ -63,6 +63,11 @@ void PipelineStateBuilder::SetSettings(const ShaderProgramCompositorSettings& se
     compositor_->SetSettings(settings);
 }
 
+void PipelineStateBuilder::SetClusteredDecals(bool enable)
+{
+    compositor_->SetClusteredDecals(enable);
+}
+
 void PipelineStateBuilder::UpdateFrameSettings(bool linearColorSpace)
 {
     compositor_->SetFrameSettings(cameraProcessor_, linearColorSpace);
@@ -358,6 +363,7 @@ void PipelineStateBuilder::SetupSamplersForUserOrShadowPass(
             pipelineStateDesc_.samplers_.Add(
                 ShaderResources::ClusterShadowMap, shadowMapAllocator_->GetSamplerStateDesc());
             pipelineStateDesc_.samplers_.Add(ShaderResources::ClusterLightTextures, SamplerStateDesc::Trilinear());
+            pipelineStateDesc_.samplers_.Add(ShaderResources::ClusterDecalTextures, SamplerStateDesc::Trilinear());
         }
     }
 

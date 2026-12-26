@@ -111,6 +111,7 @@ namespace ShaderResources
     URHO3D_SHADER_RESOURCE(ClusterIndices);
     URHO3D_SHADER_RESOURCE(ClusterShadowMap);
     URHO3D_SHADER_RESOURCE(ClusterLightTextures);
+    URHO3D_SHADER_RESOURCE(ClusterDecalTextures);
 }
 
 }

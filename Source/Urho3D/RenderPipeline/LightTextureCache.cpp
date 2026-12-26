@@ -22,14 +22,16 @@
 namespace Urho3D
 {
 
-LightTextureCache::LightTextureCache(Context* context)
+LightTextureCache::LightTextureCache(Context* context, int layerSize, bool isLinear)
     : Object(context)
+    , layerSize_(layerSize)
+    , isLinear_(isLinear)
 {
 }
 
 LightTextureCache::~LightTextureCache() = default;
 
-int LightTextureCache::GetLayer(Texture* texture)
+int LightTextureCache::GetLayer(Texture* texture, bool premultiplyAlpha)
 {
     if (!texture || failed_ || !GetSubsystem<RenderDevice>())
         return -1;
@@ -43,7 +45,7 @@ int LightTextureCache::GetLayer(Texture* texture)
 
     for (Entry& entry : entries_)
     {
-        if (entry.texture_ == texture)
+        if (entry.texture_ == texture && entry.premultiplyAlpha_ == premultiplyAlpha)
         {
             entry.lastUpdate_ = updateIndex_;
             return entry.layer_;
@@ -71,7 +73,7 @@ int LightTextureCache::GetLayer(Texture* texture)
     if (isFull && victim == entries_.end())
         return -1;
 
-    const SharedPtr<Image> image = LoadLayerImage(texture);
+    const SharedPtr<Image> image = LoadLayerImage(texture, premultiplyAlpha);
     if (image && !array_ && !CreateTexture())
         return -1;
 
@@ -83,7 +85,7 @@ int LightTextureCache::GetLayer(Texture* texture)
     if (!image)
     {
         // Remember the failure, so that the file is not decoded again on each frame
-        entries_.push_back({WeakPtr<Texture>(texture), -1, updateIndex_});
+        entries_.push_back({WeakPtr<Texture>(texture), premultiplyAlpha, -1, updateIndex_});
         return -1;
     }
 
@@ -97,11 +99,12 @@ int LightTextureCache::GetLayer(Texture* texture)
     for (unsigned level = 0; mip && level < array_->GetLevels(); ++level, mip = mip->GetNextLevel())
         array_->SetData(layer, level, 0, 0, mip->GetWidth(), mip->GetHeight(), mip->GetData());
 
-    entries_.push_back({WeakPtr<Texture>(texture), layer, updateIndex_});
+    entries_.push_back({WeakPtr<Texture>(texture), premultiplyAlpha, layer, updateIndex_});
     return layer;
 }
 
-SharedPtr<Image> LightTextureCache::ConvertImage(const Image* image, bool srgb)
+SharedPtr<Image> LightTextureCache::ConvertImage(
+    const Image* image, bool srgb, int layerSize, bool premultiplyAlpha)
 {
     SharedPtr<Image> source;
     if (image->IsCompressed())
@@ -112,21 +115,41 @@ SharedPtr<Image> LightTextureCache::ConvertImage(const Image* image, bool srgb)
         image = source;
     }
 
+    const unsigned numComponents = image->GetComponents();
+    if (premultiplyAlpha && (numComponents == 2 || numComponents == 4))
+    {
+        // Do this before the filters, so that the color of invisible texels does not show at the edges
+        auto premultiplied = MakeShared<Image>(image->GetContext());
+        premultiplied->SetSize(image->GetWidth(), image->GetHeight(), 4);
+        const unsigned char* src = image->GetData();
+        unsigned char* dest = premultiplied->GetData();
+        const int numPixels = image->GetWidth() * image->GetHeight();
+        for (int i = 0; i < numPixels; ++i, src += numComponents)
+        {
+            const unsigned alpha = src[numComponents - 1];
+            for (unsigned channel = 0; channel < 3; ++channel)
+                *dest++ = static_cast<unsigned char>((src[numComponents == 4 ? channel : 0] * alpha + 127) / 255);
+            *dest++ = static_cast<unsigned char>(alpha);
+        }
+        source = premultiplied;
+        image = source;
+    }
+
     // Reduce large images first, so that the bilinear filter does not skip texels
-    while (image->GetWidth() >= 2 * LayerSize && image->GetHeight() >= 2 * LayerSize)
+    while (image->GetWidth() >= 2 * layerSize && image->GetHeight() >= 2 * layerSize)
     {
         source = image->GetNextLevel();
         image = source;
     }
 
     auto result = MakeShared<Image>(image->GetContext());
-    result->SetSize(LayerSize, LayerSize, 4);
+    result->SetSize(layerSize, layerSize, 4);
     unsigned char* dest = result->GetData();
-    for (int y = 0; y < LayerSize; ++y)
+    for (int y = 0; y < layerSize; ++y)
     {
-        for (int x = 0; x < LayerSize; ++x)
+        for (int x = 0; x < layerSize; ++x)
         {
-            Color color = image->GetPixelBilinear((x + 0.5f) / LayerSize, (y + 0.5f) / LayerSize);
+            Color color = image->GetPixelBilinear((x + 0.5f) / layerSize, (y + 0.5f) / layerSize);
             if (image->GetComponents() <= 2)
                 color.g_ = color.b_ = color.r_;
             if (srgb)
@@ -140,7 +163,7 @@ SharedPtr<Image> LightTextureCache::ConvertImage(const Image* image, bool srgb)
     return result;
 }
 
-SharedPtr<Image> LightTextureCache::LoadLayerImage(Texture* texture) const
+SharedPtr<Image> LightTextureCache::LoadLayerImage(Texture* texture, bool premultiplyAlpha) const
 {
     auto cache = GetSubsystem<ResourceCache>();
     const ea::string& name = texture->GetName();
@@ -148,7 +171,7 @@ SharedPtr<Image> LightTextureCache::LoadLayerImage(Texture* texture) const
         return nullptr;
 
     const auto image = cache->GetTempResource<Image>(name);
-    return image ? ConvertImage(image, texture->GetSRGB()) : nullptr;
+    return image ? ConvertImage(image, isLinear_ && texture->GetSRGB(), layerSize_, premultiplyAlpha) : nullptr;
 }
 
 bool LightTextureCache::CreateTexture()
@@ -157,9 +180,9 @@ bool LightTextureCache::CreateTexture()
     array->SetAddressMode(TextureCoordinate::U, ADDRESS_CLAMP);
     array->SetAddressMode(TextureCoordinate::V, ADDRESS_CLAMP);
     array->SetFilterMode(FILTER_TRILINEAR);
-    if (!array->SetSize(NumLayers, LayerSize, LayerSize, TextureFormat::TEX_FORMAT_RGBA8_UNORM))
+    if (!array->SetSize(NumLayers, layerSize_, layerSize_, TextureFormat::TEX_FORMAT_RGBA8_UNORM))
     {
-        URHO3D_LOGERROR("Failed to create the light texture array");
+        URHO3D_LOGERROR("Failed to create the texture array for lights or decals");
         failed_ = true;
         return false;
     }

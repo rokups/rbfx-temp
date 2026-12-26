@@ -100,7 +100,7 @@
 #endif // URHO3D_PIXEL_SHADER
 #endif // URHO3D_LIGHT_PASS
 
-#if defined(URHO3D_CLUSTERED_LIGHTS) && defined(URHO3D_PIXEL_SHADER)
+#if (defined(URHO3D_CLUSTERED_LIGHTS) || defined(URHO3D_CLUSTERED_DECALS)) && defined(URHO3D_PIXEL_SHADER)
 
     /// Return the first texel of the light list of the cluster.
     /// The grid is 16x8 tiles and 24 depth slices, with 16 texels (64 light slots) per cluster.
@@ -113,12 +113,16 @@
         return ivec2(tile.x * 16, slice * 8 + tile.y);
     }
 
-    /// Return the light index in the slot of the cluster, or -1 at the end of the list.
+    /// Return the light or decal index in the slot of the cluster, or -1 at the end of the list.
     int GetClusterLight(ivec2 texel, int slot)
     {
         highp vec4 data = texelFetch(sClusterIndices, texel + ivec2(slot / 4, 0), 0);
         return int(data[slot % 4] * 255.0 + 0.5) - 1;
     }
+
+#endif // (URHO3D_CLUSTERED_LIGHTS || URHO3D_CLUSTERED_DECALS) && URHO3D_PIXEL_SHADER
+
+#if defined(URHO3D_CLUSTERED_LIGHTS) && defined(URHO3D_PIXEL_SHADER)
 
 #ifdef URHO3D_CLUSTERED_SHADOWS
     /// Return the shadow factor of point or spot light. Texels 4-7 hold the shadow parameters.

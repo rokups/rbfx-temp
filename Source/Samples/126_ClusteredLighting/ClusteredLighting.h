@@ -18,6 +18,7 @@ class Text;
 ///     - Enabling of clustered forward lighting, which draws all lights in one pass
 ///     - Comparison with forward and deferred lighting
 ///     - Cost of each light feature: movement, spot lights, shadows, light textures
+///     - Projected decals on the floor and on the columns
 class ClusteredLighting : public Sample
 {
     URHO3D_OBJECT(ClusteredLighting, Sample);
@@ -52,6 +53,7 @@ protected:
 
 private:
     void CreateScene();
+    void CreateDecals();
     void CreateLights();
     void UpdateLightingMode();
     void UpdateLightFeatures();
@@ -70,6 +72,7 @@ private:
 
     ea::vector<MovingLight> pointLights_;
     ea::vector<SharedPtr<Node>> spotLights_;
+    SharedPtr<Node> decalsNode_;
     SharedPtr<Text> statusText_;
     unsigned lightingModeIndex_{};
     float numPointLights_{};
@@ -78,4 +81,5 @@ private:
     bool spotLightsEnabled_{true};
     bool shadowsEnabled_{true};
     bool texturesEnabled_{true};
+    bool decalsEnabled_{true};
 };

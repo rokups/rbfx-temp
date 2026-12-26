@@ -51,7 +51,8 @@ TEST_CASE("Lit shader with clustered lighting translates for all target language
         "",
         "URHO3D_LIGHT_DIRECTIONAL URHO3D_HAS_SHADOW URHO3D_SHADOW_PCF_SIZE=3",
     };
-    const ea::string shadowDefines[] = {"", "URHO3D_CLUSTERED_SHADOWS", "URHO3D_CLUSTERED_SHADOWS URHO3D_XR"};
+    const ea::string shadowDefines[] = {"", "URHO3D_CLUSTERED_SHADOWS", "URHO3D_CLUSTERED_SHADOWS URHO3D_XR",
+        "URHO3D_CLUSTERED_SHADOWS URHO3D_CLUSTERED_DECALS", "URHO3D_CLUSTERED_SHADOWS URHO3D_CLUSTERED_DECALS NODECALS"};
     const ea::pair<TargetShaderLanguage, ea::string> targets[] = {
         {TargetShaderLanguage::GLSL_ES_3_0, "URHO3D_GLES3"},
         {TargetShaderLanguage::GLSL_4_1, "URHO3D_OPENGL"},
@@ -94,6 +95,8 @@ TEST_CASE("Lit shader with clustered lighting translates for all target language
 
                         const ea::string& output = target.sourceCode_;
                         INFO(output.c_str());
+                        const bool hasDecals = shadow.contains("DECALS") && !shadow.contains("NODECALS");
+                        CHECK(output.contains("sClusterDecalTextures") == hasDecals);
                         if (language == TargetShaderLanguage::GLSL_ES_3_0)
                         {
                             CHECK(output.contains("#version 300 es"));
@@ -103,6 +106,12 @@ TEST_CASE("Lit shader with clustered lighting translates for all target language
                             CHECK(output.contains("sampler2DArray sClusterLightTextures"));
                             CHECK(output.contains("textureGrad"));
                             CHECK_FALSE(output.contains("image2D"));
+                            // OpenGL ES guarantees only 16 samplers
+                            const auto lines = output.split('\n');
+                            CHECK(ea::count_if(lines.begin(), lines.end(), [](const ea::string& line)
+                            {
+                                return line.starts_with("uniform") && line.contains("sampler");
+                            }) <= 16);
                             CHECK_FALSE(output.contains("usampler"));
                             CHECK_FALSE(output.contains(" buffer "));
                             if (!shadow.empty())

@@ -56,6 +56,10 @@ void main()
     Surface_SetEmission(surfaceData, cMatEmissiveColor, sEmission, vTexCoord, URHO3D_MATERIAL_EMISSION);
     Surface_ApplySoftFadeOut(surfaceData, vWorldDepth, cFadeOffsetScale);
 
+#ifdef URHO3D_APPLY_DECALS
+    ApplyDecals(surfaceData);
+#endif
+
 #ifdef URHO3D_AMBIENT_PASS
     half3 surfaceColor = CalculateAmbientLighting(surfaceData);
 #else

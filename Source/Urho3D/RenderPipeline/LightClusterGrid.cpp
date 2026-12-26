@@ -17,6 +17,7 @@ namespace Urho3D
 
 LightClusterGrid::LightClusterGrid()
     : indices_(TextureWidth * TextureHeight * 4)
+    , decalIndices_(TextureWidth * DecalTextureHeight * 4)
 {
 }
 
@@ -206,6 +207,42 @@ void LightClusterGrid::Assign(ea::span<const ClusteredLight> lights)
                     indices_[cluster * MaxLightsPerCluster + counts[cluster]++] = lightIndex + 1;
                 }
             }
+        }
+    }
+}
+
+void LightClusterGrid::AssignDecals(ea::span<const Matrix3x4> decals)
+{
+    ea::fill(decalIndices_.begin(), decalIndices_.end(), 0);
+    ea::array<unsigned char, NumClusters> counts{};
+
+    const unsigned numDecals = Min<unsigned>(decals.size(), MaxDecals);
+    numDroppedDecals_ = decals.size() - numDecals;
+
+    // The margin hides the rounding errors
+    const BoundingBox unitBox(-0.5005f, 0.5005f);
+    for (unsigned decalIndex = 0; decalIndex < numDecals; ++decalIndex)
+    {
+        const Matrix3x4 localToView = view_ * decals[decalIndex];
+        const Matrix3x4 viewToLocal = localToView.Inverse();
+        const BoundingBox viewBox = unitBox.Transformed(localToView);
+        if (viewBox.max_.z_ < boundaries_[0] || viewBox.min_.z_ > boundaries_[SizeZ])
+            continue;
+
+        const unsigned lastCluster = (GetSlice(viewBox.max_.z_) + 1) * SizeY * SizeX;
+        for (unsigned cluster = GetSlice(viewBox.min_.z_) * SizeY * SizeX; cluster < lastCluster; ++cluster)
+        {
+            // Test the axes of the view space, then the axes of the decal
+            const BoundingBox& box = bounds_[cluster];
+            if (viewBox.IsInsideFast(box) == OUTSIDE || unitBox.IsInsideFast(box.Transformed(viewToLocal)) == OUTSIDE)
+                continue;
+
+            if (counts[cluster] == MaxDecalsPerCluster)
+            {
+                ++numDroppedDecals_;
+                continue;
+            }
+            decalIndices_[cluster * MaxDecalsPerCluster + counts[cluster]++] = decalIndex + 1;
         }
     }
 }

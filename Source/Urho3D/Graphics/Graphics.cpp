@@ -28,6 +28,7 @@
 #include "Urho3D/Graphics/OutlineGroup.h"
 #include "Urho3D/Graphics/ParticleEffect.h"
 #include "Urho3D/Graphics/ParticleEmitter.h"
+#include "Urho3D/Graphics/ProjectedDecal.h"
 #include "Urho3D/Graphics/ReflectionProbe.h"
 #include "Urho3D/Graphics/RibbonTrail.h"
 #include "Urho3D/Graphics/Shader.h"
@@ -697,6 +698,7 @@ void RegisterGraphicsLibrary(Context* context)
     RibbonTrail::RegisterObject(context);
     CustomGeometry::RegisterObject(context);
     DecalSet::RegisterObject(context);
+    ProjectedDecal::RegisterObject(context);
     Terrain::RegisterObject(context);
     TerrainPatch::RegisterObject(context);
     DebugRenderer::RegisterObject(context);

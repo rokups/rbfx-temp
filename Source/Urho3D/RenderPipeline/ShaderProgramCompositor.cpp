@@ -90,6 +90,12 @@ void ShaderProgramCompositor::ProcessUserBatch(ShaderProgramDesc& result, Drawab
             ApplyLightPassDefinesForClusteredBasePass(result, material, pass, lightPassIndex);
     }
 
+    // Additive lights must see the same surface as the base pass.
+    // Common define: the vertex and the pixel shader need the same layout of the Camera buffer.
+    if (hasClusteredDecals_ && !isDeferred && flags.Test(DrawableProcessorPassFlag::HasAmbientLighting)
+        && settings_.sceneProcessor_.IsClusteredLighting())
+        result.AddCommonShaderDefines("URHO3D_CLUSTERED_DECALS");
+
     if (isDeferred)
         result.AddCommonShaderDefines("URHO3D_NUM_RENDER_TARGETS=4");
     else if (isDepthOnly)

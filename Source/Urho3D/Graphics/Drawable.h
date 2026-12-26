@@ -21,6 +21,7 @@ enum DrawableFlag : unsigned char
     DRAWABLE_LIGHT = 0x2,
     DRAWABLE_ZONE = 0x4,
     DRAWABLE_GEOMETRY2D = 0x8,
+    DRAWABLE_DECAL = 0x10,
     DRAWABLE_ANY = 0xff,
 };
 URHO3D_FLAGSET(DrawableFlag, DrawableFlags);

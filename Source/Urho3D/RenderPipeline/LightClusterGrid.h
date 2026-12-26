@@ -42,6 +42,12 @@ public:
     /// Size of the index texture in RGBA8 texels.
     static constexpr unsigned TextureWidth = SizeX * MaxLightsPerCluster / 4;
     static constexpr unsigned TextureHeight = SizeY * SizeZ;
+    static constexpr unsigned MaxDecals = 255;
+    static constexpr unsigned MaxDecalsPerCluster = 32;
+    /// Number of RGBA32F texels of one decal. The rows of the decals are after the rows of the lights.
+    static constexpr unsigned DecalTexels = 7;
+    /// Number of rows with decal lists in the index texture. They are after the rows of the lights.
+    static constexpr unsigned DecalTextureHeight = TextureHeight * MaxDecalsPerCluster / MaxLightsPerCluster;
 
     LightClusterGrid();
 
@@ -53,6 +59,9 @@ public:
     void DefineStereo(const Matrix3x4& headTransform, ea::span<const Vector3> corners);
     /// Rebuild the light lists of all clusters. Only the first MaxLights lights are used.
     void Assign(ea::span<const ClusteredLight> lights);
+    /// Rebuild the decal lists of all clusters. A decal is the world transform of a unit box, which must be invertible.
+    /// The lists keep the order of the decals. Only the first MaxDecals decals are used.
+    void AssignDecals(ea::span<const Matrix3x4> decals);
 
     /// Return the cluster of a world space point. The shader uses the same math.
     IntVector3 GetCluster(const Vector3& worldPos) const;
@@ -62,6 +71,10 @@ public:
     const ea::vector<unsigned char>& GetIndices() const { return indices_; }
     /// Return the number of lights and light references that did not fit in the last Assign.
     unsigned GetNumDropped() const { return numDropped_; }
+    /// Return TextureWidth * DecalTextureHeight * 4 bytes. The format is the same as in GetIndices.
+    const ea::vector<unsigned char>& GetDecalIndices() const { return decalIndices_; }
+    /// Return the number of decals and decal references that did not fit in the last AssignDecals.
+    unsigned GetNumDroppedDecals() const { return numDroppedDecals_; }
 
 private:
     static constexpr unsigned NumClusters = SizeX * SizeY * SizeZ;
@@ -80,6 +93,8 @@ private:
     ea::vector<BoundingBox> bounds_;
     ea::vector<unsigned char> indices_;
     unsigned numDropped_{};
+    ea::vector<unsigned char> decalIndices_;
+    unsigned numDroppedDecals_{};
 };
 
 } // namespace Urho3D

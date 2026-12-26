@@ -11,6 +11,7 @@
 #include "Urho3D/Graphics/OcclusionBuffer.h"
 #include "Urho3D/Graphics/Octree.h"
 #include "Urho3D/Graphics/OctreeQuery.h"
+#include "Urho3D/Graphics/ProjectedDecal.h"
 #include "Urho3D/Graphics/ReflectionProbe.h"
 #include "Urho3D/Graphics/Renderer.h"
 #include "Urho3D/Graphics/RenderSurface.h"
@@ -49,6 +50,9 @@ namespace Urho3D
 
 namespace
 {
+
+/// The shader has the same value in ApplyDecals.
+constexpr int DecalLayerSize = 512;
 
 class OccluderOctreeQuery : public FrustumOctreeQuery
 {
@@ -196,6 +200,8 @@ SceneProcessor::SceneProcessor(RenderPipelineInterface* renderPipeline, const ea
     , batchStateCacheCallback_(pipelineStateBuilder_)
 {
     lightTextureCache_ = MakeShared<LightTextureCache>(context_);
+    // Linear colors in 8 bits have too few dark levels, so the shader converts the color
+    decalTextureCache_ = MakeShared<LightTextureCache>(context_, DecalLayerSize, false);
     renderPipeline_->OnUpdateBegin.Subscribe(this, &SceneProcessor::OnUpdateBegin);
     renderPipeline_->OnRenderBegin.Subscribe(this, &SceneProcessor::OnRenderBegin);
     renderPipeline_->OnRenderEnd.Subscribe(this, &SceneProcessor::OnRenderEnd);
@@ -501,6 +507,113 @@ void SceneProcessor::UpdateLightClusters()
         isClusterOverflowReported_ = true;
         URHO3D_LOGWARNING("Too many lights in a cluster: some lights are missing in crowded clusters");
     }
+
+    UpdateDecalClusters();
+}
+
+void SceneProcessor::UpdateDecalClusters()
+{
+    URHO3D_PROFILE("UpdateDecalClusters");
+
+    decalCandidates_.clear();
+    const Camera* mainCamera = frameInfo_.camera_;
+    ea::vector<Drawable*> visibleDecals;
+    for (const Camera* camera : {mainCamera, static_cast<const Camera*>(frameInfo_.additionalCameras_[1])})
+    {
+        if (!camera)
+            continue;
+
+        FrustumOctreeQuery query(
+            visibleDecals, camera->GetFrustum(), DRAWABLE_DECAL, mainCamera->GetPrimaryViewMask());
+        frameInfo_.octree_->GetDrawables(query);
+        for (Drawable* drawable : visibleDecals)
+        {
+            const BoundingBox& box = drawable->GetWorldBoundingBox();
+            const float distance = mainCamera->GetDistance(box.Center());
+            const float drawDistance = drawable->GetDrawDistance();
+            auto decal = static_cast<ProjectedDecal*>(drawable);
+            // A flat box has no inverse transform
+            if (!decal->GetDiffuseTexture() || (drawDistance > 0.0f && distance > drawDistance)
+                || decal->GetNode()->GetWorldTransform().Determinant() == 0.0f)
+                continue;
+
+            decalCandidates_.emplace_back(distance / box.Size().Length(), decal->GetID(), decal);
+        }
+    }
+
+    // Two eyes can see the same decal. Far and small decals drop first at the limit.
+    ea::sort(decalCandidates_.begin(), decalCandidates_.end());
+    decalCandidates_.erase(ea::unique(decalCandidates_.begin(), decalCandidates_.end()), decalCandidates_.end());
+    unsigned numDropped = 0;
+    if (decalCandidates_.size() > LightClusterGrid::MaxDecals)
+    {
+        numDropped = decalCandidates_.size() - LightClusterGrid::MaxDecals;
+        decalCandidates_.resize(LightClusterGrid::MaxDecals);
+    }
+
+    if (!decalCandidates_.empty())
+        activeDecal_ = ea::get<2>(decalCandidates_.front());
+    const bool hasDecals =
+        activeDecal_ && activeDecal_->IsEnabledEffective() && activeDecal_->GetScene() == frameInfo_.scene_;
+    if (hasClusteredDecals_ != hasDecals)
+    {
+        hasClusteredDecals_ = hasDecals;
+        pipelineStateBuilder_->SetClusteredDecals(hasDecals);
+        renderPipeline_->OnPipelineStatesInvalidated(this);
+    }
+    if (!hasDecals)
+        return;
+
+    // The order of the lists is the order of the blending
+    ea::sort(decalCandidates_.begin(), decalCandidates_.end(), [](const auto& lhs, const auto& rhs)
+    {
+        const int lhsOrder = ea::get<2>(lhs)->GetSortOrder();
+        const int rhsOrder = ea::get<2>(rhs)->GetSortOrder();
+        return lhsOrder != rhsOrder ? lhsOrder < rhsOrder : ea::get<1>(lhs) < ea::get<1>(rhs);
+    });
+
+    const bool isLinear = renderPipeline_->IsLinearColorSpace();
+    clusteredDecals_.clear();
+    clusterDecalData_.clear();
+    decalTextureCache_->BeginUpdate();
+    for (const auto& candidate : decalCandidates_)
+    {
+        const ProjectedDecal* decal = ea::get<2>(candidate);
+        const int diffuseLayer = decalTextureCache_->GetLayer(decal->GetDiffuseTexture(), true);
+        const int normalLayer = decalTextureCache_->GetLayer(decal->GetNormalTexture());
+        if (diffuseLayer < 0 || (decal->GetNormalTexture() && normalLayer < 0))
+            ++numDropped;
+        if (diffuseLayer < 0)
+            continue;
+
+        const Matrix3x4& transform = decal->GetNode()->GetWorldTransform();
+        const Matrix3x4 worldToDecal = transform.Inverse();
+        const Vector4 color = (isLinear ? decal->GetColor().GammaToLinear() : decal->GetColor()).ToVector4();
+        const Rect& uvRect = decal->GetUVRect();
+        // The decal has the full strength until 3/4 of the way from cosine 1 to the smallest cosine
+        const float minCos = Cos(decal->GetMaxAngle());
+        const float angleScale = 4.0f / (1.0f - minCos);
+        const float inverseLength = 1.0f / worldToDecal.Row(2).ToVector3().Length();
+
+        clusteredDecals_.push_back(transform);
+        const unsigned offset = clusterDecalData_.size();
+        clusterDecalData_.resize(offset + LightClusterGrid::LightTexels, Vector4::ZERO);
+        Vector4* data = &clusterDecalData_[offset];
+        for (unsigned i = 0; i < 3; ++i)
+            data[i] = worldToDecal.Row(i);
+        data[3] = color;
+        const Vector2 uvSize = uvRect.Size();
+        data[4] = {uvSize.x_, uvSize.y_, uvRect.min_.x_, uvRect.min_.y_};
+        data[5] = {static_cast<float>(diffuseLayer), static_cast<float>(normalLayer), decal->GetNormalStrength(), 0.0f};
+        data[6] = {angleScale * inverseLength, -minCos * angleScale, 0.0f, 0.0f};
+    }
+    lightClusterGrid_.AssignDecals(clusteredDecals_);
+
+    if (numDropped + lightClusterGrid_.GetNumDroppedDecals() > 0 && !isDecalOverflowReported_)
+    {
+        isDecalOverflowReported_ = true;
+        URHO3D_LOGWARNING("Too many decals or decal textures, or unsupported decal textures: some decals are missing");
+    }
 }
 
 void SceneProcessor::PrepareInstancingBuffer()
@@ -546,9 +659,11 @@ void SceneProcessor::PrepareDrawablesBeforeRendering()
             return texture;
         };
         clusterIndexTexture_ = createTexture(
-            LightClusterGrid::TextureWidth, LightClusterGrid::TextureHeight, TextureFormat::TEX_FORMAT_RGBA8_UNORM);
+            LightClusterGrid::TextureWidth, LightClusterGrid::TextureHeight + LightClusterGrid::DecalTextureHeight,
+            TextureFormat::TEX_FORMAT_RGBA8_UNORM);
         clusterLightTexture_ = createTexture(
-            LightClusterGrid::LightTexels, LightClusterGrid::MaxLights, TextureFormat::TEX_FORMAT_RGBA32_FLOAT);
+            LightClusterGrid::LightTexels, LightClusterGrid::MaxLights + LightClusterGrid::MaxDecals,
+            TextureFormat::TEX_FORMAT_RGBA32_FLOAT);
 
         clusterDummyShadowMap_ = MakeShared<Texture2D>(context_);
         clusterDummyShadowMap_->SetNumLevels(1);
@@ -563,6 +678,14 @@ void SceneProcessor::PrepareDrawablesBeforeRendering()
     if (!clusteredLights_.empty())
         clusterLightTexture_->SetData(
             0, 0, 0, LightClusterGrid::LightTexels, clusteredLights_.size(), clusterLightData_.data());
+    if (!hasClusteredDecals_)
+        return;
+
+    clusterIndexTexture_->SetData(0, 0, LightClusterGrid::TextureHeight, LightClusterGrid::TextureWidth,
+        LightClusterGrid::DecalTextureHeight, lightClusterGrid_.GetDecalIndices().data());
+    if (!clusteredDecals_.empty())
+        clusterLightTexture_->SetData(0, 0, LightClusterGrid::MaxLights, LightClusterGrid::LightTexels,
+            clusteredDecals_.size(), clusterDecalData_.data());
 }
 
 void SceneProcessor::RenderShadowMaps()
@@ -680,6 +803,9 @@ void SceneProcessor::RenderBatchesInternal(ea::string_view debugName, Camera* ca
         RawTexture* lightTextures = lightTextureCache_->GetTexture();
         clusterResources_.push_back({ShaderResources::ClusterLightTextures,
             lightTextures ? lightTextures : renderDevice_->GetDefaultTexture(TextureType::Texture2DArray)});
+        RawTexture* decalTextures = decalTextureCache_->GetTexture();
+        clusterResources_.push_back({ShaderResources::ClusterDecalTextures,
+            decalTextures ? decalTextures : renderDevice_->GetDefaultTexture(TextureType::Texture2DArray)});
         ctx.globalResources_ = clusterResources_;
 
         clusterParameters_.assign(cameraParameters.begin(), cameraParameters.end());

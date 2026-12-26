@@ -3,6 +3,90 @@
 
 #ifdef URHO3D_IS_LIT
 
+#if defined(URHO3D_CLUSTERED_DECALS) && !defined(NODECALS)
+    #define URHO3D_APPLY_DECALS
+
+    /// Blend the decals of the cluster of the pixel over the surface. Call it before the lighting.
+    void ApplyDecals(inout SurfaceData surfaceData)
+    {
+        // The rows after the 192 rows of the light lists have 8 texels (32 decal slots) per cluster.
+        ivec2 lightTexel = GetClusterTexel(vWorldPos);
+        ivec2 texel = ivec2(lightTexel.x / 2 + (lightTexel.y % 2) * 128, 192 + lightTexel.y / 2);
+        // Derivatives are not valid in the decal loop.
+        highp vec3 dpdx = dFdx(vWorldPos);
+        highp vec3 dpdy = dFdy(vWorldPos);
+        // Without the normal map, because it must not change the angle to the projection.
+        half3 faceNormal = normalize(vNormal);
+    #if defined(URHO3D_SURFACE_TWO_SIDED) || defined(URHO3D_SURFACE_TWO_SIDED_2)
+        faceNormal *= SELECT_FRONT_BACK_FACE(1.0, -1.0);
+    #endif
+
+        for (int slot = 0; slot < 32; ++slot)
+        {
+            int index = GetClusterLight(texel, slot);
+            if (index < 0)
+                break;
+
+            // The rows after the 255 rows of the lights have the decals.
+            index += 255;
+            highp vec4 axisX = texelFetch(sClusterLights, ivec2(0, index), 0);
+            highp vec4 axisY = texelFetch(sClusterLights, ivec2(1, index), 0);
+            highp vec4 axisZ = texelFetch(sClusterLights, ivec2(2, index), 0);
+            highp vec4 worldPos = vec4(vWorldPos, 1.0);
+            highp vec3 p = vec3(dot(axisX, worldPos), dot(axisY, worldPos), dot(axisZ, worldPos));
+            if (any(greaterThan(abs(p), vec3(0.5))))
+                continue;
+
+            half4 color = texelFetch(sClusterLights, ivec2(3, index), 0);
+            highp vec4 uvTransform = texelFetch(sClusterLights, ivec2(4, index), 0);
+            highp vec4 params = texelFetch(sClusterLights, ivec2(5, index), 0);
+            highp vec4 angleFade = texelFetch(sClusterLights, ivec2(6, index), 0);
+
+            highp vec2 gradX = vec2(dot(axisX.xyz, dpdx), -dot(axisY.xyz, dpdx)) * uvTransform.xy;
+            highp vec2 gradY = vec2(dot(axisX.xyz, dpdy), -dot(axisY.xyz, dpdy)) * uvTransform.xy;
+            // The margin keeps the trilinear filter inside of the UV rectangle. The layer has 512x512 texels.
+            highp float footprint = max(max(length(gradX), length(gradY)), 0.5 / 512.0);
+            highp vec2 margin = min(footprint / max(abs(uvTransform.xy), vec2(1e-5)), vec2(0.5));
+            highp vec2 uv = clamp(vec2(0.5 + p.x, 0.5 - p.y), margin, 1.0 - margin) * uvTransform.xy + uvTransform.zw;
+
+            // The layer has gamma colors with premultiplied alpha.
+            half4 diffuse = textureGrad(sClusterDecalTextures, vec3(uv, params.x), gradX, gradY);
+            half alpha = diffuse.a * color.a
+                * clamp(angleFade.y - dot(faceNormal, axisZ.xyz) * angleFade.x, 0.0, 1.0)
+                * min((0.5 - abs(p.z)) * 20.0, 1.0);
+            if (alpha < 1.0 / 512.0)
+                continue;
+
+            half3 albedo = GammaToLightSpace(min(diffuse.rgb / diffuse.a, vec3(1.0))) * color.rgb;
+        #ifdef URHO3D_PREMULTIPLY_ALPHA
+            albedo *= surfaceData.albedo.a;
+        #endif
+        #ifdef URHO3D_PHYSICAL_MATERIAL
+            // The same as DeduceAlbedoSpecularForPBR for a dielectric with the default reflectance
+            surfaceData.albedo.rgb = mix(surfaceData.albedo.rgb, albedo * 0.96, alpha);
+            surfaceData.specular = mix(surfaceData.specular, albedo * 0.04, alpha);
+        #else
+            surfaceData.albedo.rgb = mix(surfaceData.albedo.rgb, albedo, alpha);
+            #ifdef URHO3D_REFLECTION_MAPPING
+                surfaceData.reflectionTint *= 1.0 - alpha;
+            #endif
+        #endif
+
+            if (params.y >= 0.0)
+            {
+                half3 normal;
+                normal.xy = textureGrad(sClusterDecalTextures, vec3(uv, params.y), gradX, gradY).xy * 2.0 - 1.0;
+                normal.z = sqrt(max(1.0 - dot(normal.xy, normal.xy), 0.0));
+                normal.xy *= params.z * alpha;
+                normal.z = mix(1.0, normal.z, alpha);
+                half3 offset = normalize(axisX.xyz) * normal.x + normalize(axisY.xyz) * normal.y;
+                offset -= surfaceData.normal * dot(surfaceData.normal, offset);
+                surfaceData.normal = normalize(surfaceData.normal * normal.z + offset);
+            }
+        }
+    }
+#endif
+
 #ifdef URHO3D_AMBIENT_PASS
     /// Calculate ambient lighting.
     half3 CalculateAmbientLighting(SurfaceData surfaceData)
@@ -130,6 +214,10 @@
 /// Fills all channels of geometry buffer except destination color.
 half3 GetSurfaceColor(SurfaceData surfaceData)
 {
+#ifdef URHO3D_APPLY_DECALS
+    ApplyDecals(surfaceData);
+#endif
+
 #ifdef URHO3D_AMBIENT_PASS
     half3 surfaceColor = CalculateAmbientLighting(surfaceData);
 #else

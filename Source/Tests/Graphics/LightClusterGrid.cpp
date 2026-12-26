@@ -23,6 +23,30 @@ ea::span<const unsigned char> GetList(const LightClusterGrid& grid, const Vector
         LightClusterGrid::MaxLightsPerCluster};
 }
 
+/// Return the decal list of the cluster that contains the point.
+ea::span<const unsigned char> GetDecalList(const LightClusterGrid& grid, const Vector3& worldPos)
+{
+    const IntVector3 cluster = grid.GetCluster(worldPos);
+    const unsigned index = (cluster.z_ * LightClusterGrid::SizeY + cluster.y_) * LightClusterGrid::SizeX + cluster.x_;
+    return {grid.GetDecalIndices().data() + index * LightClusterGrid::MaxDecalsPerCluster,
+        LightClusterGrid::MaxDecalsPerCluster};
+}
+
+/// Return the transform of a random unit box that contains the point.
+Matrix3x4 GetRandomDecal(RandomEngine& random, const Vector3& point)
+{
+    const Quaternion rotation(random.GetFloat(0.0f, 360.0f), random.GetDirectionVector3());
+    // Draw the values one by one: the argument evaluation order is not defined
+    float scale[3];
+    float localPos[3];
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        scale[i] = Pow(10.0f, random.GetFloat(-2.0f, 1.5f));
+        localPos[i] = random.GetFloat(-0.5f, 0.5f);
+    }
+    return {point - rotation * (Vector3(scale) * Vector3(localPos)), rotation, Vector3(scale)};
+}
+
 void Define(LightClusterGrid& grid, Camera* camera)
 {
     grid.Define(camera->GetView(), camera->GetProjection(), camera->GetNearClip(), camera->GetFarClip(),
@@ -250,4 +274,97 @@ TEST_CASE("LightClusterGrid limits the light lists", "[LightClusterGrid]")
     grid.Assign({});
     CHECK(ea::all_of(indices.begin(), indices.end(), isZero));
     CHECK(grid.GetNumDropped() == 0);
+}
+
+TEST_CASE("LightClusterGrid finds the decal of every point in its box", "[LightClusterGrid]")
+{
+    auto context = Tests::GetOrCreateContext(Tests::CreateCompleteContext);
+    const auto scene = MakeShared<Scene>(context);
+    const auto node = scene->CreateChild();
+    node->SetPosition({3.0f, 5.0f, -7.0f});
+    node->SetRotation({20.0f, 35.0f, 5.0f});
+    Camera* cameras[2]{};
+    for (Camera*& camera : cameras)
+    {
+        camera = node->CreateChild()->CreateComponent<Camera>();
+        camera->SetNearClip(0.1f);
+        camera->SetFarClip(200.0f);
+    }
+
+    LightClusterGrid grid;
+    SECTION("perspective")
+    {
+        Define(grid, cameras[0]);
+    }
+    SECTION("orthographic")
+    {
+        for (Camera* camera : cameras)
+        {
+            camera->SetOrthographic(true);
+            camera->SetOrthoSize(30.0f);
+        }
+        Define(grid, cameras[0]);
+    }
+    SECTION("two eyes")
+    {
+        ea::array<Vector3, 2 * NUM_FRUSTUM_VERTICES> corners;
+        for (unsigned eye = 0; eye < 2; ++eye)
+        {
+            cameras[eye]->GetNode()->SetPosition({eye == 0 ? -0.0325f : 0.0325f, 0.0f, 0.0f});
+            const Frustum frustum = cameras[eye]->GetFrustum();
+            ea::copy_n(frustum.vertices_, NUM_FRUSTUM_VERTICES, corners.begin() + eye * NUM_FRUSTUM_VERTICES);
+        }
+        Matrix3x4 headTransform = cameras[0]->GetEffectiveWorldTransform();
+        headTransform.SetTranslation(node->GetWorldPosition());
+        grid.DefineStereo(headTransform, corners);
+    }
+
+    RandomEngine random(1234);
+    unsigned numMissed = 0;
+    for (unsigned i = 0; i < 4000; ++i)
+    {
+        Camera* camera = cameras[i % 2];
+        const Vector3 point = GetVisiblePoint(random, camera);
+        if (camera->GetFrustum().IsInside(point) == OUTSIDE)
+            continue;
+
+        const Matrix3x4 decal = GetRandomDecal(random, point);
+        grid.AssignDecals({&decal, 1});
+        if (GetDecalList(grid, point)[0] != 1)
+            ++numMissed;
+    }
+    CHECK(numMissed == 0);
+}
+
+TEST_CASE("LightClusterGrid limits and orders the decal lists", "[LightClusterGrid]")
+{
+    const auto projection = Matrix4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.1f, 0, 0, 1, 0);
+    LightClusterGrid grid;
+    grid.Define(Matrix3x4::IDENTITY, projection, 0.1f, 100.0f, false);
+
+    const auto isZero = [](unsigned char value) { return value == 0; };
+    const auto& indices = grid.GetDecalIndices();
+    REQUIRE(indices.size() == LightClusterGrid::TextureWidth * LightClusterGrid::DecalTextureHeight * 4);
+
+    // A thin diagonal decal is not in all clusters of its bounding box
+    const Matrix3x4 thinDecal(
+        {0.0f, 0.0f, 10.0f}, Quaternion(45.0f, Vector3::FORWARD), Vector3(20.0f, 0.1f, 0.1f));
+    grid.AssignDecals({&thinDecal, 1});
+    CHECK(GetDecalList(grid, {5.0f, 5.0f, 10.0f})[0] == 1);
+    CHECK(GetDecalList(grid, {-5.0f, 5.0f, 10.0f})[0] == 0);
+
+    // A full cluster keeps the order and drops the later decals
+    ea::vector<Matrix3x4> decals(
+        LightClusterGrid::MaxDecalsPerCluster + 8, Matrix3x4({0.0f, 0.0f, 10.0f}, Quaternion::IDENTITY, 1.0f));
+    grid.AssignDecals(decals);
+    const auto list = GetDecalList(grid, {0.0f, 0.0f, 10.0f});
+    for (unsigned i = 0; i < LightClusterGrid::MaxDecalsPerCluster; ++i)
+        CHECK(list[i] == i + 1);
+    CHECK(grid.GetNumDroppedDecals() > 0);
+
+    // Decals out of the view use no slots, but the limit of the view applies
+    decals.assign(LightClusterGrid::MaxDecals + 3, Matrix3x4({0.0f, 0.0f, -10.0f}, Quaternion::IDENTITY, 1.0f));
+    grid.AssignDecals(decals);
+    CHECK(ea::all_of(indices.begin(), indices.end(), isZero));
+    CHECK(grid.GetNumDroppedDecals() == 3);
 }

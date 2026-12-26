@@ -30,6 +30,7 @@ public:
         const ShadowMapAllocator* shadowMapAllocator, const InstancingBuffer* instancingBuffer);
     void SetSettings(const ShaderProgramCompositorSettings& settings);
     void UpdateFrameSettings(bool linearColorSpace);
+    void SetClusteredDecals(bool enable);
 
     /// Implement BatchStateCacheCallback
     /// @{

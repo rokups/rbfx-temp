@@ -10,6 +10,7 @@
 #include <Urho3D/Graphics/Material.h>
 #include <Urho3D/Graphics/Model.h>
 #include <Urho3D/Graphics/Octree.h>
+#include <Urho3D/Graphics/ProjectedDecal.h>
 #include <Urho3D/Graphics/StaticModel.h>
 #include <Urho3D/Graphics/Technique.h>
 #include <Urho3D/Graphics/Texture2D.h>
@@ -49,6 +50,7 @@ void ClusteredLighting::Start()
     Sample::Start();
 
     CreateScene();
+    CreateDecals();
     CreateLights();
     UpdateLightingMode();
     UpdateLightFeatures();
@@ -119,6 +121,53 @@ void ClusteredLighting::CreateScene()
     cameraNode_->CreateComponent<Camera>()->SetFarClip(150.0f);
     cameraNode_->SetPosition(Vector3(0.0f, 12.0f, -42.0f));
     cameraNode_->SetRotation(Quaternion(22.0f, 0.0f, 0.0f));
+}
+
+void ClusteredLighting::CreateDecals()
+{
+    auto* cache = GetSubsystem<ResourceCache>();
+    decalsNode_ = scene_->CreateChild("Decals");
+
+    // Decals show only in clustered lighting
+    const auto createDecal = [&](const char* texture, const Vector3& position, const Quaternion& rotation,
+        const Vector3& scale)
+    {
+        Node* node = decalsNode_->CreateChild("Decal");
+        node->SetTransform(position, rotation, scale);
+        auto* decal = node->CreateComponent<ProjectedDecal>();
+        decal->SetDiffuseTexture(cache->GetResource<Texture2D>(texture));
+        return decal;
+    };
+
+    const auto createStripe = [&](const Vector3& position, const Quaternion& rotation, const Vector3& scale)
+    {
+        // An opaque texel of the image gives a plain color
+        createDecal("Textures/UrhoDecalAlpha.dds", position, rotation, scale)
+            ->SetUVRect(Rect(0.277f, 0.373f, 0.277f, 0.373f));
+    };
+
+    const float cellSize = SCENE_SIZE / 9.0f;
+    const Quaternion down(90.0f, Vector3::RIGHT);
+    for (int i = 0; i < 100; ++i)
+    {
+        const Vector3 position((i % 10) * cellSize - SCENE_SIZE / 2, 0.0f, (i / 10) * cellSize - SCENE_SIZE / 2);
+        const Vector3 center = position + Vector3(0.5f * cellSize, 0.0f, 0.0f);
+        const Vector3 crossing = center + Vector3(0.0f, 0.0f, 0.5f * cellSize);
+
+        // The box contains the front half of the column
+        if (i % 3 == 0)
+            createStripe(position + Vector3(0.0f, 2.5f, -0.6f), Quaternion::IDENTITY, Vector3(1.6f, 0.5f, 1.4f));
+        // Dashed line on the floor
+        createStripe(center, down, Vector3(0.3f, 3.0f, 0.5f));
+
+        if (i % 4 == 1)
+            createDecal("Textures/LogoLarge.png", crossing, down, Vector3(5.0f, 2.5f, 0.5f));
+        else if (i % 4 == 3)
+        {
+            createDecal("Textures/Decal/DecalMat.Diffuse.png", crossing, down, Vector3(2.0f, 2.0f, 0.5f))
+                ->SetNormalTexture(cache->GetResource<Texture2D>("Textures/Decal/DecalMat.Normal.dds"));
+        }
+    }
 }
 
 void ClusteredLighting::CreateLights()
@@ -203,6 +252,7 @@ void ClusteredLighting::UpdateLightFeatures()
         if (i % 4 == 0)
             pointLights_[i].node_->GetComponent<Light>()->SetRampTexture(ramp);
     }
+    decalsNode_->SetDeepEnabled(decalsEnabled_);
     for (Node* node : spotLights_)
     {
         node->SetEnabled(spotLightsEnabled_);
@@ -243,6 +293,7 @@ void ClusteredLighting::Update(float timeStep)
         {KEY_P, &spotLightsEnabled_},
         {KEY_H, &shadowsEnabled_},
         {KEY_T, &texturesEnabled_},
+        {KEY_C, &decalsEnabled_},
     };
     for (const auto& [key, value] : toggles)
     {
@@ -270,8 +321,9 @@ void ClusteredLighting::UpdateStatus()
         "P to toggle spot lights: {}\n"
         "H to toggle shadows of spot lights: {}\n"
         "T to toggle light textures: {}\n"
+        "C to toggle decals: {}\n"
         "{} draw calls, {} FPS",
         LIGHTING_MODES[lightingModeIndex_].second, numLights, toString(animate_), toString(spotLightsEnabled_),
-        toString(shadowsEnabled_), toString(texturesEnabled_), GetSubsystem<RenderDevice>()->GetStats().numDraws_,
-        RoundToInt(GetSubsystem<Time>()->GetFramesPerSecond())));
+        toString(shadowsEnabled_), toString(texturesEnabled_), toString(decalsEnabled_),
+        GetSubsystem<RenderDevice>()->GetStats().numDraws_, RoundToInt(GetSubsystem<Time>()->GetFramesPerSecond())));
 }

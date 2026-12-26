@@ -92,6 +92,24 @@ TEST_CASE("LightTextureCache converts images to layers", "[LightTextureCache]")
         // Alpha is linear already
         CHECK(result->GetPixelInt(0, 0) == 0x80373737u);
     }
+
+    SECTION("Color of invisible texels does not show with premultiplied alpha")
+    {
+        // Opaque white and invisible red
+        auto image = MakeShared<Image>(context);
+        image->SetSize(2, 1, 4);
+        image->SetPixelInt(0, 0, 0xffffffffu);
+        image->SetPixelInt(1, 0, 0x000000ffu);
+
+        const auto result = LightTextureCache::ConvertImage(image, false, 64, true);
+        REQUIRE(result->GetWidth() == 64);
+        bool isWhite = true;
+        for (int x = 0; x < 64; ++x)
+            isWhite &= result->GetPixelInt(x, 0) == (result->GetPixelInt(x, 0) & 0xff) * 0x01010101u;
+        CHECK(isWhite);
+        CHECK(result->GetPixelInt(0, 0) == 0xffffffffu);
+        CHECK(result->GetPixelInt(63, 0) == 0);
+    }
 }
 
 TEST_CASE("LightTextureCache has no layers without a render device", "[LightTextureCache]")

@@ -74,6 +74,8 @@ public:
     explicit ShaderProgramCompositor(Context* context);
     void SetSettings(const ShaderProgramCompositorSettings& settings);
     void SetFrameSettings(const CameraProcessor* cameraProcessor, bool linearColorSpace);
+    /// Set whether lit shaders apply the decals of the clusters. The caller must invalidate the pipeline states.
+    void SetClusteredDecals(bool enable) { hasClusteredDecals_ = enable; }
 
     /// Process batches
     /// @{
@@ -126,6 +128,7 @@ private:
     bool isCameraClipped_{};
     bool isCameraReversed_{};
     bool linearColorSpace_{};
+    bool hasClusteredDecals_{};
     /// @}
 };
 

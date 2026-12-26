@@ -144,6 +144,16 @@
 
         #endif // URHO3D_CLUSTERED_LIGHTS
 
+        // Do not test NODECALS here: only the pixel shader has it, and both shaders need the same varyings.
+        #if defined(URHO3D_CLUSTERED_DECALS)
+            #ifndef URHO3D_PIXEL_NEED_WORLD_POSITION
+                #define URHO3D_PIXEL_NEED_WORLD_POSITION
+            #endif
+            #ifndef URHO3D_SURFACE_NEED_NORMAL
+                #define URHO3D_SURFACE_NEED_NORMAL
+            #endif
+        #endif
+
         #if defined(URHO3D_PHYSICAL_MATERIAL) || defined(URHO3D_GBUFFER_PASS)
             #ifndef URHO3D_SURFACE_NEED_NORMAL
                 #define URHO3D_SURFACE_NEED_NORMAL

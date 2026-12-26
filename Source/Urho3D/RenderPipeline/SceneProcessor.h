@@ -22,6 +22,7 @@ class DrawableProcessor;
 class DrawCommandQueue;
 class InstancingBuffer;
 class PipelineStateBuilder;
+class ProjectedDecal;
 class RenderPipelineInterface;
 class RenderSurface;
 class ScenePass;
@@ -102,6 +103,8 @@ protected:
 
     /// Assign eligible lights to clusters and mark them as clustered.
     void UpdateLightClusters();
+    /// Assign visible decals to clusters. The cluster grid must be defined.
+    void UpdateDecalClusters();
 
 private:
     /// Callbacks from RenderPipeline
@@ -177,6 +180,18 @@ protected:
     ea::vector<ShaderResourceDesc> clusterResources_;
     ea::vector<ShaderParameterDesc> clusterParameters_;
     bool isClusterOverflowReported_{};
+
+    /// Sort key (distance / size; component ID) and decal.
+    ea::vector<ea::tuple<float, unsigned, ProjectedDecal*>> decalCandidates_;
+    ea::vector<Matrix3x4> clusteredDecals_;
+    /// LightClusterGrid::LightTexels texels per decal. Only the first LightClusterGrid::DecalTexels are used.
+    ea::vector<Vector4> clusterDecalData_;
+    /// Shaders apply decals while this decal is enabled, also out of the view.
+    /// If they stopped at the edge of the view, the camera movement would rebuild the pipeline states again and again.
+    WeakPtr<ProjectedDecal> activeDecal_;
+    bool hasClusteredDecals_{};
+    SharedPtr<LightTextureCache> decalTextureCache_;
+    bool isDecalOverflowReported_{};
     /// @}
 };
 
